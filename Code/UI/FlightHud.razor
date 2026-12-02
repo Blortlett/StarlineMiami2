@@ -1,0 +1,59 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits PanelComponent
+
+<root>
+	@if ( Ship is not null )
+	{
+		<div class="ship">
+			<div class="name">@Ship.DisplayName</div>
+			<div class="desc">@Ship.Description</div>
+
+			<div class="bar shield"><div class="fill" style="width: @(Pct( Ship.Shield, Ship.MaxShield ))%"></div><label>SHIELD @Ship.Shield.CeilToInt() / @Ship.MaxShield.CeilToInt()</label></div>
+			<div class="bar hull"><div class="fill" style="width: @(Pct( Ship.Hull, Ship.MaxHull ))%"></div><label>HULL @Ship.Hull.CeilToInt() / @Ship.MaxHull.CeilToInt()</label></div>
+			<div class="stat">ARMOR <b>@Ship.Armor</b></div>
+
+			<div class="bar speed @(Ship.IsBoosting ? "boost" : "")"><div class="fill" style="width: @(Pct( Ship.Speed, Ship.MaxSpeed * Ship.BoostSpeedMultiplier ))%"></div><label>@Ship.Speed.FloorToInt() u/s</label></div>
+		</div>
+
+		<div class="modes">
+			<div class="mode @(Ship.Mode == FlightMode.Strafe ? "on" : "")">STRAFE</div>
+			<div class="mode @(Ship.Mode == FlightMode.Drive ? "on" : "")">DRIVE</div>
+			<div class="mode assist @(Ship.FlightAssist ? "on" : "off")">ASSIST @(Ship.FlightAssist ? "ON" : "OFF")</div>
+		</div>
+	}
+
+	<div class="help">
+		<div class="ships">
+			@for ( int i = 0; i < ShipNames.Count; i++ )
+			{
+				var idx = i;
+				<div class="slot @(Pilot?.CurrentShipIndex == idx ? "on" : "")"><b>@(idx + 1)</b> @ShipNames[idx]</div>
+			}
+		</div>
+		<div class="keys">
+			<span><b>W/S</b> thrust</span>
+			<span><b>@(Ship?.Mode == FlightMode.Drive ? "A/D" : "MOUSE")</b> @(Ship?.Mode == FlightMode.Drive ? "turn" : "aim")</span>
+			<span><b>@(Ship?.Mode == FlightMode.Drive ? "Q/E" : "A/D Q/E")</b> strafe</span>
+			<span><b>SHIFT</b> boost</span>
+			<span><b>C</b> mode</span>
+			<span><b>SPACE</b> assist</span>
+			<span><b>WHEEL</b> zoom</span>
+		</div>
+	</div>
+</root>
+
+@code
+{
+	PlayerPilot Pilot => PlayerPilot.Local;
+	Ship Ship => Pilot?.Ship;
+
+	List<string> ShipNames => Pilot?.ShipPrefabs.Select( p => p.IsValid() ? p.Name : "?" ).ToList() ?? new();
+
+	static float Pct( float v, float max ) => max <= 0 ? 0 : Math.Clamp( v / max * 100f, 0f, 100f );
+
+	protected override int BuildHash() => HashCode.Combine(
+		Ship, Ship?.Speed.FloorToInt() / 10, Ship?.Mode, Ship?.FlightAssist, Ship?.IsBoosting,
+		Ship?.Shield.CeilToInt(), Ship?.Hull.CeilToInt(), Pilot?.CurrentShipIndex );
+}

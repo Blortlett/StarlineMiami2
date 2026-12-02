@@ -1,0 +1,114 @@
+# Architecture
+
+All game code is in the `SpaceBox` namespace under `Code/`.
+
+```
+Code/
+  Ships/Ship.cs            Base ship component: stats, physics, banking, damage
+  Ships/ShipInput.cs       ShipInput struct + FlightMode enum
+  Pilots/ShipPilot.cs      Abstract "something that flies a ship"
+  Pilots/PlayerPilot.cs    Keyboard/mouse pilot, ship swapping
+  Pilots/AIPilot.cs        Orbit / Chase / Wander AI with avoidance
+  Camera/ShipCamera.cs     Top-down follow camera with mouse look-ahead
+  Game/SpaceGameManager.cs Spawns a player per connection
+  Game/AsteroidField.cs    Procedural asteroids (solid on the plane, decorative below)
+  Game/Starfield.cs        Wrapping parallax stars / dust
+  Game/Backdrop.cs         Nebula plane that follows the camera
+  UI/FlightHud.razor(.scss) HUD
+```
+
+## The core idea: ships and pilots are separate
+
+```
+ PlayerPilot ─┐                         ┌─> Rigidbody (velocity, spin)
+ AIPilot ─────┼─ BuildInput() ─> ShipInput ─> Ship ─┤
+ (future: replay, network, turret...) ─┘   └─> Visual child (banking)
+```
+
+- **`Ship`** knows how to fly but not who is flying. Each fixed update it asks its `Pilot` for a `ShipInput` and turns that into physics.
+- **`ShipPilot`** is anything that produces a `ShipInput`. A pilot `Possess`es a ship; a ship has at most one pilot.
+- **`ShipInput`** is a plain struct (throttle, strafe, turn, aim point, boost). Players and AI produce the same thing, so every stat or flight-model change applies to AI automatically. It's also small enough to send over the network or record later.
+
+### Ship (`Ship.cs`)
+
+A `Component` on the ship's root object, alongside a `Rigidbody` and `BoxCollider`. The 3D model sits on a child object named `Visual`, which the code rotates for banking (the physics root never banks).
+
+On start, the ship:
+- configures the rigidbody (no gravity, no built-in damping, locked to the plane);
+- resizes the box collider to fit the model (`AutoFitCollider`);
+- works out `Radius`, which the AI uses for spacing;
+- adds an engine-glow light behind the collider.
+
+Methods marked `virtual` are the extension points:
+
+| Override | For |
+|---|---|
+| `ApplyThrust(input, dt)` | Different engines, for example a ship with no reverse thrust or a mining ship that locks lateral movement |
+| `ApplyRotation(input, dt)` | Different turning behaviour |
+| `OnShipFixedUpdate(input, dt)` | Per-tick extras: mining lasers, cloaking, heat |
+| `TakeDamage(amount)` / `OnDestroyed()` | Special shields, explosions |
+| `UpdateVisuals(dt)` | Custom banking or effects |
+
+Public commands: `ToggleFlightMode()`, `ToggleFlightAssist()`, and `SetMotion(velocity, yawRate)`, which hands over momentum when you swap ships.
+
+### Adding a new ship type
+
+**With stats only (most cases):**
+1. Add its FBX name to `SHIPS` in `Tools/import_art.py` and run the script.
+2. Duplicate a prefab in `Assets/prefabs/ships/`, swap the model on its `Visual` child, and tune the `Ship` stats.
+3. Add the prefab to `ShipPrefabs` on `Assets/prefabs/player.prefab`. Its position in the list is its number key.
+
+**With new behaviour:** subclass `Ship` (`public class MiningShip : Ship`), override the hooks above, and use that component on the prefab instead of `Ship`.
+
+### PlayerPilot (`PlayerPilot.cs`)
+
+- **Where it lives:** on the player's own object, not on a ship, so the player can switch between ships. `PlayerPilot.Local` is the pilot for this machine.
+- **Every frame:** reads the toggles (C, Space, number keys) and projects the mouse onto the flight plane to get the aim point (`MouseOnPlane`).
+- **Every physics tick:** `BuildInput` reads the movement keys and maps A/D to strafe or turn depending on the current mode.
+- **`SwapToShip(index)`:** spawns the chosen prefab where the current ship is, copies over its mode, assist setting and momentum, possesses it, and destroys the old ship.
+
+### AIPilot (`AIPilot.cs`)
+
+Each behaviour produces a `ShipInput`, and then avoidance adjusts it.
+
+| Behaviour | Mode | What it does |
+|---|---|---|
+| Orbit | Strafe | Keeps its nose on the target and circles at `OrbitDistance`. Throttle is a PD controller on distance (error minus closing speed) so it doesn't overshoot |
+| Chase | Drive | Steers to a point `ChaseDistance` behind the target and matches speed with it. Never accelerates toward the target when inside 60% of that distance |
+| Wander | Drive | Cruises between random points within `WanderRadius` |
+
+**Avoidance** (`AvoidShips`):
+- For every other ship, compares positions both now and `LookAheadTime` seconds ahead.
+- If either is inside `(Radius + other.Radius) × AvoidRadiusScale`, it pushes away using throttle and strafe. Player ships count for twice that distance (`PlayerSpaceScale`).
+- This works in either flight mode, because throttle and strafe are always available.
+
+Measured in play mode (10 s, player sitting still and then circling): zero contacts, and the closest an AI got was about 525 units between hulls.
+
+If `Target` is empty, the AI targets the local player's ship.
+
+### ShipCamera (`ShipCamera.cs`)
+
+- **View:** looks straight down (screen-up = world +X) and never rotates.
+- **Position:** the ship's position plus a look-ahead offset of up to `MouseLookAhead × height`, toward the mouse. The offset is calculated in screen space, so the camera and the aim point can't feed back into each other.
+- **Height:** mouse wheel zoom between `MinHeight` and `MaxHeight`. With `ScaleWithShipSize`, bigger ships get a slightly higher camera.
+
+### HUD (`FlightHud.razor`)
+
+A `PanelComponent` showing ship name, description, shield/hull bars, armor, a speed bar (orange while boosting), the current mode and assist state, the ship list with the active ship highlighted, and context-sensitive key hints.
+
+## Networking
+
+The code is written for multiplayer but **hasn't been tested with more than one player**:
+
+- **Authority:** `Ship` only simulates when `!IsProxy`, so the owner runs the physics and everyone else receives the synced transform. Proxies have `Rigidbody.MotionEnabled = false`.
+- **Synced state:** `[Sync]` on `Mode`, `FlightAssist`, `Hull`, `Shield` and `EngineOutput` (the engine glow, so proxies light up too).
+- **Banking on proxies:** comes from observed motion, so it needs no extra network data.
+- **Spawning:** `SpaceGameManager` spawns the player prefab locally when offline. When hosting, `INetworkListener.OnActive` spawns one per connection, owned by that connection. Ship swaps call `NetworkSpawn(Connection.Local)`.
+- **Local only:** the background (`AsteroidField`, `Starfield`, `Backdrop`) is generated on each client from a seed and is never networked.
+
+Likely work for the multiplayer pass:
+- AI ships should probably be owned by the host.
+- Asteroids that can be pushed around currently drift apart between clients.
+- Ship swapping needs testing on a client.
+
+The editor's `network_*` tools (see [workflow.md](workflow.md)) can host and spawn a local client to test this.

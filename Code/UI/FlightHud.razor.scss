@@ -1,0 +1,120 @@
+FlightHud {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	pointer-events: none;
+	font-family: Poppins;
+	color: #cfe6ff;
+	font-size: 14px;
+	padding: 24px;
+}
+
+.ship {
+	position: absolute;
+	left: 24px;
+	bottom: 24px;
+	width: 320px;
+	flex-direction: column;
+	gap: 6px;
+	background-color: rgba(8, 14, 24, 0.7);
+	border-left: 3px solid #4fb3ff;
+	padding: 14px 16px;
+
+	.name {
+		font-size: 22px;
+		font-weight: 700;
+		color: white;
+		letter-spacing: 1px;
+	}
+
+	.desc {
+		font-size: 12px;
+		opacity: 0.7;
+		margin-bottom: 6px;
+	}
+
+	.stat {
+		font-size: 12px;
+		b { color: white; margin-left: 6px; }
+	}
+}
+
+.bar {
+	position: relative;
+	height: 18px;
+	background-color: rgba(255, 255, 255, 0.08);
+
+	.fill {
+		position: absolute;
+		left: 0;
+		top: 0;
+		bottom: 0;
+		transition: width 0.1s linear;
+	}
+
+	label {
+		position: relative;
+		font-size: 11px;
+		font-weight: 600;
+		padding-left: 6px;
+		color: white;
+		text-shadow: 0 1px 2px black;
+	}
+
+	&.shield .fill { background-color: #3c8dff; }
+	&.hull .fill { background-color: #59d26b; }
+	&.speed .fill { background-color: #b8c6d6; }
+	&.speed.boost .fill { background-color: #ff9d3c; }
+}
+
+.modes {
+	position: absolute;
+	right: 24px;
+	bottom: 24px;
+	gap: 6px;
+
+	.mode {
+		padding: 6px 12px;
+		font-weight: 700;
+		font-size: 13px;
+		background-color: rgba(8, 14, 24, 0.7);
+		color: rgba(255, 255, 255, 0.35);
+
+		&.on { color: white; background-color: rgba(79, 179, 255, 0.5); }
+		&.assist.on { background-color: rgba(89, 210, 107, 0.5); }
+		&.assist.off { color: white; background-color: rgba(255, 90, 60, 0.6); }
+	}
+}
+
+.help {
+	position: absolute;
+	top: 24px;
+	left: 24px;
+	right: 24px;
+	flex-direction: column;
+	gap: 8px;
+
+	.ships, .keys {
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	.slot {
+		padding: 4px 10px;
+		font-size: 12px;
+		background-color: rgba(8, 14, 24, 0.6);
+		color: rgba(255, 255, 255, 0.55);
+
+		b { color: #4fb3ff; margin-right: 6px; }
+		&.on { color: white; background-color: rgba(79, 179, 255, 0.45); b { color: white; } }
+	}
+
+	.keys span {
+		font-size: 12px;
+		opacity: 0.75;
+		margin-right: 10px;
+		b { color: white; margin-right: 4px; }
+	}
+}

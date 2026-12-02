@@ -1,0 +1,103 @@
+{
+  "RootObject": {
+    "__guid": "33c8634e-5c81-5485-b5ec-ca4e19799a0a",
+    "__version": 1,
+    "Flags": 0,
+    "Name": "Interceptor",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "Components": [
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "d77d90d1-e624-5606-9d72-6391fdb111d1",
+        "__enabled": true,
+        "AngularDamping": 0,
+        "Gravity": false,
+        "LinearDamping": 0,
+        "Locking": {
+          "X": false,
+          "Y": false,
+          "Z": true,
+          "Pitch": true,
+          "Yaw": false,
+          "Roll": true
+        },
+        "MassOverride": 700,
+        "MotionEnabled": true,
+        "StartAsleep": false
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "59bfbcc0-916c-50c4-af6c-20344703d6f8",
+        "__enabled": true,
+        "Center": "0,0,0",
+        "IsTrigger": false,
+        "Static": false,
+        "Scale": "154.8,275.2,48.1"
+      },
+      {
+        "__type": "SpaceBox.Ship",
+        "__guid": "877ae3c0-0098-5261-9f39-371bfe41c47b",
+        "__enabled": true,
+        "DisplayName": "Interceptor",
+        "Description": "Paper-thin, twitchy and stupidly fast. Grips hard, turns on a dime.",
+        "Visual": {
+          "_type": "gameobject",
+          "go": "e54152d2-8370-5907-b028-91b3f8f59305"
+        },
+        "EngineColor": "0.4,0.85,1,1",
+        "AutoFitCollider": true,
+        "MaxHull": 60,
+        "Armor": 0,
+        "MaxShield": 40,
+        "ShieldRegen": 10,
+        "MaxSpeed": 1350,
+        "ForwardAcceleration": 1500,
+        "ReverseAcceleration": 700,
+        "MaxReverseSpeed": 500,
+        "StrafeAcceleration": 1000,
+        "MaxStrafeSpeed": 700,
+        "MaxTurnRate": 320,
+        "TurnAcceleration": 1800,
+        "AssistGrip": 1500,
+        "AssistRedirect": 0.75,
+        "BoostSpeedMultiplier": 1.5
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "e54152d2-8370-5907-b028-91b3f8f59305",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Visual",
+        "Position": "0,0,0",
+        "Rotation": "0,0,0.0000000,1.0000000",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "560378a2-3267-5922-a877-f10caa906b87",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "Model": "models/ships/sm_ship_stealth_05.vmdl",
+            "RenderType": "On",
+            "Tint": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      }
+    ]
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "MenuPath": null,
+  "MenuIcon": null,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

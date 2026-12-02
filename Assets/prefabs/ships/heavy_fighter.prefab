@@ -1,0 +1,103 @@
+{
+  "RootObject": {
+    "__guid": "a00b864c-1eee-5ca5-8c7d-fe52240eda4e",
+    "__version": 1,
+    "Flags": 0,
+    "Name": "Heavy Fighter",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "Components": [
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "59767de9-4120-5184-a19e-32f3a1e542dd",
+        "__enabled": true,
+        "AngularDamping": 0,
+        "Gravity": false,
+        "LinearDamping": 0,
+        "Locking": {
+          "X": false,
+          "Y": false,
+          "Z": true,
+          "Pitch": true,
+          "Yaw": false,
+          "Roll": true
+        },
+        "MassOverride": 2200,
+        "MotionEnabled": true,
+        "StartAsleep": false
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "a241cdbd-05a8-5fbd-8a04-da35e4fe1379",
+        "__enabled": true,
+        "Center": "0,0,0",
+        "IsTrigger": false,
+        "Static": false,
+        "Scale": "170.2,187.2,83.7"
+      },
+      {
+        "__type": "SpaceBox.Ship",
+        "__guid": "c940c57e-c258-51ee-87eb-ef1f04ea97b8",
+        "__enabled": true,
+        "DisplayName": "Heavy Fighter",
+        "Description": "Armored brawler. Slower to spin up, but shrugs off hits.",
+        "Visual": {
+          "_type": "gameobject",
+          "go": "95516725-ef04-5bf1-8816-4774c9ce7b23"
+        },
+        "EngineColor": "1,0.6,0.25,1",
+        "AutoFitCollider": true,
+        "MaxHull": 180,
+        "Armor": 45,
+        "MaxShield": 90,
+        "ShieldRegen": 7,
+        "MaxSpeed": 900,
+        "ForwardAcceleration": 750,
+        "ReverseAcceleration": 550,
+        "MaxReverseSpeed": 400,
+        "StrafeAcceleration": 650,
+        "MaxStrafeSpeed": 500,
+        "MaxTurnRate": 180,
+        "TurnAcceleration": 700,
+        "AssistGrip": 950,
+        "AssistRedirect": 0.55,
+        "BoostSpeedMultiplier": 1.45
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "95516725-ef04-5bf1-8816-4774c9ce7b23",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Visual",
+        "Position": "0,0,0",
+        "Rotation": "0,0,0.0000000,1.0000000",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "a152f6ec-78d9-5ae2-bea9-4035bd0ee156",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "Model": "models/ships/sm_ship_fighter_heavy_02.vmdl",
+            "RenderType": "On",
+            "Tint": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      }
+    ]
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "MenuPath": null,
+  "MenuIcon": null,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

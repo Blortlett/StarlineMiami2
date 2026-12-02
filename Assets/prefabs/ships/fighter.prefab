@@ -1,0 +1,103 @@
+{
+  "RootObject": {
+    "__guid": "228d610f-5bdb-55a4-86bc-49858444fe8d",
+    "__version": 1,
+    "Flags": 0,
+    "Name": "Fighter",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "Components": [
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "4dd24765-afb2-5439-825a-f6f41564a3b7",
+        "__enabled": true,
+        "AngularDamping": 0,
+        "Gravity": false,
+        "LinearDamping": 0,
+        "Locking": {
+          "X": false,
+          "Y": false,
+          "Z": true,
+          "Pitch": true,
+          "Yaw": false,
+          "Roll": true
+        },
+        "MassOverride": 1200,
+        "MotionEnabled": true,
+        "StartAsleep": false
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "cfb215f2-6b04-52d2-92f5-ecb6764168e6",
+        "__enabled": true,
+        "Center": "0,0,0",
+        "IsTrigger": false,
+        "Static": false,
+        "Scale": "164.6,149.9,55.5"
+      },
+      {
+        "__type": "SpaceBox.Ship",
+        "__guid": "651d5616-1b4c-56b0-9b09-c83740cbd12b",
+        "__enabled": true,
+        "DisplayName": "Fighter",
+        "Description": "The all-rounder. Balanced speed, handling and durability.",
+        "Visual": {
+          "_type": "gameobject",
+          "go": "233b07c2-217f-51a5-94c3-8c45b3500f98"
+        },
+        "EngineColor": "0.3,0.7,1,1",
+        "AutoFitCollider": true,
+        "MaxHull": 100,
+        "Armor": 15,
+        "MaxShield": 60,
+        "ShieldRegen": 8,
+        "MaxSpeed": 1100,
+        "ForwardAcceleration": 1050,
+        "ReverseAcceleration": 600,
+        "MaxReverseSpeed": 450,
+        "StrafeAcceleration": 800,
+        "MaxStrafeSpeed": 600,
+        "MaxTurnRate": 250,
+        "TurnAcceleration": 1200,
+        "AssistGrip": 1100,
+        "AssistRedirect": 0.6,
+        "BoostSpeedMultiplier": 1.5
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "233b07c2-217f-51a5-94c3-8c45b3500f98",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Visual",
+        "Position": "0,0,0",
+        "Rotation": "0,0,0.0000000,1.0000000",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "034f2ecb-6a52-5c79-904b-a83bb4d0f3b9",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "Model": "models/ships/sm_ship_fighter_01.vmdl",
+            "RenderType": "On",
+            "Tint": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      }
+    ]
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "MenuPath": null,
+  "MenuIcon": null,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

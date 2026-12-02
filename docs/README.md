@@ -1,0 +1,26 @@
+# SpaceBox docs
+
+SpaceBox is a 2.5D top-down spaceship game for s&box. The long-term plan is mining, combat and incremental progression, with multiplayer. So far, it's a ship controller that's fun to fly.
+
+| Doc | What's in it |
+|---|---|
+| [flight-model.md](flight-model.md) | Controls, flight modes, flight assist, the physics behind them, and the six ship types with their stats |
+| [architecture.md](architecture.md) | The code: `Ship`, pilots (player and AI), camera, HUD, multiplayer prep, how to add a new ship type |
+| [scene-and-content.md](scene-and-content.md) | What's in `space.scene`, the background layers, the AI test ships, and how art gets from the Synty pack into the game |
+| [workflow.md](workflow.md) | Working with the s&box editor through `sbox-cli`, the art import script, git setup, known issues |
+
+## Status (2026-12-02)
+
+**Done**
+- Ship controller with Strafe mode (aim at the mouse) and Drive mode (steer with A/D), plus a flight-assist toggle.
+- Six playable ships with different stats, swapped with the 1–6 keys mid-flight (speed and heading carry over).
+- Top-down camera that never rotates and leans toward the mouse, with scroll zoom.
+- AI pilots with Orbit, Chase and Wander behaviours. They keep clear of other ships and give the player extra room.
+- Background: nebula backdrop, starfield, space dust, capital ships and wreckage below the flight plane, and asteroids you can bump into.
+- HUD with ship name, shield/hull/armor, speed, current mode and key hints.
+
+**Not done yet**
+- Weapons, damage sources, death and respawn. `Ship.TakeDamage` exists, but nothing calls it yet.
+- Mining, resources and the incremental meta game.
+- Multiplayer has not been tested (see [architecture.md](architecture.md#networking)).
+- Sound and visual effects (thrusters, trails, impacts).

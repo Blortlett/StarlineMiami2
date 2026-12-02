@@ -1,0 +1,103 @@
+{
+  "RootObject": {
+    "__guid": "d8f3d44f-76f7-5531-81db-8da9e17eec92",
+    "__version": 1,
+    "Flags": 0,
+    "Name": "Bomber",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "Components": [
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "e2488db0-7bc4-59ba-97cb-bf49d58e3f8e",
+        "__enabled": true,
+        "AngularDamping": 0,
+        "Gravity": false,
+        "LinearDamping": 0,
+        "Locking": {
+          "X": false,
+          "Y": false,
+          "Z": true,
+          "Pitch": true,
+          "Yaw": false,
+          "Roll": true
+        },
+        "MassOverride": 4500,
+        "MotionEnabled": true,
+        "StartAsleep": false
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "d8525341-46fc-52f2-85ec-665055e8f845",
+        "__enabled": true,
+        "Center": "0,0,0",
+        "IsTrigger": false,
+        "Static": false,
+        "Scale": "279.3,338.5,79.8"
+      },
+      {
+        "__type": "SpaceBox.Ship",
+        "__guid": "a8ca0ae0-c8bd-5e6a-a3f6-aa3686f14b99",
+        "__enabled": true,
+        "DisplayName": "Bomber",
+        "Description": "A flying brick with a huge shield. Plan your turns early.",
+        "Visual": {
+          "_type": "gameobject",
+          "go": "34a395cf-6594-5010-90d6-f4901cd71a2c"
+        },
+        "EngineColor": "1,0.45,0.2,1",
+        "AutoFitCollider": true,
+        "MaxHull": 260,
+        "Armor": 60,
+        "MaxShield": 160,
+        "ShieldRegen": 10,
+        "MaxSpeed": 750,
+        "ForwardAcceleration": 420,
+        "ReverseAcceleration": 320,
+        "MaxReverseSpeed": 300,
+        "StrafeAcceleration": 350,
+        "MaxStrafeSpeed": 320,
+        "MaxTurnRate": 110,
+        "TurnAcceleration": 280,
+        "AssistGrip": 500,
+        "AssistRedirect": 0.5,
+        "BoostSpeedMultiplier": 1.35
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "34a395cf-6594-5010-90d6-f4901cd71a2c",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Visual",
+        "Position": "0,0,0",
+        "Rotation": "0,0,0.0000000,1.0000000",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "a3d6aa14-3267-5a86-99e7-37a85ec179e3",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "Model": "models/ships/sm_ship_bomber_01.vmdl",
+            "RenderType": "On",
+            "Tint": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      }
+    ]
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "MenuPath": null,
+  "MenuIcon": null,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

@@ -1,0 +1,103 @@
+{
+  "RootObject": {
+    "__guid": "0b429a8e-bab2-5fd5-ad48-a32e073c7d46",
+    "__version": 1,
+    "Flags": 0,
+    "Name": "Prospector",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "Components": [
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "e4e935ea-d572-5c82-8833-19cf0a8872e2",
+        "__enabled": true,
+        "AngularDamping": 0,
+        "Gravity": false,
+        "LinearDamping": 0,
+        "Locking": {
+          "X": false,
+          "Y": false,
+          "Z": true,
+          "Pitch": true,
+          "Yaw": false,
+          "Roll": true
+        },
+        "MassOverride": 4000,
+        "MotionEnabled": true,
+        "StartAsleep": false
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "2b74c4fe-753a-563d-a398-6160ccf3127e",
+        "__enabled": true,
+        "Center": "0,0,0",
+        "IsTrigger": false,
+        "Static": false,
+        "Scale": "268.4,285.0,73.5"
+      },
+      {
+        "__type": "SpaceBox.Ship",
+        "__guid": "c5db84b3-0971-522b-8753-bd6e23db71e2",
+        "__enabled": true,
+        "DisplayName": "Prospector",
+        "Description": "Mining hauler. Tough frame, strong lateral thrusters for lining up on rocks.",
+        "Visual": {
+          "_type": "gameobject",
+          "go": "5a5207f7-c8e1-55b4-a9f3-1e395bb8f0b9"
+        },
+        "EngineColor": "1,0.8,0.3,1",
+        "AutoFitCollider": true,
+        "MaxHull": 220,
+        "Armor": 80,
+        "MaxShield": 60,
+        "ShieldRegen": 6,
+        "MaxSpeed": 700,
+        "ForwardAcceleration": 420,
+        "ReverseAcceleration": 420,
+        "MaxReverseSpeed": 400,
+        "StrafeAcceleration": 600,
+        "MaxStrafeSpeed": 450,
+        "MaxTurnRate": 140,
+        "TurnAcceleration": 450,
+        "AssistGrip": 900,
+        "AssistRedirect": 0.4,
+        "BoostSpeedMultiplier": 1.3
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "5a5207f7-c8e1-55b4-a9f3-1e395bb8f0b9",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Visual",
+        "Position": "0,0,0",
+        "Rotation": "0,0,0.0000000,1.0000000",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "7ccb638d-8dd6-51f6-a07b-44ccec2d3e3c",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "Model": "models/ships/sm_ship_bomber_04.vmdl",
+            "RenderType": "On",
+            "Tint": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      }
+    ]
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "MenuPath": null,
+  "MenuIcon": null,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

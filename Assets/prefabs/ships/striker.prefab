@@ -1,0 +1,103 @@
+{
+  "RootObject": {
+    "__guid": "c1815361-94c2-5d4d-a93d-0c3d0d690d8e",
+    "__version": 1,
+    "Flags": 0,
+    "Name": "Striker",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "Components": [
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "b2ce5c09-11fb-588a-a3f6-d25685af0f2d",
+        "__enabled": true,
+        "AngularDamping": 0,
+        "Gravity": false,
+        "LinearDamping": 0,
+        "Locking": {
+          "X": false,
+          "Y": false,
+          "Z": true,
+          "Pitch": true,
+          "Yaw": false,
+          "Roll": true
+        },
+        "MassOverride": 1000,
+        "MotionEnabled": true,
+        "StartAsleep": false
+      },
+      {
+        "__type": "Sandbox.BoxCollider",
+        "__guid": "3d96682c-769a-5b41-b299-cf2e41ddd58b",
+        "__enabled": true,
+        "Center": "0,0,0",
+        "IsTrigger": false,
+        "Static": false,
+        "Scale": "199.6,105.2,110.6"
+      },
+      {
+        "__type": "SpaceBox.Ship",
+        "__guid": "7cfaf8be-0540-5ca2-b4b0-a7b7efe25a55",
+        "__enabled": true,
+        "DisplayName": "Striker",
+        "Description": "Long and loose. Huge top end, lazy grip - lives in a permanent drift.",
+        "Visual": {
+          "_type": "gameobject",
+          "go": "36fcc962-ac05-5fd0-a9fc-aba9532c3831"
+        },
+        "EngineColor": "0.75,0.4,1,1",
+        "AutoFitCollider": true,
+        "MaxHull": 80,
+        "Armor": 5,
+        "MaxShield": 55,
+        "ShieldRegen": 9,
+        "MaxSpeed": 1450,
+        "ForwardAcceleration": 1150,
+        "ReverseAcceleration": 450,
+        "MaxReverseSpeed": 350,
+        "StrafeAcceleration": 450,
+        "MaxStrafeSpeed": 450,
+        "MaxTurnRate": 200,
+        "TurnAcceleration": 800,
+        "AssistGrip": 450,
+        "AssistRedirect": 0.45,
+        "BoostSpeedMultiplier": 1.4
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "36fcc962-ac05-5fd0-a9fc-aba9532c3831",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Visual",
+        "Position": "0,0,0",
+        "Rotation": "0,0,0.0000000,1.0000000",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "e81fc2cc-d055-5f9b-866c-fb25aa348d9f",
+            "__enabled": true,
+            "BodyGroups": 18446744073709551615,
+            "Model": "models/ships/sm_ship_stealth_03.vmdl",
+            "RenderType": "On",
+            "Tint": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      }
+    ]
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "MenuPath": null,
+  "MenuIcon": null,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}
