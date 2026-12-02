@@ -1,6 +1,6 @@
 # Plan: the meta game (survival → mining → crafting → trading)
 
-**Status:** approved 2026-12-03. Being built milestone by milestone.
+**Status:** all six milestones built and tested (2026-12-03). See [meta-game.md](meta-game.md) for how it works now and the known gaps.
 **Builds on:** walkable ships ([walking.md](walking.md)), weapons ([weapons.md](weapons.md)), flight ([flight-model.md](flight-model.md)).
 
 ## The goal

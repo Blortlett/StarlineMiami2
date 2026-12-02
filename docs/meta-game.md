@@ -1,0 +1,73 @@
+# Meta game: how it works
+
+The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-meta-game.md), as built (2026-12-03).
+
+## The loop in play
+
+1. You spawn **on foot in a Fighter with an empty fuel tank** and a **Hand Miner** in hotbar slot 1.
+2. Walk to the **airlock** at the back of the ship (E) to go on a **spacewalk**. You're tethered to your ship.
+3. Hold left click on an asteroid to mine **Rock** into your inventory. Mineable asteroids are the tinted ones on your level; the darker ones below are background.
+4. Back inside (E at the airlock), press **B** and place a **Smeltery** (15 Rock). E opens it: turn Rock into **Fuel** (2:1) and **Metal** (3:1).
+5. Open the inventory (**Tab**) and drag Fuel into the ship's **FUEL** slot. Take the **helm** (E at the nose) and fly.
+6. Build a **Crafting Station** (20 Rock + 10 Metal), craft a **Mining Laser** (10 Metal + 5 Fuel), and drag it into a **Fire 1** slot. Mine from the ship at about 5× the hand rate. Weapons and ammo cost much more.
+7. Fly to the **trade station** (about 16,000 units from spawn), park near it, spacewalk to its airlock and go in. Sell to the trader for **credits**.
+8. **If you die** (ship destroyed, or killed on a spacewalk):
+   - the ship is gone for good;
+   - your cargo, plus the ship's fitted modules and fuel, float where you died as pickups;
+   - you respawn in a fresh Fighter.
+
+   Running out of fuel isn't death: it just means hand-mining your way back, which is the punishment.
+
+## Controls
+
+| Key | On foot (inside) | Spacewalk | Piloting |
+|---|---|---|---|
+| WASD | Walk | Jetpack (drifts) | Fly |
+| Mouse | Face the cursor (locked while the inventory is open) | Face the cursor | Aim |
+| Left click | Use the held hotbar item (Hand Miner works outside) | Same | Fire 1 |
+| Right click | – | – | Fire 2 |
+| 1–6 | Hotbar slot | Hotbar slot | – |
+| E | Helm, airlock, Smeltery, Crafting Station, trader | Airlock (yours or the station's) | – |
+| F | – | – | Leave the helm |
+| B | Build mode: left click places, R rotates, right click removes (with refund) | – | – |
+| Tab | Inventory (plus ship slots when aboard) | Inventory | Inventory (plus ship slots) |
+
+`Inventory` (Tab), `BuildMode` (B) and `BuildRotate` (R) are new input actions. Until you restart the editor they work through the raw-key fallback.
+
+## What's where
+
+| Piece | File | Notes |
+|---|---|---|
+| Items and recipes | `Code/Items/` (`ItemDefinition`, `RecipeDefinition`), assets in `Assets/items`, `Assets/recipes` | Data assets you can edit in the editor. `Tools/setup_items.py` writes the starting balance |
+| Inventory | `Code/Items/Inventory.cs` (`PlayerInventory`) | 6 hotbar + 24 bag slots. All changes go through its methods (`Add`, `Remove`, `Exchange`, `Move`...) |
+| Ship slots and fuel | `Code/Ships/ShipLoadout.cs` (`ShipLoadout`, `Hardpoint`) | Each hardpoint is a slot; equipping spawns the item's weapon. Fuel burns while piloted |
+| Mining Laser | `Code/Weapons/MiningLaser.cs` | Continuous synced beam; Rock goes to `Ship.OwnerInventory` |
+| Spacewalk, health, hand miner | `Code/Player/PlayerCharacter.cs`, `Code/Interior/Airlock.cs` | Tether to your own ship; projectiles and missiles hit spacewalkers |
+| Asteroids | `Code/World/Mineable.cs`, `Code/Game/AsteroidField.cs` | Static; deplete; respawn. A starter cluster is guaranteed near the spawn |
+| Pickups | `Code/World/Pickup.cs` | Pulled in when you're close (on a spacewalk, or flying past) |
+| Building | `Code/Building/BuildMode.cs`, `CraftingBench.cs` | Grid placement in ship space; placed pieces become walls |
+| Trading | `Code/Building/Trader.cs`, `Tools/setup_station.py` | The station is a static `Ship` with a walkable docking room |
+| Death | `PlayerPilot.Die()` | Scatter, lose the ship, respawn the starter Fighter. NPC ships still respawn |
+| HUD | `Code/UI/PlayerHud.razor` | Hotbar, health, inventory with drag and drop, ship slots, build, bench and trade windows, toasts, death screen |
+
+## Tests (`Tools/tests/`, run in play mode via `sbox-cli run_csharp`)
+
+| Script | Checks |
+|---|---|
+| `inventory.cs` | Stacking, overflow, exchanges declined when full, merge and swap, equip / swap / unequip, fuel loading |
+| `spacewalk_mining.cs` | Airlock out and in, tether limit, hand miner yield, a bolt hurting a spacewalker, pickup collection |
+| `build_craft.cs` | Placement rules, smelting, crafting, declines (too expensive), remove with refund |
+| `ship_equipment.cs` | Stranded with no thrust → refuel → fly; mining laser 13 Rock in 3 s (about 5× the hand miner); ammo use |
+| `death_respawn.cs` | Both ways to die: ship lost, cargo scattered, respawn with only the starter kit |
+| `trade_station.cs` | Park, board, sell (50 CR), leave (tethered to your own ship), return |
+
+## Known gaps and honest notes
+
+- **Drag and drop isn't covered by the scripts:** they can't click the UI. The equip/move logic underneath is tested; the mouse handling needs you to try it.
+- **Multiplayer isn't wired through yet:**
+  - All item changes funnel through `PlayerInventory` / `ShipLoadout` / recipe methods, so moving them behind host-validated RPCs is a local change, but today they run on the owning client.
+  - Asteroid depletion isn't synced between players (each client builds the field from the same seed).
+  - Pickups are local.
+- **Newly created assets load with default values:** after creating item or recipe assets with `sbox-cli create_asset`, the editor's in-memory copies keep default values until they're reloaded. `Tools/setup_items.py` runs `Tools/reload_resources.cs` for this; an editor restart also works.
+- **Placeholder visuals:** item icons are coloured tiles with short names; the Smeltery and Crafting Station are grey-box machines; the trader is a plain citizen.
+- **The Striker** still has only a narrow corridor inside (hull re-tune pending).
