@@ -14,7 +14,7 @@ This is a test of the idea on one ship. If walking on a moving ship feels right,
 | Topic | Decision |
 |---|---|
 | World scale | **Real scale, matching the s&box citizen** (1 unit = 1 inch, citizen about 72 units / 1.83 m). The whole world moves up ×2.62 from the old 0.38× scale ("option A"). Ships are huge next to people, Elite Dangerous style |
-| Ship classes | Each class has a scale relative to real (see [Size classes](#size-classes)) |
+| Ship classes | Each class has a scale relative to real (see [Size classes](#size-classes)). **Update 2026-12-03:** all six player ships became walkable at 2× (fighters too), and NPC fighters stay at 1×. Sit-in-only craft come back later as hangar-launched fighters |
 | Walking on a moving ship | Simple approach first: the character is parented to the ship and moves in the ship's local space. Only add complexity if this doesn't hold up |
 | Character physics | Kinematic, no physics body. High friction: quick to start, stops dead when you let go, never slides |
 | Character controls | Always strafing, always facing the mouse. WASD moves relative to the screen |

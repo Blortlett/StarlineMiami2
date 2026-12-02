@@ -1,6 +1,6 @@
 # Walking inside ships
 
-In the default game mode you spawn **on foot inside your own ship**, the Heavy Fighter (scaled to 2× real size as a starter mobile base). You walk to the helm to fly. When you leave the helm, the ship brakes itself to a stop. The background to this is in [plan-walkable-ships.md](plan-walkable-ships.md).
+In the default game mode you spawn **on foot inside your own ship**. **Every player ship is walkable**: all six are 2× real size, and the number keys swap your home ship (you come with it). You start in the Heavy Fighter. You walk to the helm to fly. When you leave the helm, the ship brakes itself to a stop. The background to this is in [plan-walkable-ships.md](plan-walkable-ships.md).
 
 ## Controls
 
@@ -10,6 +10,7 @@ In the default game mode you spawn **on foot inside your own ship**, the Heavy F
 | Mouse | Face the cursor (you always strafe) |
 | E | Use what's in front of you (the HUD shows a prompt, e.g. "[E] Take helm") |
 | Mouse wheel | Zoom |
+| 1–6 | Swap your home ship in place (keeps momentum; you move to the new ship's spawn point, or stay at the helm if you were flying) |
 
 | At the helm | |
 |---|---|
@@ -50,9 +51,39 @@ So the character moves in the ship's own coordinates, and the walls are rectangl
 | Leave the helm | You're placed exactly on the stand point, cruise control turns on |
 | Cruise control | From 2,500 u/s it brakes at a steady ~1,400 u/s² (Heavy Fighter) |
 
+## The ships' interiors
+
+![Every player ship's hull from above, with its interior walls (orange), floors (blue), helm (green bar), helm stand point (green dot) and spawn point (yellow).](images/interiors.png)
+
+*Regenerate this picture with `python Tools/interior_overlay.py`.*
+
+- **Heavy Fighter:** a hand-made layout (hall plus cockpit).
+- **Other five:** generated from their hull meshes by `Tools/greybox_interiors.py`:
+  1. `Tools/hull_profile.py` rasterises the hull triangles into a top-down height map.
+  2. It finds the body along the length: the contiguous strip around the centre line that's at least 55% as thick as the thickest point. Wings and fins are thin, so they drop out.
+  3. The generator smooths the widths and merges them into sections.
+  4. It adds side walls, bulkheads where the width steps, and end walls, then puts the helm at the nose and the spawn point in the widest section.
+
+| Ship | Interior length (units) | Notes |
+|---|---|---|
+| Interceptor | ~690 | Cabin that widens in the middle |
+| Fighter | ~400 | Compact cabin plus a narrow cockpit |
+| Striker | ~620 | **Tight spine corridor only (~40 wide).** The body is a thin spine between two side pods; it needs a custom layout that uses the pods |
+| Heavy Fighter | ~780 | Hand-made |
+| Bomber | ~1,240 | Seven sections, the roomiest |
+| Prospector | ~1,190 | Big front hall plus a long tail corridor |
+
+`Tools/tests/all_ships_walkable.cs` swaps through all six. On every ship it checked:
+- spawn and stand points are clear of walls;
+- you never walked through a wall, with the ship still or at 2,600 u/s spinning 90°/s;
+- the helm round trip works.
+
+It also checked that swapping ship while flying puts you at the new helm.
+
 ## Making a ship walkable
 
 1. **Scale it up.** Give the model a class scale in `Tools/import_art.py` (`CLASS_SCALE`), e.g. `2.0`, and run the script. Move its hardpoints out to match (`Tools/mount_loadouts.py`).
+   - **Quick route:** add it to `SHIPS` in `Tools/greybox_interiors.py` and run that script; it generates the interior (steps 2–4) and sets the mass. Check the result with `Tools/interior_overlay.py`, then fine-tune in the editor.
 2. **Add an `Interior` child** to the ship prefab, with a `ShipInterior` component. Set its `FloorHeight` (ship-local z the character stands at) and its `SpawnPoint`.
 3. **Lay out `InteriorBox`es** as children of the interior:
    - **Walls** block the character.
@@ -63,12 +94,14 @@ So the character moves in the ship's own coordinates, and the walls are rectangl
 5. **Make it the home ship.** Set the player prefab's `StartingShip` to it. The Game Manager's `Mode` must be `WalkableShip`.
 6. **Test it.** Run `Tools/tests/walkable_ship.cs` in play mode.
 
-`Tools/greybox_heavy_interior.py` builds the Heavy Fighter's interior through the editor and can be re-run. Once you start editing the interior by hand in the editor, stop using the script, because it replaces the whole `Interior` child.
+`Tools/greybox_interiors.py` rebuilds interiors through the editor and can be re-run. It replaces the whole `Interior` child, so once you start editing a ship's interior by hand, remove that ship from the script's list (or move its layout into `PRESETS`).
 
 ## Known limits / next up
 
 - **Grey-box only:** for now the whole hull hides while you're on foot. The next art step is slicing the body roof in Blender and building the interior from the pack's modular kit.
 - **Animation helper:** `CitizenAnimationHelper` is marked obsolete by the engine (it uses the older animation-graph system). It still animates the citizen. The phase 3 polish would move to the newer animation graph parameters.
+- **Bigger ships feel slower:** the five ships moved to 2× kept their speeds in units, so relative to their size they feel slower (and heavier). Re-tune per ship if any feel off. Their masses went up ×4.
+- **Ship swapping:** number keys are a stand-in for a shipyard or hangar later.
 - **Character size on screen:** the citizen is small at the default on-foot zoom (`FootHeight` 1400). Zoom in with the wheel, or lower `FootHeight` on the Camera.
 - **Not built yet:**
   - other players can't walk on your ship;

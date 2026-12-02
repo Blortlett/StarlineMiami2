@@ -45,7 +45,7 @@ Everything except the Set Dressing objects is generated at runtime and never sav
 
 | Output | What |
 |---|---|
-| `models/ships/*.vmdl`, `models/asteroids/*.vmdl`, `models/props/*.vmdl` | One per FBX. All use the atlas material. Scaled 0.3937 (FBX centimetres → s&box inches = real size, matching the citizen) × the model's **class scale** (`CLASS_SCALE`; the Heavy Fighter is 2×) |
+| `models/ships/*.vmdl`, `models/asteroids/*.vmdl`, `models/props/*.vmdl` | One per FBX. All use the atlas material. Scaled 0.3937 (FBX centimetres → s&box inches = real size, matching the citizen) × the model's **class scale** (`CLASS_SCALE`; all six player ships are 2×, NPC fighters 1×) |
 | `materials/scifi_space/polygon_scifi_space.vmat` | Atlas material with the emissive glow |
 | `materials/scifi_space/star.vmat` | Plain white glowing material; `ModelRenderer.Tint` sets the colour and brightness |
 | `materials/scifi_space/nebula_0N.vmat` | Glowing nebula backdrop materials |
@@ -72,7 +72,7 @@ python Tools/import_art.py
 |---|---|
 | `prefabs/player.prefab` | `PlayerPilot` with the six ship prefabs in number-key order; `StartingShip` = 4 (the Heavy Fighter, your walkable home ship) |
 | `prefabs/ships/*.prefab` | Root: `Rigidbody` (Z/pitch/roll locked, mass per ship), `BoxCollider` (fitted to the model at runtime), `Ship` (stats). Child `Visual`: `ModelRenderer`. Children `Hardpoint N (...)`: one weapon each (see [weapons.md](weapons.md#default-loadouts)) |
-| `prefabs/ships/heavy_fighter.prefab` | Also has an `Interior` child: `ShipInterior`, wall and floor `InteriorBox`es, the `Helm`, a stand point and a spawn point (see [walking.md](walking.md)) |
+| `prefabs/ships/*.prefab` (all six) | Each also has an `Interior` child: `ShipInterior`, wall and floor `InteriorBox`es, the `Helm`, a stand point and a spawn point (see [walking.md](walking.md)) |
 
 ## Tool scripts (`Tools/`)
 
@@ -80,7 +80,10 @@ python Tools/import_art.py
 |---|---|---|
 | `import_art.py` | Copies FBX/PNG from the art pack and writes `.vmdl`/`.vmat` at real scale × class scale. Never touches prefabs or scenes | Plain Python |
 | `mount_loadouts.py` | Rewrites each ship prefab's `Hardpoint` children (weapons) | Editor open |
-| `greybox_heavy_interior.py` | Builds the Heavy Fighter's grey-box `Interior` and sets the player's home ship | Editor open |
+| `greybox_interiors.py [ships]` | Builds every player ship's grey-box `Interior` (Heavy Fighter from a preset, the rest generated from the hull) and sets masses | Editor open |
+| `hull_profile.py <model> [scale]` | Prints a hull's walkable body profile (used by the generator) | Plain Python |
+| `interior_overlay.py` | Draws every hull with its interior overlaid → `docs/images/interiors.png` | Plain Python |
 | `rescale_world.py <factor>` | Multiplies distances and speeds in the ship prefabs and the open scene (used once for the move to real scale) | Editor open, not playing |
 | `tests/flight_metrics.cs` | Flies every ship with scripted inputs and reports scale-free feel numbers | `run_csharp`, play mode, FlightSandbox |
-| `tests/walkable_ship.cs` | Walls, drift, asteroid ram, helm round trip and cruise control on the walkable ship | `run_csharp`, play mode, WalkableShip |
+| `tests/walkable_ship.cs` | Walls, drift, asteroid ram, helm round trip and cruise control on the current home ship | `run_csharp`, play mode, WalkableShip |
+| `tests/all_ships_walkable.cs` | Swaps through all six ships: spawn and stand points clear, walls hold (still and spinning at speed), helm round trip, swap while flying | `run_csharp`, play mode, WalkableShip |

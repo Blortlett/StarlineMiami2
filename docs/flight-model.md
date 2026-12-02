@@ -59,14 +59,14 @@ The stats live on each ship prefab's `Ship` component (`Assets/prefabs/ships/*.p
 
 | Key | Ship | Model | Mass | Hull | Armor | Shield | Max speed | Accel | Max strafe | Turn rate | Turn accel | Assist grip | Redirect |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Interceptor | Stealth_05 | 700 | 60 | 0 | 40 | 3543 | 3937 | 1837 | 320 | 1800 | 3937 | 0.75 |
-| 2 | Fighter | Fighter_01 | 1200 | 100 | 15 | 60 | 2887 | 2756 | 1575 | 250 | 1200 | 2887 | 0.6 |
-| 3 | Striker | Stealth_03 | 1000 | 80 | 5 | 55 | 3806 | 3018 | 1181 | 200 | 800 | 1181 | 0.45 |
-| 4 | **Heavy Fighter** (walkable home ship, 2×) | Fighter_Heavy_02 | 9000 | 180 | 45 | 90 | 2362 | 1969 | 1312 | 120 | 400 | 2493 | 0.55 |
-| 5 | Bomber | Bomber_01 | 4500 | 260 | 60 | 160 | 1969 | 1102 | 840 | 110 | 280 | 1312 | 0.5 |
-| 6 | Prospector | Bomber_04 | 4000 | 220 | 80 | 60 | 1837 | 1102 | 1181 | 140 | 450 | 2362 | 0.4 |
+| 1 | Interceptor | Stealth_05 | 2800 | 60 | 0 | 40 | 3543 | 3937 | 1837 | 320 | 1800 | 3937 | 0.75 |
+| 2 | Fighter | Fighter_01 | 4800 | 100 | 15 | 60 | 2887 | 2756 | 1575 | 250 | 1200 | 2887 | 0.6 |
+| 3 | Striker | Stealth_03 | 4000 | 80 | 5 | 55 | 3806 | 3018 | 1181 | 200 | 800 | 1181 | 0.45 |
+| 4 | **Heavy Fighter** (start ship) | Fighter_Heavy_02 | 9000 | 180 | 45 | 90 | 2362 | 1969 | 1312 | 120 | 400 | 2493 | 0.55 |
+| 5 | Bomber | Bomber_01 | 18000 | 260 | 60 | 160 | 1969 | 1102 | 840 | 110 | 280 | 1312 | 0.5 |
+| 6 | Prospector | Bomber_04 | 16000 | 220 | 80 | 60 | 1837 | 1102 | 1181 | 140 | 450 | 2362 | 0.4 |
 
-These are **real-scale** numbers (see [plan-walkable-ships.md](plan-walkable-ships.md#world-scale-phase-1)). Every distance and speed is 2.62× what it was before the rescale, and they play identically, which was measured with `Tools/tests/flight_metrics.cs`. The Heavy Fighter is the exception: it was deliberately re-tuned as a big, heavy 2× mobile base, so it turns slower and carries more mass.
+These are **real-scale** numbers (see [plan-walkable-ships.md](plan-walkable-ships.md#world-scale-phase-1)). Every distance and speed is 2.62× what it was before the rescale, and they play identically, which was measured with `Tools/tests/flight_metrics.cs`. Since then, **all six are walkable 2× ships** (see [walking.md](walking.md)). Their masses went up ×4 for the size; speeds stayed the same in units, so they feel slower relative to their length. The Heavy Fighter was also re-tuned to turn slower.
 
 How they're meant to feel:
 - **Interceptor:** twitchy, grips hard, fragile.

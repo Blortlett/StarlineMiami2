@@ -74,13 +74,12 @@ public class PlayerPilot : ShipPilot
 		Mouse.Visibility = MouseVisibility.Visible;
 
 		// Discrete actions are read per-frame (fixed update can miss or double a press).
-		if ( !WalkableMode )
+		// Number keys swap ships: in walkable mode they swap your home ship (and take you with it).
+		for ( int i = 0; i < SlotActions.Length && i < ShipPrefabs.Count; i++ )
 		{
-			for ( int i = 0; i < SlotActions.Length && i < ShipPrefabs.Count; i++ )
-			{
-				if ( Input.Pressed( SlotActions[i] ) )
-					SwapToShip( i );
-			}
+			if ( !Input.Pressed( SlotActions[i] ) ) continue;
+			if ( WalkableMode ) SwapHomeShip( i );
+			else SwapToShip( i );
 		}
 
 		if ( !Ship.IsValid() ) { AimPoint = null; return; }
@@ -148,6 +147,53 @@ public class PlayerPilot : ShipPilot
 		}
 
 		Character = PlayerCharacter.Create( this, interior );
+	}
+
+	/// <summary>
+	/// Replace the home ship with prefab <paramref name="index"/> in the same spot, keeping momentum and
+	/// flight settings, and move the character aboard: back to the helm if you were flying, otherwise
+	/// to the new ship's spawn point. A stand-in for a shipyard / hangar later on.
+	/// </summary>
+	public void SwapHomeShip( int index )
+	{
+		if ( index < 0 || index >= ShipPrefabs.Count || index == CurrentShipIndex ) return;
+		var prefab = ShipPrefabs[index];
+		if ( !prefab.IsValid() ) return;
+
+		var old = HomeShip;
+		bool wasFlying = Ship.IsValid();
+		var pos = old.IsValid() ? old.WorldPosition : WorldPosition.WithZ( 0 );
+		var rot = old.IsValid() ? old.WorldRotation : Rotation.Identity;
+
+		var go = prefab.Clone( pos, rot );
+		go.Name = $"{prefab.Name} (home, {Network.Owner?.DisplayName ?? "Local"})";
+		var ship = go.GetComponent<Ship>();
+		var interior = go.GetComponentInChildren<ShipInterior>();
+		if ( !ship.IsValid() || !interior.IsValid() )
+		{
+			Log.Warning( $"{prefab.Name} isn't walkable (needs Ship + ShipInterior)" );
+			go.Destroy();
+			return;
+		}
+
+		if ( old.IsValid() )
+		{
+			ship.Mode = old.Mode;
+			ship.FlightAssist = old.FlightAssist;
+			ship.SetMotion( old.Velocity, old.YawRate );
+		}
+		if ( Networking.IsActive ) go.NetworkSpawn( Connection.Local );
+
+		if ( wasFlying ) Release();
+		var oldCharacter = Character;
+
+		HomeShip = ship;
+		CurrentShipIndex = index;
+		Character = PlayerCharacter.Create( this, interior );
+		if ( wasFlying ) TakeHelm( go.GetComponentInChildren<Helm>() );
+
+		oldCharacter?.GameObject.Destroy();
+		old?.GameObject.Destroy();
 	}
 
 	/// <summary>Character takes the helm: the pilot possesses the ship and the character is put away.</summary>

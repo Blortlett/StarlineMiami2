@@ -23,7 +23,14 @@ REAL_SCALE = 0.3937
 # Size class per model, relative to real (see docs/plan-walkable-ships.md). Unlisted = 1x real.
 # Walkable ships are scaled up so people fit inside; capital ships/stations will be "really large".
 CLASS_SCALE = {
-    "SM_Ship_Fighter_Heavy_02": 2.0,   # walkable starter ship (Heavy Fighter)
+    # Player ships are all walkable mobile bases at 2x (people fit inside the body).
+    "SM_Ship_Stealth_05": 2.0,          # Interceptor
+    "SM_Ship_Fighter_01": 2.0,          # Fighter
+    "SM_Ship_Stealth_03": 2.0,          # Striker
+    "SM_Ship_Fighter_Heavy_02": 2.0,    # Heavy Fighter
+    "SM_Ship_Bomber_01": 2.0,           # Bomber
+    "SM_Ship_Bomber_04": 2.0,           # Prospector
+    # NPC fighters (Fighter_02, Fighter_04, Fighter_Heavy_04) stay 1x: small craft around your bigger ship.
 }
 
 SHIPS = ["SM_Ship_Stealth_05", "SM_Ship_Fighter_01", "SM_Ship_Stealth_03", "SM_Ship_Fighter_Heavy_02",

@@ -16,7 +16,7 @@ SpaceBox is a 2.5D top-down spaceship game for s&box. The long-term plan is mini
 
 **Done**
 - Ship controller with Strafe mode (aim at the mouse) and Drive mode (steer with A/D), plus a flight-assist toggle.
-- Six playable ships with different stats; in the flight sandbox mode the 1–6 keys swap them mid-flight (speed and heading carry over).
+- Six playable ships with different stats; the 1–6 keys swap them mid-flight (speed and heading carry over). In walkable mode you're carried into the new ship.
 - Top-down camera that never rotates and leans toward the mouse, with scroll zoom.
 - AI pilots with Orbit, Chase and Wander behaviours. They keep clear of other ships and give the player extra room.
 - Background: nebula backdrop, starfield, space dust, capital ships and wreckage below the flight plane, and asteroids you can bump into.
@@ -25,7 +25,7 @@ SpaceBox is a 2.5D top-down spaceship game for s&box. The long-term plan is mini
 - **NPCs:** in "half aggro" mode they fire short, wobbly bursts at you with reduced damage.
 - **Damage:** shields, then armor, then hull. At zero hull the ship explodes and respawns after 4 s.
 - **Real world scale** (matching the s&box citizen), with each ship class at its own size. Flight feel was measured to be unchanged.
-- **Walkable home ship:** you spawn on foot in a 2× Heavy Fighter, walk to the helm (E) to fly, and leave it (F). With nobody flying, cruise control stops the ship. Grey-box interior for now.
+- **Walkable ships:** all six player ships are 2× and walkable (grey-box interiors, five generated from their hull meshes). You spawn on foot in the Heavy Fighter, walk to the helm (E) to fly, and leave it (F). With nobody flying, cruise control stops the ship.
 
 **Not done yet**
 - Interior art: the roof slice and the modular-kit interior (the grey-box is a placeholder).

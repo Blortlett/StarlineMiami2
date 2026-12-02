@@ -105,8 +105,8 @@
 	/// <summary>Context prompt: what E does on foot.</summary>
 	string Prompt => OnFoot && PlayerCharacter.Local?.Focus is Interactable f ? $"[E]  {f.Prompt}" : null;
 
-	// The ship list only matters in the flight sandbox (number keys swap ships).
-	List<string> ShipNames => Pilot is { WalkableMode: false } ? Pilot.ShipPrefabs.Select( p => p.IsValid() ? p.Name : "?" ).ToList() : new();
+	// Number keys swap ships (in walkable mode they swap your home ship and take you with it).
+	List<string> ShipNames => Pilot?.ShipPrefabs.Select( p => p.IsValid() ? p.Name : "?" ).ToList() ?? new();
 
 	static float Pct( float v, float max ) => max <= 0 ? 0 : Math.Clamp( v / max * 100f, 0f, 100f );
 

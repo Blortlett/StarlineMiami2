@@ -76,7 +76,8 @@ A disabled pilot component means hands off: the ship gets no input from it.
 - **Where it lives:** on the player's own object, not on a ship, so the player can switch between ships. `PlayerPilot.Local` is the pilot for this machine.
 - **Two modes (`WalkableMode`, set by the Game Manager):**
   - *Walkable:* spawns your `HomeShip` and a `PlayerCharacter` on foot inside it. `TakeHelm(helm)` possesses the ship and hides the character; `LeaveHelm()` (F) releases it and stands the character at the helm's stand point.
-  - *Flight sandbox:* starts flying; number keys swap ships.
+  - Number keys call `SwapHomeShip(i)`: a new home ship in the same spot with the same momentum; the character moves aboard, staying at the helm if you were flying.
+  - *Flight sandbox:* starts flying; number keys call `SwapToShip(i)`.
 - **`CurrentShip`:** the ship you're flying, or your home ship when on foot. The camera, HUD, AI targeting and hit shake all use this.
 - **Every frame:** reads the toggles (C, Space, number keys) and projects the mouse onto the flight plane to get the aim point (`MouseOnPlane`).
 - **Every physics tick:** `BuildInput` reads the movement keys and maps A/D to strafe or turn depending on the current mode.

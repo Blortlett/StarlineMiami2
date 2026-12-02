@@ -19,19 +19,19 @@ MISSILE_MODEL = "models/fx/sm_misslebody.vmdl"
 # (weapon component, fire group, local muzzle position "x,y,z") - x = forward, y = left. Real-scale units.
 # Max two weapon types per ship; pulse lasers / gatlings may be paired within a group.
 LOADOUTS = {
-    "interceptor":   [("PulseLaser", "Primary", "105,131,0"), ("PulseLaser", "Primary", "105,-131,0"),
-                      ("HeavyMissileLauncher", "Secondary", "26,0,0")],
-    "fighter":       [("PulseLaser", "Primary", "118,105,0"), ("PulseLaser", "Primary", "118,-105,0"),
-                      ("GatlingCannon", "Secondary", "197,0,0")],
-    "striker":       [("GatlingCannon", "Primary", "157,79,0"), ("GatlingCannon", "Primary", "157,-79,0"),
+    # All player ships are 2x walkable ships; positions are ship-local at that size.
+    "interceptor":   [("PulseLaser", "Primary", "210,262,0"), ("PulseLaser", "Primary", "210,-262,0"),
+                      ("HeavyMissileLauncher", "Secondary", "52,0,0")],
+    "fighter":       [("PulseLaser", "Primary", "236,210,0"), ("PulseLaser", "Primary", "236,-210,0"),
+                      ("GatlingCannon", "Secondary", "394,0,0")],
+    "striker":       [("GatlingCannon", "Primary", "314,158,0"), ("GatlingCannon", "Primary", "314,-158,0"),
                       ("HeavyMissileLauncher", "Secondary", "0,0,0")],
-    # Heavy Fighter is the 2x walkable starter ship, so its muzzles sit twice as far out.
     "heavy_fighter": [("PulseLaser", "Primary", "262,289,0"), ("PulseLaser", "Primary", "262,-289,0"),
                       ("GatlingCannon", "Secondary", "368,105,0"), ("GatlingCannon", "Secondary", "368,-105,0")],
-    "bomber":        [("PulseLaser", "Primary", "315,0,0"),
-                      ("HeavyMissileLauncher", "Secondary", "79,0,0")],
-    "prospector":    [("PulseLaser", "Primary", "341,0,0"),
-                      ("GatlingCannon", "Secondary", "157,0,0")],
+    "bomber":        [("PulseLaser", "Primary", "630,0,0"),
+                      ("HeavyMissileLauncher", "Secondary", "158,0,0")],
+    "prospector":    [("PulseLaser", "Primary", "682,0,0"),
+                      ("GatlingCannon", "Secondary", "314,0,0")],
 }
 
 
@@ -60,5 +60,5 @@ for prefab, loadout in LOADOUTS.items():
     root = doc["RootObject"]
     root["Children"] = [c for c in root.get("Children", []) if not c["Name"].startswith("Hardpoint")]
     root["Children"] += [hardpoint(prefab, i, *w) for i, w in enumerate(loadout)]
-    print(cli("asset_write", {"path": path, "json": json.dumps(doc, indent=2)}).strip()[:200])
+    print(cli("asset_write", {"path": path, "json": json.dumps(doc, separators=(",", ":"))}).strip()[:200])
     print(f"  {prefab}: {', '.join(f'{w} ({g})' for w, g, _ in loadout)}")
