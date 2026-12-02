@@ -46,6 +46,9 @@ public abstract class Weapon : Component
 	public float Readiness => _interval <= 0f ? 1f : (1f - MathF.Max( 0f, NextFire ) / _interval).Clamp( 0f, 1f );
 
 	protected TimeUntil NextFire;
+
+	/// <summary>The aim point from the latest tick (for continuous weapons).</summary>
+	protected Vector3? LastAimPoint { get; private set; }
 	float _interval = 1f;
 	bool _wasHeld;
 
@@ -56,6 +59,7 @@ public abstract class Weapon : Component
 			NextFire = PhaseOffset;
 		_wasHeld = held;
 
+		LastAimPoint = input.AimPoint;
 		OnTrigger( held, dt );
 
 		if ( held && NextFire <= 0f )
@@ -71,8 +75,9 @@ public abstract class Weapon : Component
 	bool ConsumeAmmo()
 	{
 		if ( AmmoItem is null ) return true;
-		if ( Ship?.Pilot is not PlayerPilot pilot ) return true;
-		var inv = pilot.Inventory;
+		if ( Ship?.Pilot is AIPilot ) return true;   // NPCs fire free
+		var inv = Ship?.OwnerInventory;
+		if ( inv is null ) return true;
 		if ( inv is not null && inv.Remove( AmmoItem, 1 ) ) return true;
 		if ( !IsProxy ) Toast.Warn( $"Out of {AmmoItem.DisplayName}" );
 		return false;

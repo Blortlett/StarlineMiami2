@@ -116,6 +116,14 @@ public class Ship : Component
 
 	public Rigidbody Body { get; private set; }
 
+	/// <summary>
+	/// The inventory this ship's mining and ammo use: whoever's piloting it if they're a player, otherwise
+	/// the player whose home ship this is. Null for NPC ships.
+	/// </summary>
+	public PlayerInventory OwnerInventory =>
+		(Pilot as PlayerPilot)?.Inventory
+		?? Scene.GetAllComponents<PlayerPilot>().FirstOrDefault( p => p.HomeShip == this )?.Inventory;
+
 	public Vector3 Velocity => Body.IsValid() ? Body.Velocity.WithZ( 0 ) : Vector3.Zero;
 	public float Speed => Velocity.Length;
 
