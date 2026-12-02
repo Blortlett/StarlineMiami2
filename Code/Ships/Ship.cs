@@ -31,6 +31,9 @@ public class Ship : Component
 	[Property, Group( "Durability" )] public float MaxShield { get; set; } = 50f;
 	[Property, Group( "Durability" )] public float ShieldRegen { get; set; } = 8f;
 	[Property, Group( "Durability" )] public float ShieldRegenDelay { get; set; } = 3f;
+	/// <summary>Never moves (stations): the physics body is static and there's no engine glow.</summary>
+	[Property, Group( "Identity" )] public bool IsStatic { get; set; }
+
 	/// <summary>Comes back after dying (NPCs). Player ships are lost for good - the player respawns instead.</summary>
 	public bool RespawnAfterDeath { get; set; } = true;
 
@@ -170,7 +173,7 @@ public class Ship : Component
 			Body.LinearDamping = 0f;
 			Body.AngularDamping = 0f;
 			Body.Locking = new PhysicsLock { Z = true, Pitch = true, Roll = true };
-			Body.MotionEnabled = !IsProxy;
+			Body.MotionEnabled = !IsProxy && !IsStatic;
 		}
 
 		if ( !IsProxy )
@@ -185,7 +188,7 @@ public class Ship : Component
 		if ( GetComponent<BoxCollider>() is BoxCollider box )
 			Radius = MathF.Max( box.Scale.x, box.Scale.y ) * 0.5f;
 
-		CreateEngineGlow();
+		if ( !IsStatic ) CreateEngineGlow();
 		RefreshWeapons();
 
 		_lastPos = WorldPosition;
@@ -194,7 +197,7 @@ public class Ship : Component
 
 	protected override void OnFixedUpdate()
 	{
-		if ( IsProxy || !Body.IsValid() )
+		if ( IsProxy || !Body.IsValid() || IsStatic )
 			return;
 
 		var dt = Time.Delta;

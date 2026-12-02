@@ -55,6 +55,9 @@ public class PlayerCharacter : Component
 	/// <summary>The interactable the HUD should prompt for (nearest usable one in range).</summary>
 	public Interactable Focus { get; private set; }
 
+	/// <summary>Trader whose window is open.</summary>
+	public Trader OpenTrader { get; set; }
+
 	/// <summary>Smeltery / Crafting Station whose window is open.</summary>
 	public CraftingBench OpenBench { get; set; }
 
@@ -82,6 +85,7 @@ public class PlayerCharacter : Component
 	GameObject _body;
 	CitizenAnimationHelper _anim;
 	GameObject _tether, _beam;
+	/// <summary>Your own ship's airlock: the tether is always anchored here.</summary>
 	Airlock _airlock;
 	TimeSince _sinceDamaged = 999f;
 
@@ -154,27 +158,42 @@ public class PlayerCharacter : Component
 
 	// ───────────────────────────── Spacewalk ─────────────────────────────
 
-	/// <summary>Out through the airlock: un-parent from the ship and float just behind its hull.</summary>
+	/// <summary>Out through an airlock (your ship's or a station's): un-parent and float just outside the hull.
+	/// You stay tethered to your own ship.</summary>
 	public void StartSpacewalk( Airlock airlock )
 	{
 		if ( IsEva || !airlock.IsValid() ) return;
-		_airlock = airlock;
 		var outside = airlock.OutsidePoint;
+		var leaving = airlock.Ship;
+		Interior.SetLocalViewInside( false );
+		OpenTrader = null; OpenBench = null;
+
+		// Outside, you belong to (and are tethered to) your own ship.
+		var home = Player?.HomeShip;
+		if ( home.IsValid() && home.GetComponentInChildren<ShipInterior>() is ShipInterior homeInterior )
+		{
+			Ship = home; Interior = homeInterior;
+			_airlock = home.GetComponentInChildren<Airlock>() ?? airlock;
+		}
+		else _airlock = airlock;
+
 		GameObject.SetParent( null, true );
 		WorldPosition = outside;
-		WorldRotation = Rotation.LookAt( (outside - Ship.WorldPosition).WithZ( 0 ) );
+		WorldRotation = Rotation.LookAt( (outside - leaving.WorldPosition).WithZ( 0 ) );
 		EvaVelocity = Vector3.Zero;
 		IsEva = true;
 		if ( !Spacewalkers.Contains( this ) ) Spacewalkers.Add( this );
-		Interior.SetLocalViewInside( false );
 	}
 
-	/// <summary>Back in through the airlock, standing at it inside.</summary>
+	/// <summary>In through an airlock (your ship or a station), standing at it inside.</summary>
 	public void EnterShip( Airlock airlock )
 	{
-		if ( !IsEva ) return;
+		if ( !IsEva || !airlock.IsValid() ) return;
+		var interior = airlock.Ship?.GetComponentInChildren<ShipInterior>();
+		if ( !interior.IsValid() ) return;
 		IsEva = false;
 		Spacewalkers.Remove( this );
+		Ship = airlock.Ship; Interior = interior;
 		GameObject.SetParent( Ship.GameObject, false );
 		PlaceAt( airlock.GameObject );
 		_tether?.Destroy(); _tether = null;
@@ -236,12 +255,11 @@ public class PlayerCharacter : Component
 		if ( Focus.IsValid() && InputActions.Pressed( "Use", "e" ) )
 			Focus.Interact( this );
 
-		// Bench windows close when you walk away (or go outside, or take the helm).
-		if ( OpenBench.IsValid() )
-		{
-			var p = Interior.ToShipLocal( OpenBench.GameObject ).Position;
-			if ( IsEva || (new Vector2( p.x, p.y ) - new Vector2( LocalPosition.x, LocalPosition.y )).Length > OpenBench.Range * 1.6f ) OpenBench = null;
-		}
+		// Bench / trader windows close when you walk away (or go outside, or take the helm).
+		bool TooFar( Interactable it ) => IsEva || !it.IsValid() || it.Ship != Ship
+			|| (new Vector2( Interior.ToShipLocal( it.GameObject ).Position.x, Interior.ToShipLocal( it.GameObject ).Position.y ) - new Vector2( LocalPosition.x, LocalPosition.y )).Length > it.Range * 1.6f;
+		if ( OpenBench is not null && TooFar( OpenBench ) ) OpenBench = null;
+		if ( OpenTrader is not null && TooFar( OpenTrader ) ) OpenTrader = null;
 
 		if ( Build?.IsActive != true ) UseHeldItem( dt );
 		Animate();
@@ -374,9 +392,9 @@ public class PlayerCharacter : Component
 
 		if ( IsEva )
 		{
-			// Outside, the only door is your ship's airlock.
-			if ( _airlock.IsValid() && WorldPosition.WithZ( 0 ).Distance( _airlock.OutsidePoint.WithZ( 0 ) ) < 160f )
-				Focus = _airlock;
+			// Outside: any airlock door you're floating next to (your ship, a station).
+			foreach ( var a in Scene.GetAllComponents<Airlock>() )
+				if ( a.CanInteract( this ) && WorldPosition.WithZ( 0 ).Distance( a.OutsidePoint.WithZ( 0 ) ) < 160f ) { Focus = a; break; }
 			return;
 		}
 

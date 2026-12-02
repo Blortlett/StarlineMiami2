@@ -159,6 +159,31 @@
 			</div>
 		}
 
+		@if ( Character?.OpenTrader is Trader trader )
+		{
+			<div class="side panel" onmouseover=@(() => BuildMode.MouseOverUi = true) onmouseout=@(() => BuildMode.MouseOverUi = false)>
+				<div class="title">TRADER</div>
+				<div class="credits-line">@Inv.Credits CR</div>
+				@foreach ( var item in Sellable() )
+				{
+					var it = item;
+					<div class="recipe">
+						<div class="row-head">
+							<div class="icon"><ItemIcon Item=@it Count=@Inv.Count( it ) /></div>
+							<div class="name">@it.DisplayName</div>
+							<div class="cost">@it.SellPrice CR each</div>
+						</div>
+						<div class="row-head">
+							<div class="craft" onclick=@(() => trader.Sell( Inv, it, 1 ))>SELL 1</div>
+							<div class="craft" onclick=@(() => trader.Sell( Inv, it, Inv.Count( it ) ))>SELL ALL (@(Inv.Count( it ) * it.SellPrice) CR)</div>
+						</div>
+					</div>
+				}
+				@if ( !Sellable().Any() ) { <div class="hint">Nothing to sell. Mine and craft, then come back.</div> }
+				<div class="hint">E close</div>
+			</div>
+		}
+
 		@if ( Hovered is ItemDefinition hov && Inv.IsOpen && DraggedItem is null )
 		{
 			<div class="tooltip" style="left: @(MousePanel.x + 18)px; top: @(MousePanel.y - 10)px;">
@@ -199,6 +224,8 @@
 	Vector2 MousePanel => Mouse.Position * Panel.ScaleFromScreen;
 
 	void ClearDrag() { DragFrom = -1; DragFromShip = null; DragFromFuel = false; }
+
+	IEnumerable<ItemDefinition> Sellable() => Inv.Slots.Where( x => x?.Item is not null && x.Item.SellPrice > 0 ).Select( x => x.Item ).Distinct();
 
 	string Cost( RecipeDefinition r ) => string.Join( "  ", r.Inputs.Where( i => i.Item is not null )
 		.Select( i => $"{i.Count} {i.Item.DisplayName} ({Inv.Count( i.Item )})" ) );
@@ -244,7 +271,7 @@
 		hash = HashCode.Combine( hash, DragOverShip, DragFromFuel, DragOverFuel, ShipSlots?.Version, ShipSlots, Character?.Health.CeilToInt(), Inv?.Credits );
 		hash = HashCode.Combine( hash, Character?.IsEva, (int)((Character?.TetherStrain ?? 0) * 5), Character?.AimedMineable, Character?.AimedMineable?.Remaining );
 		if ( Character?.AimedMineable is not null ) hash = HashCode.Combine( hash, Mouse.Position );
-		hash = HashCode.Combine( hash, Character?.Build?.IsActive, Character?.Build?.Selected, Character?.Build?.Blocked, Character?.OpenBench );
+		hash = HashCode.Combine( hash, Character?.Build?.IsActive, Character?.Build?.Selected, Character?.Build?.Blocked, Character?.OpenBench, Character?.OpenTrader );
 		if ( DraggedItem is not null || (Inv?.IsOpen == true && Hovered is not null) ) hash = HashCode.Combine( hash, Mouse.Position );
 		return hash;
 	}

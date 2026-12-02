@@ -45,7 +45,7 @@ public class PlayerPilot : ShipPilot
 	public bool IsOnFoot => Character.IsValid() && Character.IsOnFoot;
 
 	/// <summary>Inside your ship (walking) or flying it - where ship equipment can be changed.</summary>
-	public bool IsAboardShip => Ship.IsValid() || (IsOnFoot && !Character.IsEva);
+	public bool IsAboardShip => Ship.IsValid() || (IsOnFoot && !Character.IsEva && Character.Ship == HomeShip);
 
 	public PlayerInventory Inventory => GetComponent<PlayerInventory>();
 

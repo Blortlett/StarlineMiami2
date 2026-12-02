@@ -177,6 +177,7 @@
           "__guid": "5b71e9f6-6876-5fc0-9ab3-c4cf0ccc4872",
           "__enabled": true,
           "Flags": 0,
+          "EvaHeight": 4600,
           "FootHeight": 1700,
           "FootLookAhead": 0.12,
           "FootMaxHeight": 3200,
@@ -342,6 +343,7 @@
           "BackgroundScale": "1 8",
           "BackgroundTint": "0.45,0.5,0.6,1",
           "ClearRadius": 3149.6401,
+          "MineableTint": "1.15,0.95,0.78,1",
           "Models": [
             {
               "Id": "008616e4-c52a-490e-8ff7-eeca453349a9",
@@ -371,9 +373,13 @@
           "OnComponentStart": null,
           "OnComponentUpdate": null,
           "Radius": 31496.4,
+          "RockPerScale": 22,
           "Seed": 1337,
           "SolidCount": 90,
-          "SolidScale": "0.600000024 4"
+          "SolidScale": "0.600000024 4",
+          "StarterCount": 9,
+          "StarterDistance": "750 1350",
+          "StarterScale": "0.5 1.20000005"
         }
       ],
       "Children": []
@@ -475,6 +481,7 @@
           "Drag": 0.05,
           "EngineColor": "0.3,0.7,1,1",
           "ForwardAcceleration": 2755.935,
+          "IsStatic": false,
           "MaxBank": 40,
           "MaxHull": 100,
           "MaxReverseSpeed": 1181.115,
@@ -771,6 +778,7 @@
           "Drag": 0.05,
           "EngineColor": "0.3,0.7,1,1",
           "ForwardAcceleration": 2755.935,
+          "IsStatic": false,
           "MaxBank": 40,
           "MaxHull": 100,
           "MaxReverseSpeed": 1181.115,
@@ -1067,6 +1075,7 @@
           "Drag": 0.05,
           "EngineColor": "0.3,0.7,1,1",
           "ForwardAcceleration": 2755.935,
+          "IsStatic": false,
           "MaxBank": 40,
           "MaxHull": 100,
           "MaxReverseSpeed": 1181.115,
@@ -3896,6 +3905,65 @@
           "Children": []
         }
       ]
+    },
+    {
+      "__guid": "e5867f11-ee4e-4f9a-a0c6-5abe135c67e0",
+      "__version": 2,
+      "__Prefab": {
+        "Id": "a4fa3e5e-93c4-4187-a4e3-314278724022",
+        "Path": "prefabs/stations/trade_station.prefab"
+      },
+      "__PrefabInstancePatch": {
+        "AddedObjects": [],
+        "RemovedObjects": [],
+        "PropertyOverrides": [
+          {
+            "Target": {
+              "Type": "GameObject",
+              "IdValue": "2b42d6ff-c2a1-53ef-950e-53c1aaad46fb"
+            },
+            "Property": "Name",
+            "Value": "Trade Station"
+          },
+          {
+            "Target": {
+              "Type": "GameObject",
+              "IdValue": "2b42d6ff-c2a1-53ef-950e-53c1aaad46fb"
+            },
+            "Property": "Position",
+            "Value": "16000,4000,0"
+          }
+        ],
+        "MovedObjects": []
+      },
+      "__PrefabIdToInstanceId": {
+        "2b42d6ff-c2a1-53ef-950e-53c1aaad46fb": "e5867f11-ee4e-4f9a-a0c6-5abe135c67e0",
+        "0dedbb53-d660-5d82-8dcd-5734b2ae0270": "86946663-6e97-4fab-b01d-e81e353db5ef",
+        "6f4be76b-ae66-548d-9376-8357510eeef6": "cf97777f-2632-4600-8002-e1665e28da9b",
+        "3c58634d-3aa9-5490-bb15-93e10cf26af9": "c591a6c4-b80d-4d15-be03-8b55fdb8a854",
+        "4f532224-530a-514b-9338-0e6bfb08851e": "0553c218-3bf6-46ff-8902-d74715dc3de6",
+        "b86e65df-3deb-54e0-b4d0-4450b88b4b03": "095166ae-274b-48b0-a784-34fb176eae10",
+        "3b1ef02d-567d-5685-ae0a-1e46c3e41569": "71ef4252-3428-44d5-9897-889e73752daf",
+        "cf4ad033-0e06-5935-94ea-f5da57d45f61": "dc52d405-d8d1-4249-85af-5f9bd3af1654",
+        "72221af5-5e51-5a3c-9deb-5ba22a2c3d80": "59fe76cc-06e6-43f4-bec7-c0cfe68b9766",
+        "21e3ce5d-2ca7-5cc7-8911-a99c25198ed3": "482f4d4e-fec3-4b96-bd28-825917367be2",
+        "1ec25566-816a-5a54-836a-d6ed78a57aa3": "7582434c-9644-40bf-8f2c-e2aa716447c9",
+        "95d4822e-8661-560e-a08f-7a29587d73fd": "04cb83a2-fb83-4bfc-ae76-b6fc6d9c0582",
+        "0cbe13ce-0712-57cf-ac25-f9770e2f3221": "f3621564-dd5f-40aa-9751-cfaf0f1a437f",
+        "08d8ab59-9a15-5675-8f37-52a9acac4dfa": "22c43880-a8be-4786-8fc0-47c70a01482b",
+        "bf4ede6b-61de-554d-8943-0bea876b0352": "8eec932c-4fb5-4798-8ab6-d5e5b5b63e43",
+        "3e3e881b-d660-5d09-b34b-1c242ba70e87": "69124f12-116b-45fe-aa57-e915341042ef",
+        "5b2efffb-c9c9-53a9-a2f3-69b8838edd4e": "a8d6c26e-79b8-4617-b457-5451ba3617b7",
+        "bf1c5ea3-ca51-55fc-99d7-3caa06a95d57": "c8a1d1a9-eba8-4777-a59d-a46b9aece27c",
+        "43863bd0-97b2-5179-bc35-330eaa964b70": "19273c79-609f-476c-a405-80a3d7a9e3be",
+        "105053a6-73b9-561e-b693-c268dc217516": "53ca289d-6454-4d1d-bda1-058eff4e4d2d",
+        "c1324d95-046c-5ea7-8f16-03d5e549cb47": "5f81aebe-be22-40db-b862-e725b129a1c3",
+        "ac629660-e49a-5aa6-bdf8-3cff88427283": "f4d61cd3-3459-4a63-b69d-34d740b6bffb",
+        "f075704b-3515-5611-8119-774543063e38": "97d388f2-11bb-403b-9462-6cd1a484dba5",
+        "d151ad5c-0718-52eb-88fc-99abf0a96251": "4c02312b-fc14-492d-ac5a-3999ce015a68",
+        "87044522-ac15-5b7c-9023-55d0b2304507": "874d2a49-c14a-46b9-b356-c4e460becc24",
+        "8ccc0ef3-3a14-5bfe-a6bd-6ba68fdb29bf": "09978e5a-1878-42d6-937e-b112000a64ad"
+      }
     }
   ],
   "SceneProperties": {
