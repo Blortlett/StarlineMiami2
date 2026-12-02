@@ -25,7 +25,7 @@
           "Yaw": false,
           "Roll": true
         },
-        "MassOverride": 2200,
+        "MassOverride": 9000,
         "MotionEnabled": true,
         "StartAsleep": false
       },
@@ -43,7 +43,7 @@
         "__guid": "c940c57e-c258-51ee-87eb-ef1f04ea97b8",
         "__enabled": true,
         "DisplayName": "Heavy Fighter",
-        "Description": "Armored brawler. Slower to spin up, but shrugs off hits.",
+        "Description": "Walkable starter ship. Twice real size - step away from the helm and walk around inside.",
         "Visual": {
           "_type": "gameobject",
           "go": "95516725-ef04-5bf1-8816-4774c9ce7b23"
@@ -54,17 +54,19 @@
         "Armor": 45,
         "MaxShield": 90,
         "ShieldRegen": 7,
-        "MaxSpeed": 900,
-        "ForwardAcceleration": 750,
-        "ReverseAcceleration": 550,
-        "MaxReverseSpeed": 400,
-        "StrafeAcceleration": 650,
-        "MaxStrafeSpeed": 500,
-        "MaxTurnRate": 180,
-        "TurnAcceleration": 700,
-        "AssistGrip": 950,
+        "MaxSpeed": 2362.23,
+        "ForwardAcceleration": 1968.52,
+        "ReverseAcceleration": 1443.58,
+        "MaxReverseSpeed": 1049.88,
+        "StrafeAcceleration": 1706.05,
+        "MaxStrafeSpeed": 1312.35,
+        "MaxTurnRate": 120,
+        "TurnAcceleration": 400,
+        "AssistGrip": 2493.46,
         "AssistRedirect": 0.55,
-        "BoostSpeedMultiplier": 1.45
+        "BoostSpeedMultiplier": 1.45,
+        "BankPerTurnRate": 0.12,
+        "MaxBank": 25
       }
     ],
     "Children": [
@@ -73,7 +75,7 @@
         "__version": 1,
         "Flags": 0,
         "Name": "Visual",
-        "Position": "0,0,0",
+        "Position": "0.0000,0.0000,0.0000",
         "Rotation": "0,0,0.0000000,1.0000000",
         "Scale": "1,1,1",
         "Tags": "",
@@ -96,7 +98,7 @@
         "__version": 1,
         "Flags": 0,
         "Name": "Hardpoint 1 (PulseLaser, Primary)",
-        "Position": "50,55,0",
+        "Position": "262,289,0",
         "Rotation": "0,0,0,1",
         "Scale": "1,1,1",
         "Tags": "",
@@ -116,7 +118,7 @@
         "__version": 1,
         "Flags": 0,
         "Name": "Hardpoint 2 (PulseLaser, Primary)",
-        "Position": "50,-55,0",
+        "Position": "262,-289,0",
         "Rotation": "0,0,0,1",
         "Scale": "1,1,1",
         "Tags": "",
@@ -136,7 +138,7 @@
         "__version": 1,
         "Flags": 0,
         "Name": "Hardpoint 3 (GatlingCannon, Secondary)",
-        "Position": "70,20,0",
+        "Position": "368,105,0",
         "Rotation": "0,0,0,1",
         "Scale": "1,1,1",
         "Tags": "",
@@ -156,7 +158,7 @@
         "__version": 1,
         "Flags": 0,
         "Name": "Hardpoint 4 (GatlingCannon, Secondary)",
-        "Position": "70,-20,0",
+        "Position": "368,-105,0",
         "Rotation": "0,0,0,1",
         "Scale": "1,1,1",
         "Tags": "",
@@ -170,6 +172,300 @@
           }
         ],
         "Children": []
+      },
+      {
+        "__guid": "16b83038-5770-5785-b42e-6d5b7d3b0967",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Interior",
+        "Position": "0,0,0",
+        "Rotation": "0,0,0.0000000,1.0000000",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "SpaceBox.ShipInterior",
+            "__guid": "c297a91d-dce9-5578-b92d-b8b1354d2216",
+            "__enabled": true,
+            "SpawnPoint": {
+              "_type": "gameobject",
+              "go": "a0d265c9-312c-5228-adb9-6ce1850aa254"
+            },
+            "FloorHeight": -120,
+            "ShowGreybox": true
+          }
+        ],
+        "Children": [
+          {
+            "__guid": "0b82176a-60c5-5461-9c4b-e94db96b02e1",
+            "__version": 1,
+            "Flags": 0,
+            "Name": "Wall Rear",
+            "Position": "-478,0,-55.0",
+            "Rotation": "0,0,0.0000000,1.0000000",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "Components": [
+              {
+                "__type": "SpaceBox.InteriorBox",
+                "__guid": "fe530758-0848-5374-9bf8-9ac3974bb07c",
+                "__enabled": true,
+                "Kind": "Wall",
+                "Size": "16,386,130"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "3667d332-833f-542a-8ddd-03f08bf57988",
+            "__version": 1,
+            "Flags": 0,
+            "Name": "Wall Hall Left",
+            "Position": "-205,193,-55.0",
+            "Rotation": "0,0,0.0000000,1.0000000",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "Components": [
+              {
+                "__type": "SpaceBox.InteriorBox",
+                "__guid": "1f7fe84e-1684-5b2f-9a7b-36a67b51d612",
+                "__enabled": true,
+                "Kind": "Wall",
+                "Size": "562,16,130"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "9ffab1fa-062d-564b-b3ee-9e004c40f595",
+            "__version": 1,
+            "Flags": 0,
+            "Name": "Wall Hall Right",
+            "Position": "-205,-193,-55.0",
+            "Rotation": "0,0,0.0000000,1.0000000",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "Components": [
+              {
+                "__type": "SpaceBox.InteriorBox",
+                "__guid": "003b1f29-6958-5925-9fd2-7850b4e581f2",
+                "__enabled": true,
+                "Kind": "Wall",
+                "Size": "562,16,130"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "d6634cd8-d7f0-58ae-bbab-6b8c5392e4d2",
+            "__version": 1,
+            "Flags": 0,
+            "Name": "Bulkhead Left",
+            "Position": "68,144,-55.0",
+            "Rotation": "0,0,0.0000000,1.0000000",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "Components": [
+              {
+                "__type": "SpaceBox.InteriorBox",
+                "__guid": "6e2a05bd-84ad-54ce-88f3-537c674cf66f",
+                "__enabled": true,
+                "Kind": "Wall",
+                "Size": "16,114,130"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "c6688f64-4ab8-5ca0-a1f9-149560c685f6",
+            "__version": 1,
+            "Flags": 0,
+            "Name": "Bulkhead Right",
+            "Position": "68,-144,-55.0",
+            "Rotation": "0,0,0.0000000,1.0000000",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "Components": [
+              {
+                "__type": "SpaceBox.InteriorBox",
+                "__guid": "723bf8f3-ce1a-5789-90da-3cc098290291",
+                "__enabled": true,
+                "Kind": "Wall",
+                "Size": "16,114,130"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "52763a91-00a7-580d-8a23-dedde74c1b77",
+            "__version": 1,
+            "Flags": 0,
+            "Name": "Wall Cockpit Left",
+            "Position": "179,103,-55.0",
+            "Rotation": "0,0,0.0000000,1.0000000",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "Components": [
+              {
+                "__type": "SpaceBox.InteriorBox",
+                "__guid": "0175294d-9662-5f98-8150-7bfb31b4efdb",
+                "__enabled": true,
+                "Kind": "Wall",
+                "Size": "238,16,130"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "86bbdcf3-aa73-5aae-b711-2acebb0dd956",
+            "__version": 1,
+            "Flags": 0,
+            "Name": "Wall Cockpit Right",
+            "Position": "179,-103,-55.0",
+            "Rotation": "0,0,0.0000000,1.0000000",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "Components": [
+              {
+                "__type": "SpaceBox.InteriorBox",
+                "__guid": "4610c7bd-776d-5a04-b0ae-9f6d4dc1e4e8",
+                "__enabled": true,
+                "Kind": "Wall",
+                "Size": "238,16,130"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "94112ab5-b732-5620-9004-cc0bcfa02dd0",
+            "__version": 1,
+            "Flags": 0,
+            "Name": "Wall Cockpit Front",
+            "Position": "306,0,-55.0",
+            "Rotation": "0,0,0.0000000,1.0000000",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "Components": [
+              {
+                "__type": "SpaceBox.InteriorBox",
+                "__guid": "46c08b9a-0b04-5e1c-9f46-17f1bed30f50",
+                "__enabled": true,
+                "Kind": "Wall",
+                "Size": "16,222,130"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "54f926e0-4dc3-5848-b281-790e809607df",
+            "__version": 1,
+            "Flags": 0,
+            "Name": "Floor Hall",
+            "Position": "-205,0,-124",
+            "Rotation": "0,0,0.0000000,1.0000000",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "Components": [
+              {
+                "__type": "SpaceBox.InteriorBox",
+                "__guid": "7062ba1a-fc55-5bd4-9a0b-618dcd4c834c",
+                "__enabled": true,
+                "Kind": "Floor",
+                "Size": "562,386,8"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "6cf28845-1e70-5034-a456-c2f98383e6f5",
+            "__version": 1,
+            "Flags": 0,
+            "Name": "Floor Cockpit",
+            "Position": "183,0,-124",
+            "Rotation": "0,0,0.0000000,1.0000000",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "Components": [
+              {
+                "__type": "SpaceBox.InteriorBox",
+                "__guid": "4c104d87-e0e4-59e0-a5ed-8a537c514537",
+                "__enabled": true,
+                "Kind": "Floor",
+                "Size": "246,206,8"
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "55cf64bc-1189-5946-9e9c-2f1ca8e38d8f",
+            "__version": 1,
+            "Flags": 0,
+            "Name": "Helm",
+            "Position": "262,0,-90",
+            "Rotation": "0,0,0.0000000,1.0000000",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "Components": [
+              {
+                "__type": "SpaceBox.InteriorBox",
+                "__guid": "d4669ead-510b-5ed8-b18c-4bdc9872ddd5",
+                "__enabled": true,
+                "Kind": "Wall",
+                "Size": "36,90,60"
+              },
+              {
+                "__type": "SpaceBox.Helm",
+                "__guid": "f9b547b6-e0f6-5627-9767-7d6645be938d",
+                "__enabled": true,
+                "Prompt": "Take helm",
+                "Range": 110,
+                "StandPoint": {
+                  "_type": "gameobject",
+                  "go": "b486911d-4dd1-58d5-b203-653813fd7351"
+                }
+              }
+            ],
+            "Children": []
+          },
+          {
+            "__guid": "b486911d-4dd1-58d5-b203-653813fd7351",
+            "__version": 1,
+            "Flags": 0,
+            "Name": "Helm Stand Point",
+            "Position": "215,0,-120",
+            "Rotation": "0,0,0.0000000,1.0000000",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "Components": [],
+            "Children": []
+          },
+          {
+            "__guid": "a0d265c9-312c-5228-adb9-6ce1850aa254",
+            "__version": 1,
+            "Flags": 0,
+            "Name": "Spawn Point",
+            "Position": "-250,0,-120",
+            "Rotation": "0,0,0.0000000,1.0000000",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "Components": [],
+            "Children": []
+          }
+        ]
       }
     ]
   },

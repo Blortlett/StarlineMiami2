@@ -3,13 +3,15 @@ using System;
 namespace SpaceBox;
 
 /// <summary>
-/// Keyboard + mouse pilot. Lives on the player's own GameObject (not the ship), so the player can
-/// swap ships with the number keys - each swap spawns the chosen ship prefab in place, hands over
-/// momentum, and destroys the old one.
+/// The local player's keyboard + mouse pilot. Lives on the player's own GameObject (not the ship).
 ///
-/// Strafe mode (default): mouse aims, W/S thrust, A/D (and Q/E) strafe.
-/// Drive mode (C):        W/S thrust, A/D yaw, Q/E strafe.
-/// Space: flight assist.  Shift: afterburner.  1-9: swap ship.
+/// Two modes (chosen by <see cref="SpaceGameManager"/>):
+///  - Walkable (default): spawns the player's home ship plus a <see cref="PlayerCharacter"/> on foot inside it.
+///    The character takes the <see cref="Helm"/> (E) to fly; F leaves the helm and the ship's cruise control stops it.
+///  - Flight sandbox: you're always flying; number keys swap between all ship prefabs (keeping momentum).
+///
+/// Flying: Strafe mode (default) mouse aims, W/S thrust, A/D + Q/E strafe. Drive mode (C): A/D yaw.
+/// Space: flight assist. Shift: afterburner. LMB/RMB: fire groups.
 /// </summary>
 [Title( "Player Pilot" ), Category( "SpaceBox" ), Icon( "sports_esports" )]
 public class PlayerPilot : ShipPilot
@@ -19,12 +21,28 @@ public class PlayerPilot : ShipPilot
 
 	/// <summary>Ship prefabs, in number-key order (1 = first).</summary>
 	[Property] public List<GameObject> ShipPrefabs { get; set; } = new();
+
+	/// <summary>Which prefab (1-based) to start with. In walkable mode this is the home ship and must have a <see cref="ShipInterior"/>.</summary>
 	[Property] public int StartingShip { get; set; } = 1;
 
-	/// <summary>Where the mouse is on the ship's flight plane.</summary>
+	/// <summary>Spawn on foot in a walkable home ship (true) or straight into the flight sandbox (false).</summary>
+	[Property] public bool WalkableMode { get; set; } = true;
+
+	/// <summary>Where the mouse is on the ship's flight plane (only while flying).</summary>
 	public Vector3? AimPoint { get; private set; }
 
 	public int CurrentShipIndex { get; private set; } = -1;
+
+	/// <summary>The player's own ship (walkable mode). Stays set while on foot.</summary>
+	public Ship HomeShip { get; private set; }
+
+	/// <summary>The player's on-foot body (walkable mode).</summary>
+	public PlayerCharacter Character { get; private set; }
+
+	/// <summary>The ship that matters to this player right now: the one they're flying, else their home ship.</summary>
+	public Ship CurrentShip => Ship.IsValid() ? Ship : HomeShip;
+
+	public bool IsOnFoot => Character.IsValid() && Character.IsOnFoot;
 
 	static readonly string[] SlotActions = { "Slot1", "Slot2", "Slot3", "Slot4", "Slot5", "Slot6", "Slot7", "Slot8", "Slot9" };
 
@@ -36,8 +54,11 @@ public class PlayerPilot : ShipPilot
 
 		Local = this;
 
-		if ( !Ship.IsValid() && ShipPrefabs.Count > 0 )
-			SwapToShip( Math.Clamp( StartingShip - 1, 0, ShipPrefabs.Count - 1 ) );
+		if ( Ship.IsValid() || ShipPrefabs.Count == 0 ) return;
+
+		int index = Math.Clamp( StartingShip - 1, 0, ShipPrefabs.Count - 1 );
+		if ( WalkableMode ) SpawnHomeShip( index );
+		else SwapToShip( index );
 	}
 
 	protected override void OnDestroy()
@@ -53,35 +74,42 @@ public class PlayerPilot : ShipPilot
 		Mouse.Visibility = MouseVisibility.Visible;
 
 		// Discrete actions are read per-frame (fixed update can miss or double a press).
-		for ( int i = 0; i < SlotActions.Length && i < ShipPrefabs.Count; i++ )
+		if ( !WalkableMode )
 		{
-			if ( Input.Pressed( SlotActions[i] ) )
-				SwapToShip( i );
+			for ( int i = 0; i < SlotActions.Length && i < ShipPrefabs.Count; i++ )
+			{
+				if ( Input.Pressed( SlotActions[i] ) )
+					SwapToShip( i );
+			}
 		}
 
-		if ( !Ship.IsValid() ) return;
+		if ( !Ship.IsValid() ) { AimPoint = null; return; }
 
-		if ( Pressed( "FlightMode", "c" ) ) Ship.ToggleFlightMode();
-		if ( Pressed( "FlightAssist", "space" ) ) Ship.ToggleFlightAssist();
+		if ( InputActions.Pressed( "FlightMode", "c" ) ) Ship.ToggleFlightMode();
+		if ( InputActions.Pressed( "FlightAssist", "space" ) ) Ship.ToggleFlightAssist();
+
+		if ( Character.IsValid() && InputActions.Pressed( "LeaveHelm", "f" ) )
+		{
+			LeaveHelm();
+			return;
+		}
 
 		AimPoint = MouseOnPlane( Ship.WorldPosition.z );
 	}
 
 	public override ShipInput BuildInput( Ship ship )
 	{
-		static float Axis( string neg, string pos ) => (Input.Down( pos ) ? 1f : 0f) - (Input.Down( neg ) ? 1f : 0f);
-
 		var input = new ShipInput
 		{
-			Throttle = Axis( "Backward", "Forward" ),
-			Boost = Down( "Boost", "shift" ),
+			Throttle = InputActions.Axis( "Backward", "Forward" ),
+			Boost = InputActions.Down( "Boost", "shift" ),
 			AimPoint = AimPoint,
 			FirePrimary = Input.Down( "Attack1" ),
 			FireSecondary = Input.Down( "Attack2" ),
 		};
 
-		float qe = (Down( "StrafeRight", "e" ) ? 1f : 0f) - (Down( "StrafeLeft", "q" ) ? 1f : 0f);
-		float ad = Axis( "Left", "Right" );
+		float qe = (InputActions.Down( "StrafeRight", "e" ) ? 1f : 0f) - (InputActions.Down( "StrafeLeft", "q" ) ? 1f : 0f);
+		float ad = InputActions.Axis( "Left", "Right" );
 
 		if ( ship.Mode == FlightMode.Strafe )
 		{
@@ -95,6 +123,53 @@ public class PlayerPilot : ShipPilot
 
 		return input;
 	}
+
+	// ───────────────────────────── Walkable mode ─────────────────────────────
+
+	/// <summary>Spawn the home ship and put the character on foot at its interior spawn point.</summary>
+	void SpawnHomeShip( int index )
+	{
+		var prefab = ShipPrefabs[index];
+		if ( !prefab.IsValid() ) return;
+
+		var go = prefab.Clone( WorldPosition.WithZ( 0 ), Rotation.Identity );
+		go.Name = $"{prefab.Name} (home, {Network.Owner?.DisplayName ?? "Local"})";
+		if ( Networking.IsActive ) go.NetworkSpawn( Connection.Local );
+
+		HomeShip = go.GetComponent<Ship>();
+		CurrentShipIndex = index;
+
+		var interior = go.GetComponentInChildren<ShipInterior>();
+		if ( !interior.IsValid() )
+		{
+			Log.Warning( $"{prefab.Name} has no ShipInterior - flying it instead of walking." );
+			Possess( HomeShip );
+			return;
+		}
+
+		Character = PlayerCharacter.Create( this, interior );
+	}
+
+	/// <summary>Character takes the helm: the pilot possesses the ship and the character is put away.</summary>
+	public void TakeHelm( Helm helm )
+	{
+		if ( !helm.IsValid() || !Character.IsValid() ) return;
+		Possess( helm.Ship );
+		Character.SetOnFoot( false );
+	}
+
+	/// <summary>Let go of the controls and stand up in front of the helm. Cruise control takes over.</summary>
+	public void LeaveHelm()
+	{
+		var ship = Ship;
+		var helm = ship.IsValid() ? ship.GetComponentInChildren<Helm>() : null;
+		Release();
+		Character.SetOnFoot( true );
+		if ( helm.IsValid() && helm.StandPoint.IsValid() )
+			Character.PlaceAt( helm.StandPoint );
+	}
+
+	// ───────────────────────────── Flight sandbox ─────────────────────────────
 
 	/// <summary>Spawn ship prefab <paramref name="index"/> where the current ship is, keeping momentum and settings.</summary>
 	public void SwapToShip( int index )
@@ -135,12 +210,6 @@ public class PlayerPilot : ShipPilot
 
 		old?.GameObject.Destroy();
 	}
-
-	// The editor only reads ProjectSettings/Input.config at startup, so newly added actions don't exist
-	// until a restart. Fall back to the raw key so controls work either way. Rebinding still goes through the action.
-	static bool HasAction( string action ) => Input.ActionNames.Contains( action );
-	static bool Down( string action, string key ) => HasAction( action ) ? Input.Down( action ) : Input.Keyboard.Down( key );
-	static bool Pressed( string action, string key ) => HasAction( action ) ? Input.Pressed( action ) : Input.Keyboard.Pressed( key );
 
 	/// <summary>Project the mouse cursor onto the horizontal plane at height <paramref name="z"/>.</summary>
 	public static Vector3? MouseOnPlane( float z )

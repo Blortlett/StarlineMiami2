@@ -56,10 +56,10 @@ public class Missile : Projectile
 		if ( Target.IsValid() && !Target.IsDead )
 		{
 			// Lead the target a little.
-			float t = WorldPosition.Distance( Target.WorldPosition ) / MathF.Max( 500f, Velocity.Length );
+			float t = WorldPosition.Distance( Target.WorldPosition ) / MathF.Max( 1310f, Velocity.Length );
 			goal = Target.WorldPosition + Target.Velocity * t * 0.5f;
 
-			if ( WorldPosition.WithZ( 0 ).Distance( Target.WorldPosition.WithZ( 0 ) ) < Target.Radius + 40f )
+			if ( WorldPosition.WithZ( 0 ).Distance( Target.WorldPosition.WithZ( 0 ) ) < Target.Radius + 105f )
 			{
 				Explode( WorldPosition );
 				return;
@@ -68,7 +68,7 @@ public class Missile : Projectile
 		else if ( !_passedAimPoint )
 		{
 			goal = AimPoint;
-			if ( WorldPosition.WithZ( 0 ).Distance( AimPoint.WithZ( 0 ) ) < 150f ) _passedAimPoint = true;
+			if ( WorldPosition.WithZ( 0 ).Distance( AimPoint.WithZ( 0 ) ) < 395f ) _passedAimPoint = true;
 		}
 		else
 		{

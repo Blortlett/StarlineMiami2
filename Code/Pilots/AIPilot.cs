@@ -28,14 +28,14 @@ public class AIPilot : ShipPilot
 	/// <summary>Who to follow. Empty = the local player's ship.</summary>
 	[Property] public Ship Target { get; set; }
 
-	[Property, ShowIf( nameof( Mode ), Behaviour.Orbit )] public float OrbitDistance { get; set; } = 1100f;
+	[Property, ShowIf( nameof( Mode ), Behaviour.Orbit )] public float OrbitDistance { get; set; } = 2890f;
 	[Property, ShowIf( nameof( Mode ), Behaviour.Orbit )] public float OrbitDirection { get; set; } = 1f;
 	[Property, ShowIf( nameof( Mode ), Behaviour.Orbit ), Range( 0, 1 )] public float OrbitStrafe { get; set; } = 0.6f;
-	[Property, ShowIf( nameof( Mode ), Behaviour.Chase )] public float ChaseDistance { get; set; } = 1000f;
-	[Property, ShowIf( nameof( Mode ), Behaviour.Wander )] public float WanderRadius { get; set; } = 5000f;
+	[Property, ShowIf( nameof( Mode ), Behaviour.Chase )] public float ChaseDistance { get; set; } = 2625f;
+	[Property, ShowIf( nameof( Mode ), Behaviour.Wander )] public float WanderRadius { get; set; } = 13125f;
 
 	/// <summary>Beyond this, Orbit/Chase AI hit the afterburner to catch up.</summary>
-	[Property] public float BoostDistance { get; set; } = 2500f;
+	[Property] public float BoostDistance { get; set; } = 6560f;
 
 	// ── Avoidance
 
@@ -51,13 +51,13 @@ public class AIPilot : ShipPilot
 	// Enough on-screen action to feel alive without trying to kill you.
 
 	[Property, Group( "Combat" )] public bool FireAtTarget { get; set; } = true;
-	[Property, Group( "Combat" )] public float FireRange { get; set; } = 2600f;
+	[Property, Group( "Combat" )] public float FireRange { get; set; } = 6825f;
 	/// <summary>Only shoot when the target is within this many degrees of the nose.</summary>
 	[Property, Group( "Combat" )] public float FireCone { get; set; } = 15f;
 	[Property, Group( "Combat" )] public RangedFloat BurstLength { get; set; } = new( 0.4f, 1.0f );
 	[Property, Group( "Combat" )] public RangedFloat BurstPause { get; set; } = new( 2f, 5f );
 	/// <summary>How far (units) the AI's aim wanders off the target.</summary>
-	[Property, Group( "Combat" )] public float AimError { get; set; } = 140f;
+	[Property, Group( "Combat" )] public float AimError { get; set; } = 370f;
 	/// <summary>Multiplier on this AI's weapon damage.</summary>
 	[Property, Group( "Combat" ), Range( 0, 1 )] public float AggroDamageScale { get; set; } = 0.25f;
 
@@ -79,7 +79,7 @@ public class AIPilot : ShipPilot
 
 	public override ShipInput BuildInput( Ship ship )
 	{
-		var target = Target.IsValid() ? Target : PlayerPilot.Local?.Ship;
+		var target = Target.IsValid() ? Target : PlayerPilot.Local?.CurrentShip;
 
 		if ( target.IsValid() && target.IsDead ) target = null;
 
@@ -121,7 +121,7 @@ public class AIPilot : ShipPilot
 		{
 			float t = Time.Now * 1.7f + _wobbleSeed;
 			var wobble = new Vector3( MathF.Sin( t ), MathF.Cos( t * 1.3f ), 0 ) * AimError;
-			input.AimPoint = target.WorldPosition + target.Velocity * (dist / 5000f) + wobble;
+			input.AimPoint = target.WorldPosition + target.Velocity * (dist / 13125f) + wobble;
 		}
 	}
 
@@ -133,7 +133,7 @@ public class AIPilot : ShipPilot
 
 		// PD on distance: error pulls in/out, closing speed damps it so we don't overshoot into them.
 		float closing = (ship.Velocity - target.Velocity).Dot( dir );
-		float throttle = (dist - OrbitDistance) / 400f - closing / 500f;
+		float throttle = (dist - OrbitDistance) / 1050f - closing / 1310f;
 
 		return new ShipInput
 		{
@@ -147,7 +147,7 @@ public class AIPilot : ShipPilot
 	ShipInput Chase( Ship ship, Ship target )
 	{
 		// Tail a point behind the target rather than the target itself.
-		var targetDir = target.Velocity.Length > 100f ? target.Velocity.Normal : target.Forward;
+		var targetDir = target.Velocity.Length > 260f ? target.Velocity.Normal : target.Forward;
 		var tailPoint = target.WorldPosition - targetDir * ChaseDistance;
 
 		var input = SteerTowards( ship, tailPoint );
@@ -159,7 +159,7 @@ public class AIPilot : ShipPilot
 		// Match speed with the tail point: approach fast when far, settle when close.
 		float closing = (ship.Velocity - target.Velocity).Dot( dir );
 		float wantedClosing = MathF.Min( dist * 1.2f, ship.MaxSpeed );
-		float throttle = (wantedClosing - closing) / 300f;
+		float throttle = (wantedClosing - closing) / 790f;
 
 		// Never accelerate toward the target itself when we're already near it.
 		float targetDist = ship.WorldPosition.WithZ( 0 ).Distance( target.WorldPosition.WithZ( 0 ) );
@@ -172,7 +172,7 @@ public class AIPilot : ShipPilot
 
 	ShipInput Wander( Ship ship )
 	{
-		if ( _sinceWanderPick > 15f || ship.WorldPosition.WithZ( 0 ).Distance( _wanderPoint ) < 500f )
+		if ( _sinceWanderPick > 15f || ship.WorldPosition.WithZ( 0 ).Distance( _wanderPoint ) < 1310f )
 		{
 			var r = Random.Shared;
 			_wanderPoint = new Vector3( r.Float( -1f, 1f ), r.Float( -1f, 1f ), 0 ) * WanderRadius;

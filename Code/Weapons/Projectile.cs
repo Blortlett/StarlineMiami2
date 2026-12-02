@@ -74,7 +74,7 @@ public class Projectile : Component
 		var from = WorldPosition;
 		var to = from + Velocity * dt;
 
-		var trace = Scene.Trace.Ray( from, to ).Radius( MathF.Max( 4f, Config.Width * 0.5f ) );
+		var trace = Scene.Trace.Ray( from, to ).Radius( MathF.Max( 10f, Config.Width * 0.5f ) );
 		if ( Config.Shooter.IsValid() ) trace = trace.IgnoreGameObjectHierarchy( Config.Shooter );
 		var tr = trace.Run();
 

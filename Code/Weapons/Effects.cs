@@ -68,7 +68,7 @@ public static class Effects
 	public static void ShakeIfNear( Scene scene, Vector3 position, float range, float amplitude )
 	{
 		var cam = scene.Camera;
-		var me = PlayerPilot.Local?.Ship;
+		var me = PlayerPilot.Local?.CurrentShip;
 		if ( !cam.IsValid() || !me.IsValid() ) return;
 
 		float d = me.WorldPosition.WithZ( 0 ).Distance( position.WithZ( 0 ) );

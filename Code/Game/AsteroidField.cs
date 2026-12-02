@@ -13,16 +13,16 @@ public class AsteroidField : Component
 {
 	[Property] public List<Model> Models { get; set; } = new();
 	[Property] public int Seed { get; set; } = 1337;
-	[Property] public float Radius { get; set; } = 12000f;
+	[Property] public float Radius { get; set; } = 31500f;
 
 	/// <summary>Leave this area clear so you don't spawn inside a rock.</summary>
-	[Property] public float ClearRadius { get; set; } = 1200f;
+	[Property] public float ClearRadius { get; set; } = 3150f;
 
 	[Property, Group( "Flight Plane" )] public int SolidCount { get; set; } = 90;
 	[Property, Group( "Flight Plane" )] public RangedFloat SolidScale { get; set; } = new( 0.6f, 4f );
 
 	[Property, Group( "Background" )] public int BackgroundCount { get; set; } = 260;
-	[Property, Group( "Background" )] public RangedFloat BackgroundDepth { get; set; } = new( -3500f, -600f );
+	[Property, Group( "Background" )] public RangedFloat BackgroundDepth { get; set; } = new( -9190f, -1575f );
 	[Property, Group( "Background" )] public RangedFloat BackgroundScale { get; set; } = new( 1f, 8f );
 	[Property, Group( "Background" )] public Color BackgroundTint { get; set; } = new Color( 0.45f, 0.5f, 0.6f );
 

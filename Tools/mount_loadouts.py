@@ -16,21 +16,22 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 MISSILE_MODEL = "models/fx/sm_misslebody.vmdl"
 
-# (weapon component, fire group, local muzzle position "x,y,z") - x = forward, y = left.
+# (weapon component, fire group, local muzzle position "x,y,z") - x = forward, y = left. Real-scale units.
 # Max two weapon types per ship; pulse lasers / gatlings may be paired within a group.
 LOADOUTS = {
-    "interceptor":   [("PulseLaser", "Primary", "40,50,0"), ("PulseLaser", "Primary", "40,-50,0"),
-                      ("HeavyMissileLauncher", "Secondary", "10,0,0")],
-    "fighter":       [("PulseLaser", "Primary", "45,40,0"), ("PulseLaser", "Primary", "45,-40,0"),
-                      ("GatlingCannon", "Secondary", "75,0,0")],
-    "striker":       [("GatlingCannon", "Primary", "60,30,0"), ("GatlingCannon", "Primary", "60,-30,0"),
+    "interceptor":   [("PulseLaser", "Primary", "105,131,0"), ("PulseLaser", "Primary", "105,-131,0"),
+                      ("HeavyMissileLauncher", "Secondary", "26,0,0")],
+    "fighter":       [("PulseLaser", "Primary", "118,105,0"), ("PulseLaser", "Primary", "118,-105,0"),
+                      ("GatlingCannon", "Secondary", "197,0,0")],
+    "striker":       [("GatlingCannon", "Primary", "157,79,0"), ("GatlingCannon", "Primary", "157,-79,0"),
                       ("HeavyMissileLauncher", "Secondary", "0,0,0")],
-    "heavy_fighter": [("PulseLaser", "Primary", "50,55,0"), ("PulseLaser", "Primary", "50,-55,0"),
-                      ("GatlingCannon", "Secondary", "70,20,0"), ("GatlingCannon", "Secondary", "70,-20,0")],
-    "bomber":        [("PulseLaser", "Primary", "120,0,0"),
-                      ("HeavyMissileLauncher", "Secondary", "30,0,0")],
-    "prospector":    [("PulseLaser", "Primary", "130,0,0"),
-                      ("GatlingCannon", "Secondary", "60,0,0")],
+    # Heavy Fighter is the 2x walkable starter ship, so its muzzles sit twice as far out.
+    "heavy_fighter": [("PulseLaser", "Primary", "262,289,0"), ("PulseLaser", "Primary", "262,-289,0"),
+                      ("GatlingCannon", "Secondary", "368,105,0"), ("GatlingCannon", "Secondary", "368,-105,0")],
+    "bomber":        [("PulseLaser", "Primary", "315,0,0"),
+                      ("HeavyMissileLauncher", "Secondary", "79,0,0")],
+    "prospector":    [("PulseLaser", "Primary", "341,0,0"),
+                      ("GatlingCannon", "Secondary", "157,0,0")],
 }
 
 

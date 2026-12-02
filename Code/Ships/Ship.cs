@@ -37,18 +37,18 @@ public class Ship : Component
 	// ───────────────────────────── Linear ─────────────────────────────
 
 	/// <summary>Top cruising speed (units/s). Assist and the soft cap pull you back to this.</summary>
-	[Property, Group( "Linear" )] public float MaxSpeed { get; set; } = 1000f;
-	[Property, Group( "Linear" )] public float ForwardAcceleration { get; set; } = 900f;
-	[Property, Group( "Linear" )] public float ReverseAcceleration { get; set; } = 500f;
-	[Property, Group( "Linear" )] public float MaxReverseSpeed { get; set; } = 450f;
-	[Property, Group( "Linear" )] public float StrafeAcceleration { get; set; } = 700f;
-	[Property, Group( "Linear" )] public float MaxStrafeSpeed { get; set; } = 550f;
+	[Property, Group( "Linear" )] public float MaxSpeed { get; set; } = 2625f;
+	[Property, Group( "Linear" )] public float ForwardAcceleration { get; set; } = 2360f;
+	[Property, Group( "Linear" )] public float ReverseAcceleration { get; set; } = 1310f;
+	[Property, Group( "Linear" )] public float MaxReverseSpeed { get; set; } = 1180f;
+	[Property, Group( "Linear" )] public float StrafeAcceleration { get; set; } = 1840f;
+	[Property, Group( "Linear" )] public float MaxStrafeSpeed { get; set; } = 1445f;
 
 	/// <summary>Space friction (per second, exponential). Keep tiny.</summary>
 	[Property, Group( "Linear" )] public float Drag { get; set; } = 0.05f;
 
 	/// <summary>How hard (units/s²) the soft cap pulls you back to MaxSpeed when going faster (collisions, boost ending).</summary>
-	[Property, Group( "Linear" )] public float OverspeedDeceleration { get; set; } = 600f;
+	[Property, Group( "Linear" )] public float OverspeedDeceleration { get; set; } = 1575f;
 
 	// ───────────────────────────── Boost ─────────────────────────────
 
@@ -65,7 +65,7 @@ public class Ship : Component
 	// ───────────────────────────── Flight Assist ─────────────────────────────
 
 	/// <summary>How fast (units/s²) assist kills sideways/backwards drift. Low = drifty.</summary>
-	[Property, Group( "Flight Assist" )] public float AssistGrip { get; set; } = 1000f;
+	[Property, Group( "Flight Assist" )] public float AssistGrip { get; set; } = 2625f;
 
 	/// <summary>
 	/// Fraction of the drift that assist bleeds off which gets turned into forward speed instead.
@@ -94,6 +94,9 @@ public class Ship : Component
 	[Sync] public float EngineOutput { get; set; }
 	[Sync] public bool IsDead { get; set; }
 
+	/// <summary>True while nobody is flying: the ship brakes itself to a halt (see <see cref="ApplyCruiseControl"/>).</summary>
+	[Sync] public bool CruiseControl { get; set; }
+
 	/// <summary>All weapons mounted anywhere under this ship. Call <see cref="RefreshWeapons"/> after adding/removing some.</summary>
 	public IReadOnlyList<Weapon> Weapons => _weapons;
 	readonly List<Weapon> _weapons = new();
@@ -117,7 +120,7 @@ public class Ship : Component
 	public float YawRate { get; private set; }
 
 	/// <summary>Rough size of the ship on the flight plane (half the longest collider side). Used for spacing/avoidance.</summary>
-	public float Radius { get; private set; } = 100f;
+	public float Radius { get; private set; } = 260f;
 
 	public Vector3 Forward => WorldRotation.Forward.WithZ( 0 ).Normal;
 	public Vector3 Right => WorldRotation.Right.WithZ( 0 ).Normal;
@@ -190,11 +193,20 @@ public class Ship : Component
 		}
 
 		// A disabled pilot component means "hands off the controls".
-		var input = Pilot.IsValid() && Pilot.Active ? Pilot.BuildInput( this ) : ShipInput.None;
+		bool piloted = Pilot.IsValid() && Pilot.Active;
+		var input = piloted ? Pilot.BuildInput( this ) : ShipInput.None;
 		LastInput = input;
+		CruiseControl = !piloted;
 
-		ApplyThrust( input, dt );
-		ApplyRotation( input, dt );
+		if ( piloted )
+		{
+			ApplyThrust( input, dt );
+			ApplyRotation( input, dt );
+		}
+		else
+		{
+			ApplyCruiseControl( dt );
+		}
 		UpdateWeapons( input, dt );
 		RegenShield( dt );
 		OnShipFixedUpdate( input, dt );
@@ -359,6 +371,22 @@ public class Ship : Component
 		Body.AngularVelocity = new Vector3( 0, 0, yawRate.DegreeToRadian() );
 	}
 
+	/// <summary>
+	/// Nobody at the controls: bleed off all motion and spin using the ship's own thrusters, regardless
+	/// of the flight-assist setting, so an abandoned ship always comes to a gentle stop.
+	/// </summary>
+	protected virtual void ApplyCruiseControl( float dt )
+	{
+		// Retro thrusters only, so a big ship coasts to a stop rather than slamming on the brakes.
+		var v = Body.Velocity.WithZ( 0 );
+		float brake = ReverseAcceleration * dt;
+		Body.Velocity = v.Length <= brake ? Vector3.Zero : v - v.Normal * brake;
+
+		float yawRate = Body.AngularVelocity.z.RadianToDegree().Approach( 0f, TurnAcceleration * dt );
+		YawRate = yawRate;
+		Body.AngularVelocity = new Vector3( 0, 0, yawRate.DegreeToRadian() );
+	}
+
 	/// <summary>Extra per-tick logic for subclasses (owner only).</summary>
 	protected virtual void OnShipFixedUpdate( in ShipInput input, float dt ) { }
 
@@ -381,8 +409,8 @@ public class Ship : Component
 		_timeSinceDamaged = 0f;
 
 		// Little kick on the local player's camera so hits are felt.
-		if ( Pilot is PlayerPilot && Scene.Camera.IsValid() )
-			Scene.Camera.AddShake( amplitude: MathF.Min( 6f, 1f + amount * 0.15f ), frequency: 30f, duration: 0.15f );
+		if ( PlayerPilot.Local?.CurrentShip == this && Scene.Camera.IsValid() )
+			Scene.Camera.AddShake( amplitude: MathF.Min( 16f, 2.6f + amount * 0.4f ), frequency: 30f, duration: 0.15f );
 
 		float absorbed = MathF.Min( Shield, amount );
 		Shield -= absorbed;
@@ -431,7 +459,7 @@ public class Ship : Component
 	protected virtual Vector3 GetRespawnPosition()
 	{
 		var dir = Rotation.FromYaw( Game.Random.Float( 0f, 360f ) ).Forward;
-		return dir * Game.Random.Float( 1500f, 3500f );
+		return dir * Game.Random.Float( 3940f, 9190f );
 	}
 
 	// ───────────────────────────── Weapons ─────────────────────────────
@@ -541,17 +569,17 @@ public class Ship : Component
 
 		// Slightly smaller than the mesh - wingtips clipping a rock feels unfair.
 		box.Center = (min + max) * 0.5f;
-		box.Scale = new Vector3( size.x * 0.85f, size.y * 0.75f, MathF.Max( size.z, 32f ) );
+		box.Scale = new Vector3( size.x * 0.85f, size.y * 0.75f, MathF.Max( size.z, 84f ) );
 	}
 
 	void CreateEngineGlow()
 	{
 		var box = GetComponent<BoxCollider>();
-		float back = box.IsValid() ? box.Center.x - box.Scale.x * 0.5f : -80f;
-		float length = box.IsValid() ? box.Scale.x : 160f;
+		float back = box.IsValid() ? box.Center.x - box.Scale.x * 0.5f : -210f;
+		float length = box.IsValid() ? box.Scale.x : 420f;
 
 		var go = new GameObject( GameObject, true, "Engine Glow" );
-		go.LocalPosition = new Vector3( back - 20f, 0, 0 );
+		go.LocalPosition = new Vector3( back - 52f, 0, 0 );
 		go.NetworkMode = NetworkMode.Never;
 
 		_engineLight = go.Components.Create<PointLight>();

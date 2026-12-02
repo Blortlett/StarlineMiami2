@@ -20,10 +20,10 @@ public class Starfield : Component
 	[Property] public int Count { get; set; } = 500;
 
 	/// <summary>World height range (the flight plane is z = 0, so use negatives).</summary>
-	[Property] public RangedFloat Depth { get; set; } = new( -12000f, -3000f );
+	[Property] public RangedFloat Depth { get; set; } = new( -31500f, -7875f );
 
 	/// <summary>World diameter of each point.</summary>
-	[Property] public RangedFloat Size { get; set; } = new( 10f, 30f );
+	[Property] public RangedFloat Size { get; set; } = new( 26f, 79f );
 
 	/// <summary>Points get colours between these two.</summary>
 	[Property] public Color ColorA { get; set; } = new Color( 0.7f, 0.8f, 1f );

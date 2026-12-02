@@ -11,16 +11,18 @@ Guns are fixed to the nose but can **swivel** up to `GimbalAngle` toward the mou
 
 ## Weapon types
 
+Distances and speeds are real-scale units (1 unit = 1 inch).
+
 All three are in `Code/Weapons/`. Their defaults are set in each class's constructor and can be overridden per hardpoint in the inspector.
 
 | Weapon | Class | Fire interval | Damage | Speed | Range | Spread | Notes |
 |---|---|---|---|---|---|---|---|
-| Pulse Laser | `PulseLaser` | 0.2 s | 7 | 5000 | 3200 | 0.4° | Cyan bolt with a small light. Accurate all-rounder |
-| Gatling Cannon | `GatlingCannon` | 0.22 s → 0.07 s | 2.5 | 4200 | 2600 | 2.2° | Spins up over 0.6 s; orange tracers; swivels 8° |
-| Heavy Missile | `HeavyMissileLauncher` | 1.8 s reload | 55 splash | 500 → 2600 | 4 s fuel | – | Homing; turns 150°/s; blast radius 260 |
+| Pulse Laser | `PulseLaser` | 0.2 s | 7 | 13125 | 8400 | 0.4° | Cyan bolt with a small light. Accurate all-rounder |
+| Gatling Cannon | `GatlingCannon` | 0.22 s → 0.07 s | 2.5 | 11025 | 6825 | 2.2° | Spins up over 0.6 s; orange tracers; swivels 8° |
+| Heavy Missile | `HeavyMissileLauncher` | 1.8 s reload | 55 splash | 1310 → 6825 | 4 s fuel | – | Homing; turns 150°/s; blast radius 680 |
 
 **Heavy missile behaviour:**
-- **Targeting:** locks onto the ship nearest the cursor, within `LockRadius` (900). The HUD shows "LOCK <name>" under the missile row.
+- **Targeting:** locks onto the ship nearest the cursor, within `LockRadius` (2360). The HUD shows "LOCK <name>" under the missile row.
 - **No lock:** it flies to the point you aimed at, then carries on straight.
 - **Detonation:** on contact, on a proximity fuse near its target, or when its fuel runs out.
 - **Splash damage:** full damage within half the radius, falling to 30% at the edge. It can hit you too, and it shoves asteroids.
@@ -49,13 +51,13 @@ python Tools/mount_loadouts.py
 
 ## NPC "half aggro"
 
-`AIPilot` (Combat group) fires **only fire group 1**, in short bursts, and only when you're within `FireRange` (2600) and within `FireCone` (15°) of its nose:
+`AIPilot` (Combat group) fires **only fire group 1**, in short bursts, and only when you're within `FireRange` (6825) and within `FireCone` (15°) of its nose:
 
 | Setting | Default | Effect |
 |---|---|---|
 | `BurstLength` | 0.4–1.0 s | How long each burst lasts |
 | `BurstPause` | 2–5 s | Rest between bursts |
-| `AimError` | 140 | Its aim point wobbles around you by this much, so some shots miss |
+| `AimError` | 370 | Its aim point wobbles around you by this much, so some shots miss |
 | `AggroDamageScale` | 0.25 | Multiplies its damage: a laser hit does about 1.75 instead of 7 |
 | `FireAtTarget` | on | Turn off for peaceful NPCs |
 
@@ -76,7 +78,7 @@ In total they fired 29 shots and took 36 off your shield. Your hull was untouche
 - **At 0 hull:**
   - the ship explodes (broadcast to everyone);
   - it is hidden and stops colliding for `RespawnDelay` (4 s), while the HUD shows "SHIP DESTROYED – respawning in N";
-  - it then comes back at full health at a random point 1500–3500 units from the origin.
+  - it then comes back at full health at a random point 3940–9190 units from the origin.
 - **Override points for subclasses:** `OnDestroyed()`, `Respawn()`, `GetRespawnPosition()`.
 
 ## How it's built

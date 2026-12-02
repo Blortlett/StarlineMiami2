@@ -198,3 +198,18 @@ FlightHud {
 		text-shadow: 0 1px 4px black;
 	}
 }
+
+.modes .mode.foot { background-color: rgba(160, 110, 255, 0.55); color: white; }
+.modes .mode.cruise { background-color: rgba(255, 170, 60, 0.6); color: white; }
+
+.prompt {
+	position: absolute;
+	bottom: 140px;
+	left: 0;
+	right: 0;
+	justify-content: center;
+	font-size: 18px;
+	font-weight: 700;
+	color: white;
+	text-shadow: 0 1px 6px black;
+}

@@ -43,10 +43,23 @@
 		}
 
 		<div class="modes">
+			@if ( OnFoot )
+			{
+				<div class="mode on foot">ON FOOT</div>
+			}
+			@if ( Ship.CruiseControl )
+			{
+				<div class="mode cruise">CRUISE CONTROL</div>
+			}
 			<div class="mode @(Ship.Mode == FlightMode.Strafe ? "on" : "")">STRAFE</div>
 			<div class="mode @(Ship.Mode == FlightMode.Drive ? "on" : "")">DRIVE</div>
 			<div class="mode assist @(Ship.FlightAssist ? "on" : "off")">ASSIST @(Ship.FlightAssist ? "ON" : "OFF")</div>
 		</div>
+	}
+
+	@if ( !string.IsNullOrEmpty( Prompt ) )
+	{
+		<div class="prompt">@Prompt</div>
 	}
 
 	<div class="help">
@@ -58,6 +71,15 @@
 			}
 		</div>
 		<div class="keys">
+		@if ( OnFoot )
+		{
+			<span><b>WASD</b> walk</span>
+			<span><b>MOUSE</b> look</span>
+			<span><b>E</b> use</span>
+			<span><b>WHEEL</b> zoom</span>
+		}
+		else
+		{
 			<span><b>W/S</b> thrust</span>
 			<span><b>@(Ship?.Mode == FlightMode.Drive ? "A/D" : "MOUSE")</b> @(Ship?.Mode == FlightMode.Drive ? "turn" : "aim")</span>
 			<span><b>@(Ship?.Mode == FlightMode.Drive ? "Q/E" : "A/D Q/E")</b> strafe</span>
@@ -65,6 +87,11 @@
 			<span><b>C</b> mode</span>
 			<span><b>SPACE</b> assist</span>
 			<span><b>WHEEL</b> zoom</span>
+			@if ( Pilot?.Character is not null )
+			{
+				<span><b>F</b> leave helm</span>
+			}
+		}
 		</div>
 	</div>
 </root>
@@ -72,9 +99,14 @@
 @code
 {
 	PlayerPilot Pilot => PlayerPilot.Local;
-	Ship Ship => Pilot?.Ship;
+	Ship Ship => Pilot?.CurrentShip;
+	bool OnFoot => Pilot?.IsOnFoot ?? false;
 
-	List<string> ShipNames => Pilot?.ShipPrefabs.Select( p => p.IsValid() ? p.Name : "?" ).ToList() ?? new();
+	/// <summary>Context prompt: what E does on foot.</summary>
+	string Prompt => OnFoot && PlayerCharacter.Local?.Focus is Interactable f ? $"[E]  {f.Prompt}" : null;
+
+	// The ship list only matters in the flight sandbox (number keys swap ships).
+	List<string> ShipNames => Pilot is { WalkableMode: false } ? Pilot.ShipPrefabs.Select( p => p.IsValid() ? p.Name : "?" ).ToList() : new();
 
 	static float Pct( float v, float max ) => max <= 0 ? 0 : Math.Clamp( v / max * 100f, 0f, 100f );
 
@@ -110,6 +142,6 @@
 		foreach ( var g in WeaponGroups() )
 			hash = HashCode.Combine( hash, (int)(g.Ready * 20f), g.Lock );
 
-		return HashCode.Combine( hash, Ship?.IsDead, Ship?.RespawnIn.CeilToInt() );
+		return HashCode.Combine( hash, Ship?.IsDead, Ship?.RespawnIn.CeilToInt(), OnFoot, Prompt, Ship?.CruiseControl );
 	}
 }

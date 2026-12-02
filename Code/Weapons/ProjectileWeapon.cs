@@ -8,17 +8,17 @@ namespace SpaceBox;
 /// </summary>
 public abstract class ProjectileWeapon : Weapon
 {
-	[Property, Group( "Projectile" )] public float Speed { get; set; } = 4500f;
-	[Property, Group( "Projectile" )] public float Range { get; set; } = 3000f;
+	[Property, Group( "Projectile" )] public float Speed { get; set; } = 11810f;
+	[Property, Group( "Projectile" )] public float Range { get; set; } = 7875f;
 	/// <summary>Random yaw spread per shot, degrees.</summary>
 	[Property, Group( "Projectile" )] public float Spread { get; set; } = 0.5f;
 	[Property, Group( "Projectile" )] public Color Color { get; set; } = new Color( 0.3f, 0.9f, 1f );
 	[Property, Group( "Projectile" )] public float Brightness { get; set; } = 2f;
-	[Property, Group( "Projectile" )] public float Length { get; set; } = 80f;
-	[Property, Group( "Projectile" )] public float Width { get; set; } = 10f;
+	[Property, Group( "Projectile" )] public float Length { get; set; } = 210f;
+	[Property, Group( "Projectile" )] public float Width { get; set; } = 26f;
 	[Property, Group( "Projectile" )] public float LightRadius { get; set; } = 0f;
 	/// <summary>Push given to physics objects (asteroids) on hit.</summary>
-	[Property, Group( "Projectile" )] public float ImpactImpulse { get; set; } = 5000f;
+	[Property, Group( "Projectile" )] public float ImpactImpulse { get; set; } = 13125f;
 
 	protected override void Fire( in ShipInput input )
 	{
@@ -59,15 +59,15 @@ public class PulseLaser : ProjectileWeapon
 		FireInterval = 0.2f;
 		Damage = 7f;
 		GimbalAngle = 6f;
-		Speed = 5000f;
-		Range = 3200f;
+		Speed = 13125f;
+		Range = 8400f;
 		Spread = 0.4f;
 		Color = new Color( 0.3f, 0.9f, 1f );
 		Brightness = 2.2f;
-		Length = 90f;
-		Width = 10f;
-		LightRadius = 120f;
-		ImpactImpulse = 8000f;
+		Length = 236f;
+		Width = 26f;
+		LightRadius = 315f;
+		ImpactImpulse = 21000f;
 	}
 }
 
@@ -89,15 +89,15 @@ public class GatlingCannon : ProjectileWeapon
 		FireInterval = 0.07f;
 		Damage = 2.5f;
 		GimbalAngle = 8f;
-		Speed = 4200f;
-		Range = 2600f;
+		Speed = 11025f;
+		Range = 6825f;
 		Spread = 2.2f;
 		Color = new Color( 1f, 0.7f, 0.3f );
 		Brightness = 1.8f;
-		Length = 45f;
-		Width = 6f;
+		Length = 118f;
+		Width = 16f;
 		LightRadius = 0f;
-		ImpactImpulse = 3000f;
+		ImpactImpulse = 7875f;
 	}
 
 	protected override void OnTrigger( bool held, float dt )

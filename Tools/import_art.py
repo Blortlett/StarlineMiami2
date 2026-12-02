@@ -16,9 +16,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = sys.argv[1] if len(sys.argv) > 1 else r"C:\Users\John\Documents\GameDev\space"
 ASSETS = os.path.join(ROOT, "Assets")
 
-# FBX source is centimetres; 0.15 brings a 13 m fighter to ~195 units (1 unit = 1 inch).
-# ModelDoc imports these nose-forward (+X), so no rotation is needed.
-MODEL_SCALE = 0.15
+# FBX source is centimetres; s&box units are inches. 0.3937 = real size, which matches the
+# s&box citizen (72 units = 1.83 m). ModelDoc imports these nose-forward (+X), so no rotation needed.
+REAL_SCALE = 0.3937
+
+# Size class per model, relative to real (see docs/plan-walkable-ships.md). Unlisted = 1x real.
+# Walkable ships are scaled up so people fit inside; capital ships/stations will be "really large".
+CLASS_SCALE = {
+    "SM_Ship_Fighter_Heavy_02": 2.0,   # walkable starter ship (Heavy Fighter)
+}
 
 SHIPS = ["SM_Ship_Stealth_05", "SM_Ship_Fighter_01", "SM_Ship_Stealth_03", "SM_Ship_Fighter_Heavy_02",
          "SM_Ship_Bomber_01", "SM_Ship_Bomber_04", "SM_Ship_Fighter_02", "SM_Ship_Fighter_04", "SM_Ship_Fighter_Heavy_04"]
@@ -193,7 +199,7 @@ def import_model(src_name, folder, src_dir="FBX"):
     fbx = f"models/{folder}/{lower}.fbx"
     copy(f"{src_dir}/{src_name}.fbx", fbx)
     write(f"models/{folder}/{lower}.vmdl",
-          VMDL.replace("%MAT%", ATLAS).replace("%NAME%", lower).replace("%FBX%", fbx).replace("%SCALE%", str(MODEL_SCALE)))
+          VMDL.replace("%MAT%", ATLAS).replace("%NAME%", lower).replace("%FBX%", fbx).replace("%SCALE%", f"{REAL_SCALE * CLASS_SCALE.get(src_name, 1.0):.5f}"))
 
 
 for m in SHIPS: import_model(m, "ships")

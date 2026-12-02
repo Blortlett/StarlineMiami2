@@ -7,9 +7,13 @@ Code/
   Ships/Ship.cs            Base ship component: stats, physics, banking, damage
   Ships/ShipInput.cs       ShipInput struct + FlightMode enum
   Pilots/ShipPilot.cs      Abstract "something that flies a ship"
-  Pilots/PlayerPilot.cs    Keyboard/mouse pilot, ship swapping
+  Pilots/PlayerPilot.cs    Keyboard/mouse pilot; walkable mode (home ship, helm) or flight sandbox
+  Pilots/ScriptedPilot.cs  Pilot driven from code (automated tests)
+  Player/PlayerCharacter.cs On-foot body inside a ship (see walking.md)
+  Interior/                ShipInterior, InteriorBox, Interactable, Helm (see walking.md)
+  Input/InputActions.cs    Action-with-raw-key-fallback helpers
   Pilots/AIPilot.cs        Orbit / Chase / Wander AI with avoidance
-  Camera/ShipCamera.cs     Top-down follow camera with mouse look-ahead
+  Camera/ShipCamera.cs     Top-down camera: flying (world-aligned) and on-foot (ship-aligned) modes
   Weapons/                 Weapon base, PulseLaser, GatlingCannon, HeavyMissileLauncher,
                            Projectile, Missile, Effects (see weapons.md)
   Game/SpaceGameManager.cs Spawns a player per connection
@@ -52,6 +56,8 @@ Methods marked `virtual` are the extension points:
 | `UpdateWeapons(input, dt)` | Custom firing rules (heat, linked fire) |
 | `UpdateVisuals(dt)` | Custom banking or effects |
 
+**Cruise control:** when the ship has no active pilot (nobody at the helm, or the pilot component is disabled), `ApplyCruiseControl` brakes it on its reverse thrusters and stops it spinning; `CruiseControl` is synced for the HUD. Override it for different idle behaviour, e.g. station-keeping.
+
 Public commands: `ToggleFlightMode()`, `ToggleFlightAssist()`, `SetMotion(velocity, yawRate)` (hands over momentum when you swap ships), `ApplyDamage(amount, position)` (an `[Rpc.Owner]` call, so any client can deal damage), and `RefreshWeapons()`.
 
 A disabled pilot component means hands off: the ship gets no input from it.
@@ -68,6 +74,10 @@ A disabled pilot component means hands off: the ship gets no input from it.
 ### PlayerPilot (`PlayerPilot.cs`)
 
 - **Where it lives:** on the player's own object, not on a ship, so the player can switch between ships. `PlayerPilot.Local` is the pilot for this machine.
+- **Two modes (`WalkableMode`, set by the Game Manager):**
+  - *Walkable:* spawns your `HomeShip` and a `PlayerCharacter` on foot inside it. `TakeHelm(helm)` possesses the ship and hides the character; `LeaveHelm()` (F) releases it and stands the character at the helm's stand point.
+  - *Flight sandbox:* starts flying; number keys swap ships.
+- **`CurrentShip`:** the ship you're flying, or your home ship when on foot. The camera, HUD, AI targeting and hit shake all use this.
 - **Every frame:** reads the toggles (C, Space, number keys) and projects the mouse onto the flight plane to get the aim point (`MouseOnPlane`).
 - **Every physics tick:** `BuildInput` reads the movement keys and maps A/D to strafe or turn depending on the current mode.
 - **`SwapToShip(index)`:** spawns the chosen prefab where the current ship is, copies over its mode, assist setting and momentum, possesses it, and destroys the old ship.
@@ -93,7 +103,8 @@ If `Target` is empty, the AI targets the local player's ship.
 
 ### ShipCamera (`ShipCamera.cs`)
 
-- **View:** looks straight down (screen-up = world +X) and never rotates.
+- **Two modes:** flying (below), and on foot: closer (`FootHeight`), centred on the character, and yawed with the ship so the interior is upright. Switching blends height and rotation, and eases the focus point in with a decaying offset, so it still tracks exactly otherwise. Each mode keeps its own zoom.
+- **View (flying):** looks straight down (screen-up = world +X) and never rotates.
 - **Position:** the ship's position plus a look-ahead offset of up to `MouseLookAhead × height`, toward the mouse. The offset is calculated in screen space, so the camera and the aim point can't feed back into each other.
 - **Height:** mouse wheel zoom between `MinHeight` and `MaxHeight`. With `ScaleWithShipSize`, bigger ships get a slightly higher camera.
 

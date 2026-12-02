@@ -26,7 +26,7 @@ Tools used so far:
 | `create_game_object`, `add_component`, `set_component`, `spawn_models` | Building the scene (undoable in the editor) |
 | `play_start` / `play_stop`, `camera_screenshot` | Looking at the game without touching the screen |
 | `run_csharp` | Measuring behaviour in the running game (for example AI closest approach) and probing engine values |
-| `asset_read` / `asset_write` | Editing prefabs, which can't be opened as scenes. `Tools/mount_loadouts.py` works this way |
+| `asset_read` / `asset_write` | Editing prefabs, which can't be opened as scenes. `Tools/mount_loadouts.py` and `Tools/greybox_heavy_interior.py` work this way |
 | `save_scene` | Saving changes to disk |
 
 Rules of thumb:
@@ -35,6 +35,18 @@ Rules of thumb:
 - `run_csharp` has no undo.
 - **Testing in play mode:** `run_csharp` can drive the game (call `Weapon.UpdateTrigger`, set positions, read values) and return a `Bitmap` from `Scene.Camera.RenderToBitmap`. That's the way to capture short-lived effects; `camera_screenshot` arrives too late for 0.5 s bolts. If the user is playing at the same time, use read-only checks only, because these scripts take over the ship.
 - **`save_scene` during play mode** targets the running game, not the edited scene. Stop play first.
+
+### Automated tests
+
+`Tools/tests/` holds `run_csharp` scripts that drive the running game with exact inputs (`ScriptedPilot`, `PlayerCharacter.ScriptedMove`) and report numbers:
+- `flight_metrics.cs` (FlightSandbox mode): ship feel in ship-lengths and screen-heights.
+- `walkable_ship.cs` (WalkableShip mode): walls, drift, helm and cruise control.
+
+They take over your ship while they run, so don't run them while someone is playing. From the project folder:
+
+```powershell
+& "C:\Program Files (x86)\Steam\steamapps\common\sbox\bin\managed\sbox-cli.exe" --call run_csharp '{\"path\":\"C:/Users/John/source/repos/SpaceBox/spacebox/Tools/tests/walkable_ship.cs\"}'
+```
 
 ### Editing code
 1. Save the `.cs` / `.razor` file. The editor compiles and hot-reloads it.
@@ -70,4 +82,6 @@ The FBX and PNG files are about 8 MB now and will grow. Consider Git LFS for `*.
 - **Hot-reload and statics:** static fields keep their values across hot-reload. A cached asset in a static (like the glow material in `Effects`) keeps the old one unless the code checks for it.
 - **Fixed-update interpolation:** objects spawned or moved inside `OnFixedUpdate` are smoothed over the next frame. Spawned effects set `GameObjectFlags.NoInterpolation` (see [weapons.md](weapons.md)).
 - **`GetComponent<T>()` skips disabled components.** Pass `true` to include them.
+- **Direct scene edits from `run_csharp` don't mark the scene dirty,** so `save_scene` silently saves nothing. Set `Editor.SceneEditorSession.Active.HasUnsavedChanges = true` first (`rescale_world.py` does).
+- **`CitizenAnimationHelper` is obsolete** (it uses the older animation graph system) but still works; moving to the newer system is on the list.
 - **Units:** the ship code assumes `Rigidbody.AngularVelocity` is in radians/s. Turning looks right in-game, which suggests that's correct.

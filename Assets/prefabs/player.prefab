@@ -40,7 +40,7 @@
             "prefab": "prefabs/ships/prospector.prefab"
           }
         ],
-        "StartingShip": 2
+        "StartingShip": 4
       }
     ],
     "Children": []

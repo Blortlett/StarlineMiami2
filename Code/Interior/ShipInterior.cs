@@ -1,0 +1,162 @@
+using System;
+
+namespace SpaceBox;
+
+/// <summary>
+/// Makes a ship walkable. Put it on an "Interior" child of the ship (identity transform) and give it
+/// <see cref="InteriorBox"/> children for walls and floor, a <see cref="Helm"/>, and a spawn point.
+///
+/// Why everything is in ship-local space and not physics: the ship moves on the physics tick and is
+/// drawn interpolated between ticks. A physics trace tests where the ship *was* last tick, while the
+/// character is drawn where the ship *appears* - at cruise speed those differ by ~50 units, enough to
+/// walk through walls. Doing collision as 2D maths in the ship's own frame has no such gap, never
+/// touches the ship's physics (mass, asteroid hits), and costs nothing.
+/// </summary>
+[Title( "Ship Interior" ), Category( "SpaceBox/Interior" ), Icon( "meeting_room" )]
+public class ShipInterior : Component
+{
+	/// <summary>Where a character appears when spawning aboard. Forward = facing.</summary>
+	[Property] public GameObject SpawnPoint { get; set; }
+
+	/// <summary>Height (ship-local z) the character stands at.</summary>
+	[Property] public float FloorHeight { get; set; } = -120f;
+
+	/// <summary>
+	/// Hidden for the local player while they're on foot aboard (top-down view into the ship).
+	/// The whole hull until the model is split into body roof / rest; then just the roof.
+	/// Empty = the ship's Visual.
+	/// </summary>
+	[Property] public List<GameObject> HideWhenInside { get; set; } = new();
+
+	/// <summary>Draw the walls and floor as simple boxes (until real interior art exists).</summary>
+	[Property] public bool ShowGreybox { get; set; } = true;
+	[Property] public Color GreyboxWallColor { get; set; } = new Color( 0.35f, 0.4f, 0.48f );
+	[Property] public Color GreyboxFloorColor { get; set; } = new Color( 0.16f, 0.18f, 0.22f );
+
+	public Ship Ship => GetComponentInParent<Ship>();
+
+	/// <summary>A wall as a 2D rectangle in ship-local space.</summary>
+	public readonly struct WallRect
+	{
+		public readonly Vector2 Center, AxisX, AxisY;
+		public readonly float HalfX, HalfY;
+		public WallRect( Vector2 c, Vector2 ax, Vector2 ay, float hx, float hy ) { Center = c; AxisX = ax; AxisY = ay; HalfX = hx; HalfY = hy; }
+	}
+
+	public IReadOnlyList<WallRect> Walls => _walls;
+	readonly List<WallRect> _walls = new();
+
+	/// <summary>Tag on the hidden objects, unique per ship, so a camera can exclude exactly this ship's hull.</summary>
+	public string HideTag => _hideTag ??= $"hidein{GameObject.Id.ToString( "N" )[..8]}";
+	string _hideTag;
+	bool _tagged;
+
+	protected override void OnStart()
+	{
+		Rebuild();
+		EnsureHideTags();
+	}
+
+	/// <summary>Tag the objects to hide. Safe to call any time (a character can arrive before our OnStart).</summary>
+	void EnsureHideTags()
+	{
+		if ( _tagged ) return;
+		var hide = HideWhenInside.Count > 0 ? HideWhenInside : new List<GameObject> { Ship?.Visual };
+		foreach ( var go in hide )
+			if ( go.IsValid() ) { go.Tags.Add( HideTag ); _tagged = true; }
+	}
+
+	/// <summary>Re-read wall boxes (call after moving or adding <see cref="InteriorBox"/>es at runtime).</summary>
+	public void Rebuild()
+	{
+		_walls.Clear();
+		var ship = Ship;
+		if ( !ship.IsValid() ) return;
+
+		foreach ( var box in GetComponentsInChildren<InteriorBox>() )
+		{
+			var rel = ToShipLocal( box.GameObject );
+			var size = box.Size * rel.Scale;
+
+			if ( box.Kind == InteriorBox.BoxKind.Wall )
+			{
+				var ax = new Vector2( rel.Rotation.Forward.x, rel.Rotation.Forward.y ).Normal;
+				var ay = new Vector2( -ax.y, ax.x );
+				_walls.Add( new WallRect( new Vector2( rel.Position.x, rel.Position.y ), ax, ay, size.x * 0.5f, size.y * 0.5f ) );
+			}
+
+			if ( ShowGreybox ) CreateGreybox( box, box.Kind == InteriorBox.BoxKind.Wall ? GreyboxWallColor : GreyboxFloorColor );
+		}
+	}
+
+	/// <summary>A child object's transform relative to the ship root (composed from local transforms, so it's exact).</summary>
+	public Transform ToShipLocal( GameObject go )
+	{
+		var root = Ship?.GameObject;
+		var t = go.LocalTransform;
+		for ( var p = go.Parent; p.IsValid() && p != root; p = p.Parent )
+			t = p.LocalTransform.ToWorld( t );
+		return t;
+	}
+
+	/// <summary>
+	/// Push a circle (ship-local XY) out of every wall it overlaps. Several passes so corners resolve.
+	/// Returns the corrected position.
+	/// </summary>
+	public Vector2 ResolveCircle( Vector2 p, float radius )
+	{
+		for ( int pass = 0; pass < 4; pass++ )
+		{
+			bool moved = false;
+			foreach ( var w in _walls )
+			{
+				var d = p - w.Center;
+				float lx = Vector2.Dot( d, w.AxisX ), ly = Vector2.Dot( d, w.AxisY );
+				float cx = Math.Clamp( lx, -w.HalfX, w.HalfX ), cy = Math.Clamp( ly, -w.HalfY, w.HalfY );
+				float ox = lx - cx, oy = ly - cy;
+				float distSq = ox * ox + oy * oy;
+
+				if ( distSq > 0.0001f )
+				{
+					if ( distSq >= radius * radius ) continue;
+					float dist = MathF.Sqrt( distSq );
+					float push = radius - dist;
+					p += (w.AxisX * ox + w.AxisY * oy) / dist * push;
+				}
+				else
+				{
+					// Centre is inside the box: leave by the nearest face.
+					float px = w.HalfX - MathF.Abs( lx ), py = w.HalfY - MathF.Abs( ly );
+					if ( px < py ) p += w.AxisX * (MathF.Sign( lx == 0 ? 1 : lx ) * (px + radius));
+					else p += w.AxisY * (MathF.Sign( ly == 0 ? 1 : ly ) * (py + radius));
+				}
+				moved = true;
+			}
+			if ( !moved ) break;
+		}
+		return p;
+	}
+
+	/// <summary>Show/hide this ship's hull for the local camera (local only - other players still see it).</summary>
+	public void SetLocalViewInside( bool inside )
+	{
+		var cam = Scene.Camera;
+		if ( !cam.IsValid() ) return;
+		EnsureHideTags();
+		bool has = cam.RenderExcludeTags.Has( HideTag );
+		if ( inside && !has ) cam.RenderExcludeTags.Add( HideTag );
+		else if ( !inside && has ) cam.RenderExcludeTags.Remove( HideTag );
+	}
+
+	void CreateGreybox( InteriorBox box, Color color )
+	{
+		var go = new GameObject( box.GameObject, true, "Greybox" );
+		go.NetworkMode = NetworkMode.Never;
+		go.Flags |= GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
+		go.LocalScale = box.Size / 50f; // models/dev/box.vmdl is 50 units
+
+		var r = go.Components.Create<ModelRenderer>();
+		r.Model = Model.Load( "models/dev/box.vmdl" );
+		r.Tint = color;
+	}
+}

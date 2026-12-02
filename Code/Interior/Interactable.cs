@@ -1,0 +1,22 @@
+namespace SpaceBox;
+
+/// <summary>
+/// Something an on-foot character can use with the Use key (E): the helm now; chests, furnaces and
+/// other ship modules later. The character picks the nearest one in range (in ship-local space) and
+/// the HUD shows its <see cref="Prompt"/>.
+/// </summary>
+public abstract class Interactable : Component
+{
+	/// <summary>Shown on the HUD, e.g. "Take helm".</summary>
+	[Property] public string Prompt { get; set; } = "Use";
+
+	/// <summary>How close (units) the character must be.</summary>
+	[Property] public float Range { get; set; } = 110f;
+
+	/// <summary>The ship this belongs to (if any).</summary>
+	public Ship Ship => GetComponentInParent<Ship>();
+
+	public virtual bool CanInteract( PlayerCharacter character ) => Active;
+
+	public abstract void Interact( PlayerCharacter character );
+}

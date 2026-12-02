@@ -15,6 +15,7 @@ All ships fly on the horizontal plane (z = 0). The physics body can only move in
 | Space | Toggle flight assist | Same |
 | 1–6 | Swap ship | Same |
 | Left / right click | Fire group 1 / 2 (see [weapons.md](weapons.md)) | Same |
+| F | Leave the helm (walkable ships) | Same |
 | Mouse wheel | Zoom | Same |
 
 The bindings are input actions in `ProjectSettings/Input.config` (`FlightMode`, `FlightAssist`, `StrafeLeft`, `StrafeRight`, `Boost`), so players can rebind them. The editor only reads that file at startup. If a new action isn't loaded yet, `PlayerPilot` falls back to the raw key so the controls still work.
@@ -58,12 +59,14 @@ The stats live on each ship prefab's `Ship` component (`Assets/prefabs/ships/*.p
 
 | Key | Ship | Model | Mass | Hull | Armor | Shield | Max speed | Accel | Max strafe | Turn rate | Turn accel | Assist grip | Redirect |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Interceptor | Stealth_05 | 700 | 60 | 0 | 40 | 1350 | 1500 | 700 | 320 | 1800 | 1500 | 0.75 |
-| 2 | **Fighter** (start) | Fighter_01 | 1200 | 100 | 15 | 60 | 1100 | 1050 | 600 | 250 | 1200 | 1100 | 0.6 |
-| 3 | Striker | Stealth_03 | 1000 | 80 | 5 | 55 | 1450 | 1150 | 450 | 200 | 800 | 450 | 0.45 |
-| 4 | Heavy Fighter | Fighter_Heavy_02 | 2200 | 180 | 45 | 90 | 900 | 750 | 500 | 180 | 700 | 950 | 0.55 |
-| 5 | Bomber | Bomber_01 | 4500 | 260 | 60 | 160 | 750 | 420 | 320 | 110 | 280 | 500 | 0.5 |
-| 6 | Prospector | Bomber_04 | 4000 | 220 | 80 | 60 | 700 | 420 | 450 | 140 | 450 | 900 | 0.4 |
+| 1 | Interceptor | Stealth_05 | 700 | 60 | 0 | 40 | 3543 | 3937 | 1837 | 320 | 1800 | 3937 | 0.75 |
+| 2 | Fighter | Fighter_01 | 1200 | 100 | 15 | 60 | 2887 | 2756 | 1575 | 250 | 1200 | 2887 | 0.6 |
+| 3 | Striker | Stealth_03 | 1000 | 80 | 5 | 55 | 3806 | 3018 | 1181 | 200 | 800 | 1181 | 0.45 |
+| 4 | **Heavy Fighter** (walkable home ship, 2×) | Fighter_Heavy_02 | 9000 | 180 | 45 | 90 | 2362 | 1969 | 1312 | 120 | 400 | 2493 | 0.55 |
+| 5 | Bomber | Bomber_01 | 4500 | 260 | 60 | 160 | 1969 | 1102 | 840 | 110 | 280 | 1312 | 0.5 |
+| 6 | Prospector | Bomber_04 | 4000 | 220 | 80 | 60 | 1837 | 1102 | 1181 | 140 | 450 | 2362 | 0.4 |
+
+These are **real-scale** numbers (see [plan-walkable-ships.md](plan-walkable-ships.md#world-scale-phase-1)). Every distance and speed is 2.62× what it was before the rescale, and they play identically, which was measured with `Tools/tests/flight_metrics.cs`. The Heavy Fighter is the exception: it was deliberately re-tuned as a big, heavy 2× mobile base, so it turns slower and carries more mass.
 
 How they're meant to feel:
 - **Interceptor:** twitchy, grips hard, fragile.
@@ -72,6 +75,8 @@ How they're meant to feel:
 - **Heavy Fighter:** armored brawler that's slow to rotate.
 - **Bomber:** heavy and sluggish, so you plan turns ahead, with a big shield.
 - **Prospector:** the future mining ship (the model with the claws), with strong side thrusters for lining up on rocks.
+
+Number keys only swap ships in the **flight sandbox** mode (set on the Game Manager). In the default walkable mode you spawn on foot in your Heavy Fighter; see [walking.md](walking.md).
 
 Every ship also has `ReverseAcceleration`, `MaxReverseSpeed`, `StrafeAcceleration`, `BoostSpeedMultiplier` / `BoostAccelerationMultiplier`, `ShieldRegen` / `ShieldRegenDelay`, and Feel settings: `BankPerTurnRate`, `BankPerStrafe`, `MaxBank`, `EngineColor`.
 

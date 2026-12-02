@@ -12,15 +12,15 @@ public class HeavyMissileLauncher : Weapon
 	public override string DisplayName => "Heavy Missile";
 
 	[Property, Group( "Missile" )] public Model MissileModel { get; set; }
-	[Property, Group( "Missile" )] public float LaunchSpeed { get; set; } = 500f;
-	[Property, Group( "Missile" )] public float MaxSpeed { get; set; } = 2600f;
-	[Property, Group( "Missile" )] public float Acceleration { get; set; } = 3000f;
+	[Property, Group( "Missile" )] public float LaunchSpeed { get; set; } = 1310f;
+	[Property, Group( "Missile" )] public float MaxSpeed { get; set; } = 6825f;
+	[Property, Group( "Missile" )] public float Acceleration { get; set; } = 7875f;
 	[Property, Group( "Missile" )] public float TurnRate { get; set; } = 150f;
 	[Property, Group( "Missile" )] public float Lifetime { get; set; } = 4f;
-	[Property, Group( "Missile" )] public float BlastRadius { get; set; } = 260f;
-	[Property, Group( "Missile" )] public float BlastImpulse { get; set; } = 400000f;
+	[Property, Group( "Missile" )] public float BlastRadius { get; set; } = 680f;
+	[Property, Group( "Missile" )] public float BlastImpulse { get; set; } = 1050000f;
 	/// <summary>How close to the aim point a ship must be to get locked.</summary>
-	[Property, Group( "Missile" )] public float LockRadius { get; set; } = 900f;
+	[Property, Group( "Missile" )] public float LockRadius { get; set; } = 2360f;
 
 	public HeavyMissileLauncher()
 	{
@@ -49,7 +49,7 @@ public class HeavyMissileLauncher : Weapon
 	{
 		var dir = Ship.IsValid() ? Ship.Forward : WorldRotation.Forward;
 		var shipVel = Ship.IsValid() ? Ship.Velocity : Vector3.Zero;
-		var aim = input.AimPoint ?? WorldPosition + dir * 3000f;
+		var aim = input.AimPoint ?? WorldPosition + dir * 7875f;
 		SpawnMissile( WorldPosition, dir * LaunchSpeed + shipVel, Damage * DamageScale, FindLockTarget( input.AimPoint ), aim );
 	}
 
@@ -66,9 +66,9 @@ public class HeavyMissileLauncher : Weapon
 			Authoritative = !IsProxy,
 			Color = new Color( 1f, 0.55f, 0.2f ),
 			Brightness = 2.5f,
-			Length = 50f,
-			Width = 14f,
-			LightRadius = 260f,
+			Length = 131f,
+			Width = 37f,
+			LightRadius = 680f,
 			ImpactImpulse = BlastImpulse,
 		}, MissileModel, target, aimPoint, MaxSpeed, Acceleration, TurnRate, BlastRadius );
 	}
