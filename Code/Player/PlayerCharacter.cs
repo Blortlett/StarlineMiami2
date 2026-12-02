@@ -55,6 +55,11 @@ public class PlayerCharacter : Component
 	/// <summary>The interactable the HUD should prompt for (nearest usable one in range).</summary>
 	public Interactable Focus { get; private set; }
 
+	/// <summary>Smeltery / Crafting Station whose window is open.</summary>
+	public CraftingBench OpenBench { get; set; }
+
+	public BuildMode Build => GetComponent<BuildMode>();
+
 	/// <summary>Asteroid the hand miner is pointing at (for the HUD).</summary>
 	public Mineable AimedMineable { get; private set; }
 
@@ -98,6 +103,8 @@ public class PlayerCharacter : Component
 		c._anim = c._body.Components.Create<CitizenAnimationHelper>();
 		c._anim.Target = renderer;
 
+		go.Components.Create<BuildMode>();
+
 		if ( Networking.IsActive ) go.NetworkSpawn( Connection.Local );
 
 		if ( interior.SpawnPoint.IsValid() ) c.PlaceAt( interior.SpawnPoint );
@@ -138,6 +145,7 @@ public class PlayerCharacter : Component
 	public void SetOnFoot( bool onFoot )
 	{
 		IsOnFoot = onFoot;
+		if ( !onFoot ) { OpenBench = null; if ( Build?.IsActive == true ) Build.Toggle(); }
 		LocalVelocity = Vector2.Zero;
 		Focus = null;
 		if ( _body.IsValid() ) _body.Enabled = onFoot;
@@ -228,7 +236,14 @@ public class PlayerCharacter : Component
 		if ( Focus.IsValid() && InputActions.Pressed( "Use", "e" ) )
 			Focus.Interact( this );
 
-		UseHeldItem( dt );
+		// Bench windows close when you walk away (or go outside, or take the helm).
+		if ( OpenBench.IsValid() )
+		{
+			var p = Interior.ToShipLocal( OpenBench.GameObject ).Position;
+			if ( IsEva || (new Vector2( p.x, p.y ) - new Vector2( LocalPosition.x, LocalPosition.y )).Length > OpenBench.Range * 1.6f ) OpenBench = null;
+		}
+
+		if ( Build?.IsActive != true ) UseHeldItem( dt );
 		Animate();
 	}
 

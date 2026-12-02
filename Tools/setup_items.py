@@ -27,8 +27,8 @@ ITEMS = {
 
 # key: (DisplayName, Station, inputs {item: n}, output item or None, output count, placeable prefab, footprint "x,y", description)
 RECIPES = {
-    "smeltery": ("Smeltery", "Build", {"rock": 15}, None, 0, "prefabs/placeables/smeltery.prefab", "70,70", "Processes Rock into Fuel and Metal."),
-    "crafting_station": ("Crafting Station", "Build", {"rock": 20, "metal": 10}, None, 0, "prefabs/placeables/crafting_station.prefab", "80,60", "Crafts ship modules and ammo."),
+    "smeltery": ("Smeltery", "Build", {"rock": 15}, None, 0, "prefabs/placeables/smeltery.prefab", "50,50", "Processes Rock into Fuel and Metal."),
+    "crafting_station": ("Crafting Station", "Build", {"rock": 20, "metal": 10}, None, 0, "prefabs/placeables/crafting_station.prefab", "60,44", "Crafts ship modules and ammo."),
     "smelt_fuel": ("Fuel", "Smeltery", {"rock": 2}, "fuel", 1, None, None, None),
     "smelt_metal": ("Metal", "Smeltery", {"rock": 3}, "metal", 1, None, None, None),
     "craft_mining_laser": ("Mining Laser", "CraftingStation", {"metal": 10, "fuel": 5}, "mining_laser", 1, None, None, None),

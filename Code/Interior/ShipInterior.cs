@@ -66,6 +66,16 @@ public class ShipInterior : Component
 			if ( go.IsValid() ) { go.Tags.Add( HideTag ); _tagged = true; }
 	}
 
+	bool _rebuild;
+
+	/// <summary>Rebuild next frame (after placed/removed pieces have actually been created/destroyed).</summary>
+	public void RequestRebuild() => _rebuild = true;
+
+	protected override void OnUpdate()
+	{
+		if ( _rebuild ) { _rebuild = false; Rebuild(); }
+	}
+
 	/// <summary>Re-read wall boxes (call after moving or adding <see cref="InteriorBox"/>es at runtime).</summary>
 	public void Rebuild()
 	{
@@ -75,6 +85,7 @@ public class ShipInterior : Component
 
 		foreach ( var box in GetComponentsInChildren<InteriorBox>() )
 		{
+			if ( !box.IsValid() || box.GameObject.IsDestroyed ) continue;
 			var rel = ToShipLocal( box.GameObject );
 			var size = box.Size * rel.Scale;
 
@@ -85,7 +96,8 @@ public class ShipInterior : Component
 				_walls.Add( new WallRect( new Vector2( rel.Position.x, rel.Position.y ), ax, ay, size.x * 0.5f, size.y * 0.5f ) );
 			}
 
-			if ( ShowGreybox ) CreateGreybox( box, box.Kind == InteriorBox.BoxKind.Wall ? GreyboxWallColor : GreyboxFloorColor );
+			if ( ShowGreybox && box.DrawGreybox && !box.GameObject.Children.Any( c => c.Name == "Greybox" ) )
+				CreateGreybox( box, box.Kind == InteriorBox.BoxKind.Wall ? GreyboxWallColor : GreyboxFloorColor );
 		}
 	}
 

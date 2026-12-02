@@ -113,6 +113,43 @@
 			</div>
 		}
 
+		@if ( Character?.Build?.IsActive == true )
+		{
+			<div class="side panel" onmouseover=@(() => BuildMode.MouseOverUi = true) onmouseout=@(() => BuildMode.MouseOverUi = false)>
+				<div class="title">BUILD</div>
+				@foreach ( var rcp in Character.Build.Buildables )
+				{
+					var rr = rcp;
+					<div class="recipe @(Character.Build.Selected == rr ? "on" : "") @(rr.HasInputs( Inv ) ? "" : "short")" onclick=@(() => Character.Build.Selected = rr)>
+						<div class="name">@rr.DisplayName</div>
+						<div class="cost">@Cost( rr )</div>
+					</div>
+				}
+				@if ( !string.IsNullOrEmpty( Character.Build.Blocked ) ) { <div class="blocked">@Character.Build.Blocked</div> }
+				<div class="hint">LMB place · R rotate · RMB remove · B exit</div>
+			</div>
+		}
+
+		@if ( Character?.OpenBench is CraftingBench bench )
+		{
+			<div class="side panel" onmouseover=@(() => BuildMode.MouseOverUi = true) onmouseout=@(() => BuildMode.MouseOverUi = false)>
+				<div class="title">@bench.Prompt.ToUpper()</div>
+				@foreach ( var rcp in bench.Recipes )
+				{
+					var rr = rcp;
+					<div class="recipe @(rr.HasInputs( Inv ) ? "" : "short")">
+						<div class="row-head">
+							@if ( rr.Output is not null ) { <div class="icon"><ItemIcon Item=@rr.Output Count=@rr.OutputCount /></div> }
+							<div class="name">@rr.DisplayName</div>
+							<div class="craft" onclick=@(() => rr.TryCraft( Inv ))>CRAFT</div>
+						</div>
+						<div class="cost">@Cost( rr )</div>
+					</div>
+				}
+				<div class="hint">E close · crafting is instant</div>
+			</div>
+		}
+
 		@if ( Hovered is ItemDefinition hov && Inv.IsOpen && DraggedItem is null )
 		{
 			<div class="tooltip" style="left: @(MousePanel.x + 18)px; top: @(MousePanel.y - 10)px;">
@@ -154,6 +191,9 @@
 
 	void ClearDrag() { DragFrom = -1; DragFromShip = null; DragFromFuel = false; }
 
+	string Cost( RecipeDefinition r ) => string.Join( "  ", r.Inputs.Where( i => i.Item is not null )
+		.Select( i => $"{i.Count} {i.Item.DisplayName} ({Inv.Count( i.Item )})" ) );
+
 	void BeginDrag( int slot ) { if ( Inv?.IsOpen == true && Inv.Slots[slot] is not null ) { ClearDrag(); DragFrom = slot; } }
 	void BeginDragShip( Hardpoint hp ) { if ( Inv?.IsOpen == true && hp.Equipped is not null ) { ClearDrag(); DragFromShip = hp; } }
 	void BeginDragFuel() { if ( Inv?.IsOpen == true && ShipSlots?.FuelCount > 0 ) { ClearDrag(); DragFromFuel = true; } }
@@ -194,6 +234,7 @@
 		hash = HashCode.Combine( hash, DragOverShip, DragFromFuel, DragOverFuel, ShipSlots?.Version, ShipSlots, Character?.Health.CeilToInt(), Inv?.Credits );
 		hash = HashCode.Combine( hash, Character?.IsEva, (int)((Character?.TetherStrain ?? 0) * 5), Character?.AimedMineable, Character?.AimedMineable?.Remaining );
 		if ( Character?.AimedMineable is not null ) hash = HashCode.Combine( hash, Mouse.Position );
+		hash = HashCode.Combine( hash, Character?.Build?.IsActive, Character?.Build?.Selected, Character?.Build?.Blocked, Character?.OpenBench );
 		if ( DraggedItem is not null || (Inv?.IsOpen == true && Hovered is not null) ) hash = HashCode.Combine( hash, Mouse.Position );
 		return hash;
 	}

@@ -22,6 +22,9 @@ public class InteriorBox : Component
 	/// <summary>Full size in local units (x = length, y = width, z = height).</summary>
 	[Property] public Vector3 Size { get; set; } = new( 100f, 16f, 120f );
 
+	/// <summary>Draw it as a grey-box when the interior has ShowGreybox on. Off for placed pieces (they have their own visuals).</summary>
+	[Property] public bool DrawGreybox { get; set; } = true;
+
 	protected override void DrawGizmos()
 	{
 		Gizmo.Draw.Color = Kind == BoxKind.Wall ? Color.Orange : Color.Cyan.WithAlpha( 0.5f );

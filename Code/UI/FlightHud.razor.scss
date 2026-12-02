@@ -204,7 +204,7 @@ FlightHud {
 
 .prompt {
 	position: absolute;
-	bottom: 140px;
+	top: 36%; /* above the character, clear of the inventory panel */
 	left: 0;
 	right: 0;
 	justify-content: center;

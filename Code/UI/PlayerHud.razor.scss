@@ -122,3 +122,36 @@ ItemIcon {
 	.bar { width: 90px; height: 4px; background-color: rgba(255, 255, 255, 0.15); position: relative;
 		.fill { position: absolute; left: 0; top: 0; bottom: 0; background-color: #e6c58c; } }
 }
+
+.side {
+	position: absolute;
+	right: 24px;
+	top: 120px;
+	width: 300px;
+	flex-direction: column;
+	gap: 6px;
+	padding: 10px;
+	.title { font-weight: 800; font-size: 15px; color: #9fd3ff; letter-spacing: 1px; }
+	.recipe {
+		flex-direction: column;
+		gap: 2px;
+		padding: 6px 8px;
+		background-color: rgba(255, 255, 255, 0.06);
+		border-left: 3px solid rgba(255, 255, 255, 0.1);
+		pointer-events: all;
+		&:hover { background-color: rgba(255, 255, 255, 0.12); }
+		&.on { border-left-color: #6cf08a; background-color: rgba(108, 240, 138, 0.15); }
+		&.short .cost { color: #ff9a7a; }
+		.row-head { flex-direction: row; align-items: center; gap: 8px; }
+		.icon { width: 30px; height: 30px; }
+		.name { font-weight: 700; flex-grow: 1; }
+		.cost { font-size: 11px; opacity: 0.85; }
+		.craft {
+			font-size: 11px; font-weight: 800; padding: 3px 10px;
+			background-color: #3a8fd8; pointer-events: all;
+			&:hover { background-color: #56a9f0; }
+		}
+	}
+	.blocked { color: #ff9a7a; font-size: 12px; font-weight: 600; }
+	.hint { font-size: 11px; opacity: 0.65; }
+}
