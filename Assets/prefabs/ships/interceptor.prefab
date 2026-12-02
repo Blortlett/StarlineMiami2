@@ -90,6 +90,67 @@
           }
         ],
         "Children": []
+      },
+      {
+        "__guid": "76a86817-df43-5b85-a334-f6d9e05bc11c",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Hardpoint 1 (PulseLaser, Primary)",
+        "Position": "40,50,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "SpaceBox.PulseLaser",
+            "__guid": "408ab1fd-3272-5550-8ef3-981d479c4ae7",
+            "__enabled": true,
+            "Group": "Primary"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "4d1a2189-617d-5cbe-95e7-128ca74c7f63",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Hardpoint 2 (PulseLaser, Primary)",
+        "Position": "40,-50,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "SpaceBox.PulseLaser",
+            "__guid": "54acf226-32fb-5374-815a-b7c29b880e3d",
+            "__enabled": true,
+            "Group": "Primary"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "1ddac926-c4a8-5bb0-8b15-987f493d9213",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Hardpoint 3 (HeavyMissileLauncher, Secondary)",
+        "Position": "10,0,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "SpaceBox.HeavyMissileLauncher",
+            "__guid": "5f96b0a2-5fec-5130-bc7b-817b16b23a2c",
+            "__enabled": true,
+            "Group": "Secondary",
+            "MissileModel": "models/fx/sm_misslebody.vmdl"
+          }
+        ],
+        "Children": []
       }
     ]
   },

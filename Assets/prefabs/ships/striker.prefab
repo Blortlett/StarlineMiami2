@@ -90,6 +90,67 @@
           }
         ],
         "Children": []
+      },
+      {
+        "__guid": "3f573104-441b-5e21-81a2-5aa1882be61e",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Hardpoint 1 (GatlingCannon, Primary)",
+        "Position": "60,30,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "SpaceBox.GatlingCannon",
+            "__guid": "c910f748-9942-588d-bfa4-721cf2e85adc",
+            "__enabled": true,
+            "Group": "Primary"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "43516aa1-dace-518a-b447-f3e8005f3a89",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Hardpoint 2 (GatlingCannon, Primary)",
+        "Position": "60,-30,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "SpaceBox.GatlingCannon",
+            "__guid": "3417a5ca-c89a-5d42-a293-31d9e4d6de72",
+            "__enabled": true,
+            "Group": "Primary"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "cad27dcb-bd50-5f43-b467-e74bc64b2bc7",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Hardpoint 3 (HeavyMissileLauncher, Secondary)",
+        "Position": "0,0,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "SpaceBox.HeavyMissileLauncher",
+            "__guid": "7218d19b-5cbb-5519-8c8c-2ca8eda3089c",
+            "__enabled": true,
+            "Group": "Secondary",
+            "MissileModel": "models/fx/sm_misslebody.vmdl"
+          }
+        ],
+        "Children": []
       }
     ]
   },

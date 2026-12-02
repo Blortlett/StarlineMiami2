@@ -47,6 +47,26 @@ public class AIPilot : ShipPilot
 	[Property, Group( "Avoidance" )] public float LookAheadTime { get; set; } = 0.8f;
 	[Property, Group( "Avoidance" )] public float AvoidStrength { get; set; } = 2.5f;
 
+	// ── Combat: "half aggro" - intermittent bursts from fire group 1, a bit wobbly, softened damage.
+	// Enough on-screen action to feel alive without trying to kill you.
+
+	[Property, Group( "Combat" )] public bool FireAtTarget { get; set; } = true;
+	[Property, Group( "Combat" )] public float FireRange { get; set; } = 2600f;
+	/// <summary>Only shoot when the target is within this many degrees of the nose.</summary>
+	[Property, Group( "Combat" )] public float FireCone { get; set; } = 15f;
+	[Property, Group( "Combat" )] public RangedFloat BurstLength { get; set; } = new( 0.4f, 1.0f );
+	[Property, Group( "Combat" )] public RangedFloat BurstPause { get; set; } = new( 2f, 5f );
+	/// <summary>How far (units) the AI's aim wanders off the target.</summary>
+	[Property, Group( "Combat" )] public float AimError { get; set; } = 140f;
+	/// <summary>Multiplier on this AI's weapon damage.</summary>
+	[Property, Group( "Combat" ), Range( 0, 1 )] public float AggroDamageScale { get; set; } = 0.25f;
+
+	public override float DamageScale => AggroDamageScale;
+
+	TimeUntil _burstEnds;
+	TimeUntil _nextBurst = 2f;
+	float _wobbleSeed = Random.Shared.Float( 0f, 100f );
+
 	Vector3 _wanderPoint;
 	TimeSince _sinceWanderPick = 999f;
 
@@ -61,13 +81,48 @@ public class AIPilot : ShipPilot
 	{
 		var target = Target.IsValid() ? Target : PlayerPilot.Local?.Ship;
 
+		if ( target.IsValid() && target.IsDead ) target = null;
+
 		ShipInput input;
 		if ( Mode == Behaviour.Wander || !target.IsValid() || target == ship )
 			input = Wander( ship );
 		else
 			input = Mode == Behaviour.Orbit ? Orbit( ship, target ) : Chase( ship, target );
 
+		if ( target.IsValid() && target != ship )
+			Shoot( ship, target, ref input );
+
 		return AvoidShips( ship, input );
+	}
+
+	/// <summary>Bursts of fire group 1 when the target is roughly in front and in range.</summary>
+	void Shoot( Ship ship, Ship target, ref ShipInput input )
+	{
+		if ( !FireAtTarget ) return;
+
+		var to = (target.WorldPosition - ship.WorldPosition).WithZ( 0 );
+		float dist = to.Length;
+		float yawTo = MathF.Atan2( to.y, to.x ).RadianToDegree();
+		float offNose = MathF.Abs( MathX.DeltaDegrees( ship.WorldRotation.Angles().yaw, yawTo ) );
+		bool canShoot = dist < FireRange && offNose < FireCone;
+
+		if ( _burstEnds <= 0f && _nextBurst <= 0f && canShoot )
+		{
+			var r = Random.Shared;
+			float burst = r.Float( BurstLength.Min, BurstLength.Max );
+			_burstEnds = burst;
+			_nextBurst = burst + r.Float( BurstPause.Min, BurstPause.Max );
+		}
+
+		input.FirePrimary = canShoot && _burstEnds > 0f;
+
+		// Wobbly aim: the guns' gimbal converges on this point, so the AI hits some shots and misses others.
+		if ( input.FirePrimary )
+		{
+			float t = Time.Now * 1.7f + _wobbleSeed;
+			var wobble = new Vector3( MathF.Sin( t ), MathF.Cos( t * 1.3f ), 0 ) * AimError;
+			input.AimPoint = target.WorldPosition + target.Velocity * (dist / 5000f) + wobble;
+		}
 	}
 
 	ShipInput Orbit( Ship ship, Ship target )

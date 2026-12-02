@@ -66,7 +66,7 @@ public class Starfield : Component
 			r.Model = Model;
 			if ( Material is not null ) r.MaterialOverride = Material;
 			r.RenderType = ModelRenderer.ShadowRenderType.Off;
-			r.Tint = Color.Lerp( ColorA, ColorB, rng.Float() ) * (Brightness * rng.Float( 0.4f, 1f ));
+			r.Tint = (Color.Lerp( ColorA, ColorB, rng.Float() ) * (Brightness * rng.Float( 0.4f, 1f ))).WithAlpha( 1f );
 
 			_points.Add( new Point
 			{

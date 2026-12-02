@@ -29,6 +29,8 @@ PROPS = ["SM_Ship_Station_01", "SM_Ship_Station_03", "SM_Ship_Colossal_01", "SM_
          "SM_Env_Debris_Structure_01", "SM_Env_Debris_Structure_02", "SM_Env_Debris_Structure_03",
          "SM_Env_Debris_Shell_01", "SM_Env_Debris_Shell_02", "SM_Env_Debris_Shell_03", "SM_Env_Debris_Pipe_01"]
 NEBULAS = ["01", "02", "03", "04"]
+# Effect meshes (from FBX/FX_Meshes). Weapons scale these to size in code.
+FX = ["SM_MissleBody"]
 
 
 def write(path, text):
@@ -186,10 +188,10 @@ VMDL = """<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} f
 """
 
 
-def import_model(src_name, folder):
+def import_model(src_name, folder, src_dir="FBX"):
     lower = src_name.lower()
     fbx = f"models/{folder}/{lower}.fbx"
-    copy(f"FBX/{src_name}.fbx", fbx)
+    copy(f"{src_dir}/{src_name}.fbx", fbx)
     write(f"models/{folder}/{lower}.vmdl",
           VMDL.replace("%MAT%", ATLAS).replace("%NAME%", lower).replace("%FBX%", fbx).replace("%SCALE%", str(MODEL_SCALE)))
 
@@ -197,5 +199,6 @@ def import_model(src_name, folder):
 for m in SHIPS: import_model(m, "ships")
 for m in ASTEROIDS: import_model(m, "asteroids")
 for m in PROPS: import_model(m, "props")
+for m in FX: import_model(m, "fx", "FBX/FX_Meshes")
 
-print(f"Imported {len(SHIPS)} ships, {len(ASTEROIDS)} asteroids, {len(PROPS)} props, {len(NEBULAS)} nebulas")
+print(f"Imported {len(SHIPS)} ships, {len(ASTEROIDS)} asteroids, {len(PROPS)} props, {len(NEBULAS)} nebulas, {len(FX)} fx")

@@ -10,6 +10,8 @@ Code/
   Pilots/PlayerPilot.cs    Keyboard/mouse pilot, ship swapping
   Pilots/AIPilot.cs        Orbit / Chase / Wander AI with avoidance
   Camera/ShipCamera.cs     Top-down follow camera with mouse look-ahead
+  Weapons/                 Weapon base, PulseLaser, GatlingCannon, HeavyMissileLauncher,
+                           Projectile, Missile, Effects (see weapons.md)
   Game/SpaceGameManager.cs Spawns a player per connection
   Game/AsteroidField.cs    Procedural asteroids (solid on the plane, decorative below)
   Game/Starfield.cs        Wrapping parallax stars / dust
@@ -46,10 +48,13 @@ Methods marked `virtual` are the extension points:
 | `ApplyThrust(input, dt)` | Different engines, for example a ship with no reverse thrust or a mining ship that locks lateral movement |
 | `ApplyRotation(input, dt)` | Different turning behaviour |
 | `OnShipFixedUpdate(input, dt)` | Per-tick extras: mining lasers, cloaking, heat |
-| `TakeDamage(amount)` / `OnDestroyed()` | Special shields, explosions |
+| `TakeDamage(amount)` / `OnDestroyed()` / `Respawn()` / `GetRespawnPosition()` | Special shields, death behaviour, spawn rules |
+| `UpdateWeapons(input, dt)` | Custom firing rules (heat, linked fire) |
 | `UpdateVisuals(dt)` | Custom banking or effects |
 
-Public commands: `ToggleFlightMode()`, `ToggleFlightAssist()`, and `SetMotion(velocity, yawRate)`, which hands over momentum when you swap ships.
+Public commands: `ToggleFlightMode()`, `ToggleFlightAssist()`, `SetMotion(velocity, yawRate)` (hands over momentum when you swap ships), `ApplyDamage(amount, position)` (an `[Rpc.Owner]` call, so any client can deal damage), and `RefreshWeapons()`.
+
+A disabled pilot component means hands off: the ship gets no input from it.
 
 ### Adding a new ship type
 
@@ -101,7 +106,8 @@ A `PanelComponent` showing ship name, description, shield/hull bars, armor, a sp
 The code is written for multiplayer but **hasn't been tested with more than one player**:
 
 - **Authority:** `Ship` only simulates when `!IsProxy`, so the owner runs the physics and everyone else receives the synced transform. Proxies have `Rigidbody.MotionEnabled = false`.
-- **Synced state:** `[Sync]` on `Mode`, `FlightAssist`, `Hull`, `Shield` and `EngineOutput` (the engine glow, so proxies light up too).
+- **Synced state:** `[Sync]` on `Mode`, `FlightAssist`, `Hull`, `Shield`, `IsDead` and `EngineOutput` (the engine glow, so proxies light up too).
+- **Weapons:** the owner decides to fire, then a broadcast RPC spawns a local visual copy of the projectile on every client. Only the shooter's copy deals damage. See [weapons.md](weapons.md#how-its-built).
 - **Banking on proxies:** comes from observed motion, so it needs no extra network data.
 - **Spawning:** `SpaceGameManager` spawns the player prefab locally when offline. When hosting, `INetworkListener.OnActive` spawns one per connection, owned by that connection. Ship swaps call `NetworkSpawn(Connection.Local)`.
 - **Local only:** the background (`AsteroidField`, `Starfield`, `Backdrop`) is generated on each client from a seed and is never networked.

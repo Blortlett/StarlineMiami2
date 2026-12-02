@@ -1,0 +1,98 @@
+using System;
+
+namespace SpaceBox;
+
+/// <summary>Which trigger fires a weapon. Primary = left click, Secondary = right click.</summary>
+public enum FireGroup
+{
+	Primary,
+	Secondary,
+}
+
+/// <summary>
+/// Base for anything a ship can shoot. A weapon is a component on a hardpoint - a child object of the
+/// ship placed where the muzzle is. Mount two of the same weapon on two hardpoints for a "dual" gun;
+/// the ship staggers them so they fire alternately.
+///
+/// Weapons only think on the ship owner's machine. To make a new weapon, subclass this (or
+/// <see cref="ProjectileWeapon"/>) and implement <see cref="Fire"/>.
+/// </summary>
+public abstract class Weapon : Component
+{
+	[Property] public FireGroup Group { get; set; } = FireGroup.Primary;
+
+	/// <summary>Seconds between shots (per weapon).</summary>
+	[Property, Group( "Firing" )] public float FireInterval { get; set; } = 0.25f;
+
+	/// <summary>Damage per hit, before armor/shields and the pilot's damage scale.</summary>
+	[Property, Group( "Firing" )] public float Damage { get; set; } = 5f;
+
+	/// <summary>How far (degrees) the gun can swivel off the nose to converge on the aim point.</summary>
+	[Property, Group( "Firing" )] public float GimbalAngle { get; set; } = 6f;
+
+	/// <summary>Shown on the HUD.</summary>
+	public abstract string DisplayName { get; }
+
+	public Ship Ship => _ship.IsValid() ? _ship : (_ship = GetComponentInParent<Ship>());
+	Ship _ship;
+
+	/// <summary>Delay applied on trigger press so paired guns alternate. Set by <see cref="Ship"/>.</summary>
+	public float PhaseOffset { get; set; }
+
+	/// <summary>0 = just fired, 1 = ready. For the HUD.</summary>
+	public float Readiness => _interval <= 0f ? 1f : (1f - MathF.Max( 0f, NextFire ) / _interval).Clamp( 0f, 1f );
+
+	protected TimeUntil NextFire;
+	float _interval = 1f;
+	bool _wasHeld;
+
+	/// <summary>Called by the ship every physics tick (owner only).</summary>
+	public void UpdateTrigger( bool held, in ShipInput input, float dt )
+	{
+		if ( held && !_wasHeld && NextFire < PhaseOffset )
+			NextFire = PhaseOffset;
+		_wasHeld = held;
+
+		OnTrigger( held, dt );
+
+		if ( held && NextFire <= 0f )
+		{
+			Fire( input );
+			_interval = CurrentInterval;
+			NextFire = _interval;
+		}
+	}
+
+	/// <summary>Seconds until the next shot. Override for spin-up etc.</summary>
+	protected virtual float CurrentInterval => FireInterval;
+
+	/// <summary>Every tick, held or not - for spin-up/charge style weapons.</summary>
+	protected virtual void OnTrigger( bool held, float dt ) { }
+
+	protected abstract void Fire( in ShipInput input );
+
+	/// <summary>Pilot-specific damage multiplier (AI in half-aggro mode hits softer).</summary>
+	protected float DamageScale => Ship?.Pilot?.DamageScale ?? 1f;
+
+	/// <summary>Nose direction, swivelled toward the aim point by up to <see cref="GimbalAngle"/>.</summary>
+	protected Vector3 AimDirection( Vector3? aimPoint )
+	{
+		var fwd = Ship.IsValid() ? Ship.Forward : WorldRotation.Forward.WithZ( 0 ).Normal;
+		if ( aimPoint is not Vector3 aim ) return fwd;
+
+		var to = (aim - WorldPosition).WithZ( 0 );
+		if ( to.LengthSquared < 1f ) return fwd;
+
+		float fwdYaw = MathF.Atan2( fwd.y, fwd.x ).RadianToDegree();
+		float toYaw = MathF.Atan2( to.y, to.x ).RadianToDegree();
+		float delta = MathX.DeltaDegrees( fwdYaw, toYaw ).Clamp( -GimbalAngle, GimbalAngle );
+		return Rotation.FromYaw( fwdYaw + delta ).Forward;
+	}
+
+	protected static Vector3 ApplySpread( Vector3 dir, float degrees )
+	{
+		if ( degrees <= 0f ) return dir;
+		float yaw = MathF.Atan2( dir.y, dir.x ).RadianToDegree() + Game.Random.Float( -degrees, degrees );
+		return Rotation.FromYaw( yaw ).Forward;
+	}
+}

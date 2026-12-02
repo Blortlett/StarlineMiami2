@@ -31,6 +31,8 @@ public class Ship : Component
 	[Property, Group( "Durability" )] public float MaxShield { get; set; } = 50f;
 	[Property, Group( "Durability" )] public float ShieldRegen { get; set; } = 8f;
 	[Property, Group( "Durability" )] public float ShieldRegenDelay { get; set; } = 3f;
+	/// <summary>Seconds dead before respawning.</summary>
+	[Property, Group( "Durability" )] public float RespawnDelay { get; set; } = 4f;
 
 	// ───────────────────────────── Linear ─────────────────────────────
 
@@ -90,6 +92,15 @@ public class Ship : Component
 	[Sync] public float Shield { get; set; }
 	/// <summary>0..~2 engine glow intensity, synced so proxies light up too.</summary>
 	[Sync] public float EngineOutput { get; set; }
+	[Sync] public bool IsDead { get; set; }
+
+	/// <summary>All weapons mounted anywhere under this ship. Call <see cref="RefreshWeapons"/> after adding/removing some.</summary>
+	public IReadOnlyList<Weapon> Weapons => _weapons;
+	readonly List<Weapon> _weapons = new();
+
+	/// <summary>Seconds until respawn while dead.</summary>
+	public float RespawnIn => IsDead ? MathF.Max( 0f, _respawnAt ) : 0f;
+	[Sync] TimeUntil _respawnAt { get; set; }
 
 	/// <summary>Who is flying this. Set via <see cref="ShipPilot.Possess"/>.</summary>
 	public ShipPilot Pilot { get; internal set; }
@@ -113,7 +124,7 @@ public class Ship : Component
 
 	public bool IsBoosting => LastInput.Boost && LastInput.Throttle > 0f;
 
-	TimeSince _timeSinceDamaged = 999f;
+	[Sync] TimeSince _timeSinceDamaged { get; set; } = 999f;
 	Rotation _visualBaseRotation;
 	float _bank, _pitch;
 	Vector3 _lastPos;
@@ -155,6 +166,7 @@ public class Ship : Component
 			Radius = MathF.Max( box.Scale.x, box.Scale.y ) * 0.5f;
 
 		CreateEngineGlow();
+		RefreshWeapons();
 
 		_lastPos = WorldPosition;
 		_lastYaw = WorldRotation.Angles().yaw;
@@ -166,11 +178,24 @@ public class Ship : Component
 			return;
 
 		var dt = Time.Delta;
-		var input = Pilot.IsValid() ? Pilot.BuildInput( this ) : ShipInput.None;
+
+		if ( IsDead )
+		{
+			Body.Velocity = Vector3.Zero;
+			Body.AngularVelocity = Vector3.Zero;
+			LastInput = ShipInput.None;
+			EngineOutput = 0f;
+			if ( _respawnAt <= 0f ) Respawn();
+			return;
+		}
+
+		// A disabled pilot component means "hands off the controls".
+		var input = Pilot.IsValid() && Pilot.Active ? Pilot.BuildInput( this ) : ShipInput.None;
 		LastInput = input;
 
 		ApplyThrust( input, dt );
 		ApplyRotation( input, dt );
+		UpdateWeapons( input, dt );
 		RegenShield( dt );
 		OnShipFixedUpdate( input, dt );
 
@@ -180,6 +205,11 @@ public class Ship : Component
 
 	protected override void OnUpdate()
 	{
+		// Dead ships vanish and stop colliding until they respawn (runs on every client from synced IsDead).
+		if ( Visual.IsValid() && Visual.Enabled == IsDead ) Visual.Enabled = !IsDead;
+		if ( GetComponent<BoxCollider>( true ) is BoxCollider col && col.Enabled == IsDead ) col.Enabled = !IsDead;
+		if ( _engineLight.IsValid() && _engineLight.Enabled == IsDead ) _engineLight.Enabled = !IsDead;
+
 		UpdateVisuals( Time.Delta );
 	}
 
@@ -334,12 +364,25 @@ public class Ship : Component
 
 	// ───────────────────────────── Damage ─────────────────────────────
 
-	/// <summary>Shields soak first, armor reduces what gets through to the hull. Owner-authoritative.</summary>
+	/// <summary>
+	/// Deal damage to this ship from anywhere (any client). Routed to the ship's owner, who applies it.
+	/// </summary>
+	[Rpc.Owner]
+	public void ApplyDamage( float amount, Vector3 position )
+	{
+		TakeDamage( amount );
+	}
+
+	/// <summary>Shields soak first, armor reduces what gets through to the hull. Owner only - use <see cref="ApplyDamage"/>.</summary>
 	public virtual void TakeDamage( float amount )
 	{
-		if ( IsProxy || amount <= 0f ) return;
+		if ( IsProxy || IsDead || amount <= 0f ) return;
 
 		_timeSinceDamaged = 0f;
+
+		// Little kick on the local player's camera so hits are felt.
+		if ( Pilot is PlayerPilot && Scene.Camera.IsValid() )
+			Scene.Camera.AddShake( amplitude: MathF.Min( 6f, 1f + amount * 0.15f ), frequency: 30f, duration: 0.15f );
 
 		float absorbed = MathF.Min( Shield, amount );
 		Shield -= absorbed;
@@ -351,13 +394,70 @@ public class Ship : Component
 		if ( Hull <= 0f )
 		{
 			Hull = 0f;
-			OnDestroyed();
+			Die();
 		}
 	}
 
-	protected virtual void OnDestroyed()
+	void Die()
 	{
-		Log.Info( $"{DisplayName} destroyed" );
+		IsDead = true;
+		_respawnAt = RespawnDelay;
+		Body.Velocity = Vector3.Zero;
+		BroadcastExplosion( WorldPosition, Radius );
+		OnDestroyed();
+	}
+
+	[Rpc.Broadcast]
+	void BroadcastExplosion( Vector3 position, float radius )
+	{
+		Effects.Explosion( Scene, position, radius * 2.5f );
+	}
+
+	/// <summary>Called on the owner when the hull hits zero.</summary>
+	protected virtual void OnDestroyed() { }
+
+	/// <summary>Bring the ship back with full health somewhere safe-ish. Owner only.</summary>
+	protected virtual void Respawn()
+	{
+		WorldPosition = GetRespawnPosition();
+		Body.Velocity = Vector3.Zero;
+		Body.AngularVelocity = Vector3.Zero;
+		Hull = MaxHull;
+		Shield = MaxShield;
+		IsDead = false;
+	}
+
+	/// <summary>Random spot on a ring around the world origin, clear of the middle.</summary>
+	protected virtual Vector3 GetRespawnPosition()
+	{
+		var dir = Rotation.FromYaw( Game.Random.Float( 0f, 360f ) ).Forward;
+		return dir * Game.Random.Float( 1500f, 3500f );
+	}
+
+	// ───────────────────────────── Weapons ─────────────────────────────
+
+	/// <summary>Re-collect mounted weapons and stagger matching pairs so they fire alternately.</summary>
+	public void RefreshWeapons()
+	{
+		_weapons.Clear();
+		_weapons.AddRange( GetComponentsInChildren<Weapon>() );
+
+		foreach ( var set in _weapons.GroupBy( w => (w.Group, w.GetType()) ) )
+		{
+			var list = set.ToList();
+			for ( int i = 0; i < list.Count; i++ )
+				list[i].PhaseOffset = list[i].FireInterval * i / list.Count;
+		}
+	}
+
+	protected virtual void UpdateWeapons( in ShipInput input, float dt )
+	{
+		foreach ( var w in _weapons )
+		{
+			if ( !w.IsValid() || !w.Active ) continue;
+			bool held = w.Group == FireGroup.Primary ? input.FirePrimary : input.FireSecondary;
+			w.UpdateTrigger( held, input, dt );
+		}
 	}
 
 	void RegenShield( float dt )

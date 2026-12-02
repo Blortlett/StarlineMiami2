@@ -90,6 +90,86 @@
           }
         ],
         "Children": []
+      },
+      {
+        "__guid": "a961f125-fc84-567b-b905-b9f70ee4dc98",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Hardpoint 1 (PulseLaser, Primary)",
+        "Position": "50,55,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "SpaceBox.PulseLaser",
+            "__guid": "1244c8a6-44b6-5575-a3c5-1ff379610f7c",
+            "__enabled": true,
+            "Group": "Primary"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "1179ccea-7d31-5909-949b-a397aa8d3cd7",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Hardpoint 2 (PulseLaser, Primary)",
+        "Position": "50,-55,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "SpaceBox.PulseLaser",
+            "__guid": "e6fd82c2-4e76-51e8-a14e-33d64810c38f",
+            "__enabled": true,
+            "Group": "Primary"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "19839037-aa6f-5773-a13e-092f714811d0",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Hardpoint 3 (GatlingCannon, Secondary)",
+        "Position": "70,20,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "SpaceBox.GatlingCannon",
+            "__guid": "a55b25ee-2405-532e-a272-643bb52c55a4",
+            "__enabled": true,
+            "Group": "Secondary"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "c729f3e8-e02c-54ae-bbf7-55c43c99de91",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Hardpoint 4 (GatlingCannon, Secondary)",
+        "Position": "70,-20,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "SpaceBox.GatlingCannon",
+            "__guid": "fd9b3863-9262-5a94-9acd-ad03dce88725",
+            "__enabled": true,
+            "Group": "Secondary"
+          }
+        ],
+        "Children": []
       }
     ]
   },

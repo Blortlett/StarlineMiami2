@@ -51,6 +51,9 @@ public abstract class ShipPilot : Component
 
 	protected virtual void OnPossessed( Ship ship ) { }
 
+	/// <summary>Multiplier on damage dealt by this pilot's weapons.</summary>
+	public virtual float DamageScale => 1f;
+
 	/// <summary>Called from the ship's fixed update (owner only). Return what you want to do this tick.</summary>
 	public abstract ShipInput BuildInput( Ship ship );
 }

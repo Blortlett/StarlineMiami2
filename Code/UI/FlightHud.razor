@@ -17,6 +17,31 @@
 			<div class="bar speed @(Ship.IsBoosting ? "boost" : "")"><div class="fill" style="width: @(Pct( Ship.Speed, Ship.MaxSpeed * Ship.BoostSpeedMultiplier ))%"></div><label>@Ship.Speed.FloorToInt() u/s</label></div>
 		</div>
 
+		<div class="weapons">
+			@foreach ( var g in WeaponGroups() )
+			{
+				<div class="group">
+					<div class="key">@g.Key</div>
+					<div class="info">
+						<div class="label">@g.Label</div>
+						<div class="ready"><div class="fill" style="width: @(g.Ready * 100f)%"></div></div>
+						@if ( !string.IsNullOrEmpty( g.Lock ) )
+						{
+							<div class="lock">LOCK @g.Lock</div>
+						}
+					</div>
+				</div>
+			}
+		</div>
+
+		@if ( Ship.IsDead )
+		{
+			<div class="dead">
+				<div class="title">SHIP DESTROYED</div>
+				<div class="sub">Respawning in @Ship.RespawnIn.CeilToInt()</div>
+			</div>
+		}
+
 		<div class="modes">
 			<div class="mode @(Ship.Mode == FlightMode.Strafe ? "on" : "")">STRAFE</div>
 			<div class="mode @(Ship.Mode == FlightMode.Drive ? "on" : "")">DRIVE</div>
@@ -53,7 +78,38 @@
 
 	static float Pct( float v, float max ) => max <= 0 ? 0 : Math.Clamp( v / max * 100f, 0f, 100f );
 
-	protected override int BuildHash() => HashCode.Combine(
-		Ship, Ship?.Speed.FloorToInt() / 10, Ship?.Mode, Ship?.FlightAssist, Ship?.IsBoosting,
-		Ship?.Shield.CeilToInt(), Ship?.Hull.CeilToInt(), Pilot?.CurrentShipIndex );
+	record WeaponGroupInfo( string Key, string Label, float Ready, string Lock );
+
+	/// <summary>One row per fire group: "2× Pulse Laser", readiness of the slowest-to-reload gun, missile lock.</summary>
+	IEnumerable<WeaponGroupInfo> WeaponGroups()
+	{
+		if ( Ship is null ) yield break;
+
+		foreach ( var group in new[] { FireGroup.Primary, FireGroup.Secondary } )
+		{
+			var weapons = Ship.Weapons.Where( w => w.IsValid() && w.Group == group ).ToList();
+			if ( weapons.Count == 0 ) continue;
+
+			var label = string.Join( " + ", weapons.GroupBy( w => w.DisplayName )
+				.Select( g => g.Count() > 1 ? $"{g.Count()}× {g.Key}" : g.Key ) );
+
+			string lockName = weapons.OfType<HeavyMissileLauncher>().FirstOrDefault()
+				?.FindLockTarget( Pilot?.AimPoint )?.DisplayName;
+
+			yield return new WeaponGroupInfo( group == FireGroup.Primary ? "LMB" : "RMB", label,
+				weapons.Max( w => w.Readiness ), lockName );
+		}
+	}
+
+	protected override int BuildHash()
+	{
+		var hash = HashCode.Combine(
+			Ship, Ship?.Speed.FloorToInt() / 10, Ship?.Mode, Ship?.FlightAssist, Ship?.IsBoosting,
+			Ship?.Shield.CeilToInt(), Ship?.Hull.CeilToInt(), Pilot?.CurrentShipIndex );
+
+		foreach ( var g in WeaponGroups() )
+			hash = HashCode.Combine( hash, (int)(g.Ready * 20f), g.Lock );
+
+		return HashCode.Combine( hash, Ship?.IsDead, Ship?.RespawnIn.CeilToInt() );
+	}
 }

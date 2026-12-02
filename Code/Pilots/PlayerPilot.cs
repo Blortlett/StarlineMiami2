@@ -76,6 +76,8 @@ public class PlayerPilot : ShipPilot
 			Throttle = Axis( "Backward", "Forward" ),
 			Boost = Down( "Boost", "shift" ),
 			AimPoint = AimPoint,
+			FirePrimary = Input.Down( "Attack1" ),
+			FireSecondary = Input.Down( "Attack2" ),
 		};
 
 		float qe = (Down( "StrafeRight", "e" ) ? 1f : 0f) - (Down( "StrafeLeft", "q" ) ? 1f : 0f);

@@ -34,5 +34,11 @@ public struct ShipInput
 	/// <summary>Afterburner held.</summary>
 	public bool Boost;
 
+	/// <summary>Fire group 1 (left click) held.</summary>
+	public bool FirePrimary;
+
+	/// <summary>Fire group 2 (right click) held.</summary>
+	public bool FireSecondary;
+
 	public static ShipInput None => default;
 }

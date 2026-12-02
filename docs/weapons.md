@@ -1,0 +1,108 @@
+# Weapons and combat
+
+## Firing
+
+| Input | Fires |
+|---|---|
+| Left mouse | Fire group 1 (`FireGroup.Primary`) |
+| Right mouse | Fire group 2 (`FireGroup.Secondary`) |
+
+Guns are fixed to the nose but can **swivel** up to `GimbalAngle` toward the mouse. Paired guns converge on the cursor, and the ship still has to point roughly where you're shooting. Bolts inherit the ship's velocity, so shots fired mid-drift carry that drift.
+
+## Weapon types
+
+All three are in `Code/Weapons/`. Their defaults are set in each class's constructor and can be overridden per hardpoint in the inspector.
+
+| Weapon | Class | Fire interval | Damage | Speed | Range | Spread | Notes |
+|---|---|---|---|---|---|---|---|
+| Pulse Laser | `PulseLaser` | 0.2 s | 7 | 5000 | 3200 | 0.4° | Cyan bolt with a small light. Accurate all-rounder |
+| Gatling Cannon | `GatlingCannon` | 0.22 s → 0.07 s | 2.5 | 4200 | 2600 | 2.2° | Spins up over 0.6 s; orange tracers; swivels 8° |
+| Heavy Missile | `HeavyMissileLauncher` | 1.8 s reload | 55 splash | 500 → 2600 | 4 s fuel | – | Homing; turns 150°/s; blast radius 260 |
+
+**Heavy missile behaviour:**
+- **Targeting:** locks onto the ship nearest the cursor, within `LockRadius` (900). The HUD shows "LOCK <name>" under the missile row.
+- **No lock:** it flies to the point you aimed at, then carries on straight.
+- **Detonation:** on contact, on a proximity fuse near its target, or when its fuel runs out.
+- **Splash damage:** full damage within half the radius, falling to 30% at the edge. It can hit you too, and it shoves asteroids.
+
+## Default loadouts
+
+Each ship has at most two weapon *types*. Lasers and gatlings can be paired within one group; paired guns alternate shots.
+
+| Key | Ship | Left click | Right click |
+|---|---|---|---|
+| 1 | Interceptor | 2× Pulse Laser | Heavy Missile |
+| 2 | Fighter | 2× Pulse Laser | Gatling Cannon |
+| 3 | Striker | 2× Gatling Cannon | Heavy Missile |
+| 4 | Heavy Fighter | 2× Pulse Laser | 2× Gatling Cannon |
+| 5 | Bomber | Pulse Laser | Heavy Missile |
+| 6 | Prospector | Pulse Laser | Gatling Cannon |
+| – | AI ships (Wingman, Hunter, Drifter) | 2× Pulse Laser (red) | – |
+
+Loadouts live on the prefabs, as child objects named `Hardpoint N (...)` placed at each muzzle. To change one:
+- **In the editor:** add, remove or move hardpoints and their weapon components.
+- **Or by script:** edit `LOADOUTS` in `Tools/mount_loadouts.py` and run it with the editor open. It rewrites only the `Hardpoint` children through the editor, so anything else you've changed on the prefab is kept.
+
+```powershell
+python Tools/mount_loadouts.py
+```
+
+## NPC "half aggro"
+
+`AIPilot` (Combat group) fires **only fire group 1**, in short bursts, and only when you're within `FireRange` (2600) and within `FireCone` (15°) of its nose:
+
+| Setting | Default | Effect |
+|---|---|---|
+| `BurstLength` | 0.4–1.0 s | How long each burst lasts |
+| `BurstPause` | 2–5 s | Rest between bursts |
+| `AimError` | 140 | Its aim point wobbles around you by this much, so some shots miss |
+| `AggroDamageScale` | 0.25 | Multiplies its damage: a laser hit does about 1.75 instead of 7 |
+| `FireAtTarget` | on | Turn off for peaceful NPCs |
+
+Measured with you sitting still for 15 s, at the earlier 0.35 damage scale (now 0.25):
+
+| NPC | Share of time firing |
+|---|---|
+| Wingman (orbits facing you) | 18% |
+| Hunter (tails you, so rarely facing you) | 3% |
+| Drifter (wanders) | 0% |
+
+In total they fired 29 shots and took 36 off your shield. Your hull was untouched, because the shield regenerates between bursts.
+
+## Damage, death and respawn
+
+- `Ship.ApplyDamage(amount, position)` is the entry point. It's an `[Rpc.Owner]` call, so any client can call it and the ship's owner applies it.
+- The shield absorbs first, then armor reduces what reaches the hull (see [flight-model.md](flight-model.md#durability)). The local player's camera shakes a little on each hit.
+- **At 0 hull:**
+  - the ship explodes (broadcast to everyone);
+  - it is hidden and stops colliding for `RespawnDelay` (4 s), while the HUD shows "SHIP DESTROYED – respawning in N";
+  - it then comes back at full health at a random point 1500–3500 units from the origin.
+- **Override points for subclasses:** `OnDestroyed()`, `Respawn()`, `GetRespawnPosition()`.
+
+## How it's built
+
+```
+Weapon (abstract)                 FireGroup, FireInterval, Damage, GimbalAngle, stagger, Readiness
+ ├─ ProjectileWeapon (abstract)   Speed, Range, Spread, Color, Brightness, Length/Width, LightRadius
+ │   ├─ PulseLaser
+ │   └─ GatlingCannon             + spin-up
+ └─ HeavyMissileLauncher          + homing/blast settings, lock-on
+Projectile (local-only component) straight flight, sweep-trace hits, impact flash
+ └─ Missile                       steering, proximity fuse, splash explosion
+Effects (static)                  CreateGlow / Impact / Explosion / camera shake; FlashEffect fades them
+```
+
+- **Firing:** `Ship.UpdateWeapons` passes the trigger state to each weapon every physics tick (owner only). `Ship.RefreshWeapons()` collects every `Weapon` under the ship and sets `PhaseOffset` so pairs alternate. Call it again if you add or remove weapons at runtime; that's the hook for player-equippable weapons later.
+- **Networking:**
+  - A weapon decides to fire on the owner's machine, then calls an `[Rpc.Broadcast]` so **every client spawns its own local copy** of the bolt or missile.
+  - Only the shooter's copy (`Authoritative`) deals damage and pushes physics objects. The other copies are visual only.
+  - Missiles send their lock target, so they home the same way everywhere.
+  - None of this has been tested with real clients.
+- **Hit detection:** each frame a bolt sweeps a sphere from its last position to its new one with `Scene.Trace`, ignoring the shooter's own hierarchy. Fast bolts can't pass through thin ships.
+- **Visuals:** placeholders built from stretched spheres using `materials/scifi_space/glow.vmat`. Its custom unlit shader (`shaders/glow_unlit.shader`) outputs exactly the renderer's `Tint` × brightness, so colours stay true, and values above 1 feed the camera's bloom. The plan is to swap these for particles or the pack's FX meshes later.
+
+### Why spawned FX use `GameObjectFlags.NoInterpolation`
+
+Weapons fire inside the physics tick (`OnFixedUpdate`). s&box smooths any transform changed during a fixed update by blending it over the next frame. For a freshly spawned object, that blend starts from its default pose, which made bolts visibly swing into their heading as they appeared.
+
+Bolts, flashes and missile parts move themselves every frame, so they set `NoInterpolation` and appear in their correct pose immediately. If projectile pooling is added later, re-used objects should also call `Transform.ClearInterpolation()` when they're re-armed.

@@ -14,6 +14,7 @@ All ships fly on the horizontal plane (z = 0). The physics body can only move in
 | C | Switch to Drive | Switch to Strafe |
 | Space | Toggle flight assist | Same |
 | 1–6 | Swap ship | Same |
+| Left / right click | Fire group 1 / 2 (see [weapons.md](weapons.md)) | Same |
 | Mouse wheel | Zoom | Same |
 
 The bindings are input actions in `ProjectSettings/Input.config` (`FlightMode`, `FlightAssist`, `StrafeLeft`, `StrafeRight`, `Boost`), so players can rebind them. The editor only reads that file at startup. If a new action isn't loaded yet, `PlayerPilot` falls back to the raw key so the controls still work.
@@ -87,4 +88,4 @@ Damage goes through `Ship.TakeDamage`:
 2. The rest reaches the hull, reduced by armor: `damage × 100 / (100 + Armor)`.
 3. The shield regenerates at `ShieldRegen` per second, starting `ShieldRegenDelay` seconds after the last hit.
 
-Nothing deals damage yet.
+At 0 hull the ship explodes and respawns. See [weapons.md](weapons.md#damage-death-and-respawn).

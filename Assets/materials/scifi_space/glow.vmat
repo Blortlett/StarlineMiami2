@@ -1,0 +1,6 @@
+// SpaceBox - unlit glow: colour comes entirely from ModelRenderer.Tint
+Layer0
+{
+	shader "shaders/glow_unlit.shader"
+	g_flBrightness "1.000"
+}

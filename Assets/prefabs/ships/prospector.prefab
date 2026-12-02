@@ -90,6 +90,46 @@
           }
         ],
         "Children": []
+      },
+      {
+        "__guid": "4ff17174-c566-529c-8185-9f6da23b8c44",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Hardpoint 1 (PulseLaser, Primary)",
+        "Position": "130,0,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "SpaceBox.PulseLaser",
+            "__guid": "c0772104-c645-5344-a973-5fd3491d0be4",
+            "__enabled": true,
+            "Group": "Primary"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "3835716e-a0e5-529d-9089-23d7e6252ff5",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Hardpoint 2 (GatlingCannon, Secondary)",
+        "Position": "60,0,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "SpaceBox.GatlingCannon",
+            "__guid": "5828dc88-014b-5f1c-9b00-9a320848e6c2",
+            "__enabled": true,
+            "Group": "Secondary"
+          }
+        ],
+        "Children": []
       }
     ]
   },

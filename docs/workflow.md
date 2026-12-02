@@ -26,12 +26,15 @@ Tools used so far:
 | `create_game_object`, `add_component`, `set_component`, `spawn_models` | Building the scene (undoable in the editor) |
 | `play_start` / `play_stop`, `camera_screenshot` | Looking at the game without touching the screen |
 | `run_csharp` | Measuring behaviour in the running game (for example AI closest approach) and probing engine values |
+| `asset_read` / `asset_write` | Editing prefabs, which can't be opened as scenes. `Tools/mount_loadouts.py` works this way |
 | `save_scene` | Saving changes to disk |
 
 Rules of thumb:
 - Change scenes and prefabs through the editor tools, not by rewriting their files by hand.
 - Changes made during play mode disappear when it stops.
 - `run_csharp` has no undo.
+- **Testing in play mode:** `run_csharp` can drive the game (call `Weapon.UpdateTrigger`, set positions, read values) and return a `Bitmap` from `Scene.Camera.RenderToBitmap`. That's the way to capture short-lived effects; `camera_screenshot` arrives too late for 0.5 s bolts. If the user is playing at the same time, use read-only checks only, because these scripts take over the ship.
+- **`save_scene` during play mode** targets the running game, not the edited scene. Stop play first.
 
 ### Editing code
 1. Save the `.cs` / `.razor` file. The editor compiles and hot-reloads it.
@@ -64,4 +67,7 @@ The FBX and PNG files are about 8 MB now and will grow. Consider Git LFS for `*.
 - **Nebula artefacts:** faint blurry squares remain where bloom picks up the tiny stars in the nebula texture. Dimming the backdrop tint reduced them.
 - **Asteroid look:** asteroids are a flat grey from the atlas, which is fine for now.
 - **Untested:** multiplayer, and ship swapping on a network client.
+- **Hot-reload and statics:** static fields keep their values across hot-reload. A cached asset in a static (like the glow material in `Effects`) keeps the old one unless the code checks for it.
+- **Fixed-update interpolation:** objects spawned or moved inside `OnFixedUpdate` are smoothed over the next frame. Spawned effects set `GameObjectFlags.NoInterpolation` (see [weapons.md](weapons.md)).
+- **`GetComponent<T>()` skips disabled components.** Pass `true` to include them.
 - **Units:** the ship code assumes `Rigidbody.AngularVelocity` is in radians/s. Turning looks right in-game, which suggests that's correct.
