@@ -1,0 +1,1 @@
+{"DisplayName": "Fuel", "Station": "Smeltery", "Description": null, "Inputs": [{"Item": "items/rock.item", "Count": 2}], "Output": "items/fuel.item", "OutputCount": 1}

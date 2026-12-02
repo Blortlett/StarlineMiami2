@@ -97,6 +97,9 @@ public class Ship : Component
 	/// <summary>True while nobody is flying: the ship brakes itself to a halt (see <see cref="ApplyCruiseControl"/>).</summary>
 	[Sync] public bool CruiseControl { get; set; }
 
+	/// <summary>Piloted but the fuel tank is empty: no thrust or steering.</summary>
+	[Sync] public bool OutOfFuel { get; set; }
+
 	/// <summary>All weapons mounted anywhere under this ship. Call <see cref="RefreshWeapons"/> after adding/removing some.</summary>
 	public IReadOnlyList<Weapon> Weapons => _weapons;
 	readonly List<Weapon> _weapons = new();
@@ -198,7 +201,11 @@ public class Ship : Component
 		LastInput = input;
 		CruiseControl = !piloted;
 
-		if ( piloted )
+		var loadout = GetComponent<ShipLoadout>();
+		OutOfFuel = piloted && loadout is not null && !loadout.BurnFuel( dt );
+		if ( OutOfFuel ) input = ShipInput.None with { FirePrimary = input.FirePrimary, FireSecondary = input.FireSecondary, AimPoint = input.AimPoint };
+
+		if ( piloted && !OutOfFuel )
 		{
 			ApplyThrust( input, dt );
 			ApplyRotation( input, dt );

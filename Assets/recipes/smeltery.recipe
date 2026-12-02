@@ -1,0 +1,1 @@
+{"DisplayName": "Smeltery", "Station": "Build", "Description": "Processes Rock into Fuel and Metal.", "Inputs": [{"Item": "items/rock.item", "Count": 15}], "PlaceablePrefab": "prefabs/placeables/smeltery.prefab", "Footprint": "70,70"}

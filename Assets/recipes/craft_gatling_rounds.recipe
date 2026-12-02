@@ -1,0 +1,1 @@
+{"DisplayName": "Gatling Rounds", "Station": "CraftingStation", "Description": null, "Inputs": [{"Item": "items/metal.item", "Count": 3}], "Output": "items/gatling_rounds.item", "OutputCount": 50}

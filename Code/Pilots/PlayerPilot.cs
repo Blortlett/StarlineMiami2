@@ -44,7 +44,11 @@ public class PlayerPilot : ShipPilot
 
 	public bool IsOnFoot => Character.IsValid() && Character.IsOnFoot;
 
-	static readonly string[] SlotActions = { "Slot1", "Slot2", "Slot3", "Slot4", "Slot5", "Slot6", "Slot7", "Slot8", "Slot9" };
+	/// <summary>Inside your ship (walking) or flying it - where ship equipment can be changed.</summary>
+	public bool IsAboardShip => Ship.IsValid() || (IsOnFoot && !Character.IsEva);
+
+	public PlayerInventory Inventory => GetComponent<PlayerInventory>();
+
 
 	protected override void OnStart()
 	{
@@ -73,14 +77,9 @@ public class PlayerPilot : ShipPilot
 
 		Mouse.Visibility = MouseVisibility.Visible;
 
-		// Discrete actions are read per-frame (fixed update can miss or double a press).
-		// Number keys swap ships: in walkable mode they swap your home ship (and take you with it).
-		for ( int i = 0; i < SlotActions.Length && i < ShipPrefabs.Count; i++ )
-		{
-			if ( !Input.Pressed( SlotActions[i] ) ) continue;
-			if ( WalkableMode ) SwapHomeShip( i );
-			else SwapToShip( i );
-		}
+		// Tab: inventory (on foot or piloting).
+		if ( Inventory is not null && InputActions.Pressed( "Inventory", "tab" ) )
+			Inventory.IsOpen = !Inventory.IsOpen;
 
 		if ( !Ship.IsValid() ) { AimPoint = null; return; }
 

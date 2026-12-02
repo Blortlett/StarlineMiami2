@@ -51,6 +51,10 @@
 			{
 				<div class="mode cruise">CRUISE CONTROL</div>
 			}
+			@if ( Ship.OutOfFuel )
+			{
+				<div class="mode nofuel">OUT OF FUEL</div>
+			}
 			<div class="mode @(Ship.Mode == FlightMode.Strafe ? "on" : "")">STRAFE</div>
 			<div class="mode @(Ship.Mode == FlightMode.Drive ? "on" : "")">DRIVE</div>
 			<div class="mode assist @(Ship.FlightAssist ? "on" : "off")">ASSIST @(Ship.FlightAssist ? "ON" : "OFF")</div>
@@ -76,7 +80,9 @@
 			<span><b>WASD</b> walk</span>
 			<span><b>MOUSE</b> look</span>
 			<span><b>E</b> use</span>
-			<span><b>WHEEL</b> zoom</span>
+			<span><b>1-6</b> hotbar</span>
+			<span><b>TAB</b> inventory</span>
+			<span><b>B</b> build</span>
 		}
 		else
 		{
@@ -86,7 +92,7 @@
 			<span><b>SHIFT</b> boost</span>
 			<span><b>C</b> mode</span>
 			<span><b>SPACE</b> assist</span>
-			<span><b>WHEEL</b> zoom</span>
+			<span><b>TAB</b> inventory</span>
 			@if ( Pilot?.Character is not null )
 			{
 				<span><b>F</b> leave helm</span>
@@ -99,14 +105,14 @@
 @code
 {
 	PlayerPilot Pilot => PlayerPilot.Local;
-	Ship Ship => Pilot?.CurrentShip;
+	// The ship HUD is for piloting only; it steps aside while the inventory is open.
+	Ship Ship => Pilot?.Ship is Ship s && PlayerInventory.Local?.IsOpen != true ? s : null;
 	bool OnFoot => Pilot?.IsOnFoot ?? false;
 
 	/// <summary>Context prompt: what E does on foot.</summary>
 	string Prompt => OnFoot && PlayerCharacter.Local?.Focus is Interactable f ? $"[E]  {f.Prompt}" : null;
 
-	// Number keys swap ships (in walkable mode they swap your home ship and take you with it).
-	List<string> ShipNames => Pilot?.ShipPrefabs.Select( p => p.IsValid() ? p.Name : "?" ).ToList() ?? new();
+	List<string> ShipNames => new();
 
 	static float Pct( float v, float max ) => max <= 0 ? 0 : Math.Clamp( v / max * 100f, 0f, 100f );
 
@@ -142,6 +148,6 @@
 		foreach ( var g in WeaponGroups() )
 			hash = HashCode.Combine( hash, (int)(g.Ready * 20f), g.Lock );
 
-		return HashCode.Combine( hash, Ship?.IsDead, Ship?.RespawnIn.CeilToInt(), OnFoot, Prompt, Ship?.CruiseControl );
+		return HashCode.Combine( hash, Ship?.IsDead, Ship?.RespawnIn.CeilToInt(), OnFoot, Prompt, Ship?.CruiseControl, Ship?.OutOfFuel, PlayerInventory.Local?.IsOpen );
 	}
 }

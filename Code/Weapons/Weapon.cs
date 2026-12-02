@@ -30,6 +30,9 @@ public abstract class Weapon : Component
 	/// <summary>How far (degrees) the gun can swivel off the nose to converge on the aim point.</summary>
 	[Property, Group( "Firing" )] public float GimbalAngle { get; set; } = 6f;
 
+	/// <summary>Consumed per shot from the pilot's inventory (players only; NPCs fire free). Null = no ammo needed.</summary>
+	public ItemDefinition AmmoItem { get; set; }
+
 	/// <summary>Shown on the HUD.</summary>
 	public abstract string DisplayName { get; }
 
@@ -57,10 +60,22 @@ public abstract class Weapon : Component
 
 		if ( held && NextFire <= 0f )
 		{
+			if ( !ConsumeAmmo() ) { NextFire = 0.5f; return; }
 			Fire( input );
 			_interval = CurrentInterval;
 			NextFire = _interval;
 		}
+	}
+
+	/// <summary>Take one round from the pilot's inventory if this weapon uses ammo.</summary>
+	bool ConsumeAmmo()
+	{
+		if ( AmmoItem is null ) return true;
+		if ( Ship?.Pilot is not PlayerPilot pilot ) return true;
+		var inv = pilot.Inventory;
+		if ( inv is not null && inv.Remove( AmmoItem, 1 ) ) return true;
+		if ( !IsProxy ) Toast.Warn( $"Out of {AmmoItem.DisplayName}" );
+		return false;
 	}
 
 	/// <summary>Seconds until the next shot. Override for spin-up etc.</summary>

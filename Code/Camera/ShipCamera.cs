@@ -97,6 +97,7 @@ public class ShipCamera : Component
 
 		// Screen-up is the camera's Up, screen-right its Right (both flat, since it looks straight down).
 		var wantedOffset = (rot.Up * -m.y + rot.Right * m.x).WithZ( 0 ) * (_height * look);
+		if ( PlayerInventory.Local?.IsOpen == true ) wantedOffset = Vector3.Zero; // centre on the player while using the inventory
 		_offset = Vector3.Lerp( _offset, wantedOffset, 1f - MathF.Exp( -LookSmoothing * dt ) );
 
 		WorldPosition = smoothedFocus.WithZ( smoothedFocus.z + _height ) + _offset;

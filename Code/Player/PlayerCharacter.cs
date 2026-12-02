@@ -31,6 +31,14 @@ public class PlayerCharacter : Component
 
 	public bool IsOnFoot { get; private set; } = true;
 
+	/// <summary>Outside the ship on a spacewalk (tethered to your ship).</summary>
+	public bool IsEva { get; protected set; }
+
+	[Property, Group( "Health" )] public float MaxHealth { get; set; } = 100f;
+	[Sync] public float Health { get; set; } = 100f;
+
+	static readonly string[] HotbarActions = { "Slot1", "Slot2", "Slot3", "Slot4", "Slot5", "Slot6" };
+
 	/// <summary>The interactable the HUD should prompt for (nearest usable one in range).</summary>
 	public Interactable Focus { get; private set; }
 
@@ -118,8 +126,16 @@ public class PlayerCharacter : Component
 		if ( !IsOnFoot || Ship.IsDead ) return;
 
 		float dt = Time.Delta;
+
+		// Hotbar: number keys pick the held item (on foot only - they're not ship controls).
+		var inv = Player?.Inventory;
+		if ( inv is not null )
+			for ( int i = 0; i < HotbarActions.Length; i++ )
+				if ( Input.Pressed( HotbarActions[i] ) ) inv.ActiveHotbar = i;
+
 		Move( dt );
-		Aim();
+		// Don't spin around following the mouse while it's busy in the inventory.
+		if ( inv?.IsOpen != true ) Aim();
 		FindFocus();
 
 		if ( Focus.IsValid() && InputActions.Pressed( "Use", "e" ) )

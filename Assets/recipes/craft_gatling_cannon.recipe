@@ -1,0 +1,1 @@
+{"DisplayName": "Gatling Cannon", "Station": "CraftingStation", "Description": null, "Inputs": [{"Item": "items/metal.item", "Count": 35}, {"Item": "items/fuel.item", "Count": 5}], "Output": "items/gatling_cannon.item", "OutputCount": 1}

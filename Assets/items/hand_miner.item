@@ -1,0 +1,1 @@
+{"DisplayName": "Hand Miner", "Description": "Beam tool. Hold left click on an asteroid during a spacewalk to mine Rock.", "Kind": "Tool", "MaxStack": 1, "ShortName": "HM", "IconColor": "0.35,0.8,0.45,1", "SellPrice": 0}

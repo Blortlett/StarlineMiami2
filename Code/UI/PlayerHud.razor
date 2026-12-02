@@ -1,0 +1,187 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits PanelComponent
+
+@* On-foot HUD (hotbar, health), the Tab inventory with drag and drop, the ship equipment section,
+   crafting/trade windows and toasts. The piloting HUD stays in FlightHud. *@
+
+<root>
+	<div class="toasts">
+		@foreach ( var t in Toast.Current )
+		{
+			<div class="toast @(t.Warning ? "warn" : "")">@t.Text</div>
+		}
+	</div>
+
+	@if ( Inv is not null )
+	{
+		<div class="bottom">
+			@if ( Inv.IsOpen && ShipSlots is not null )
+			{
+				<div class="ship-slots panel">
+					<div class="title">@ShipSlots.Ship.DisplayName</div>
+					<div class="groups">
+						@foreach ( var group in new[] { FireGroup.Primary, FireGroup.Secondary } )
+						{
+							var slots = ShipSlots.SlotsIn( group ).ToList();
+							if ( slots.Count == 0 ) continue;
+							<div class="group">
+								<div class="label">@(group == FireGroup.Primary ? "FIRE 1 (LMB)" : "FIRE 2 (RMB)")</div>
+								<div class="row">
+									@foreach ( var hp in slots )
+									{
+										var h = hp;
+										<div class="slot @(DragOverShip == h ? "over" : "")"
+											onmousedown=@(() => BeginDragShip( h ))
+											onmouseup=@(() => DropOnShip( h ))
+											onmouseover=@(() => DragOverShip = h)
+											onmouseout=@(() => { if ( DragOverShip == h ) DragOverShip = null; })>
+											@if ( h.Equipped is ItemDefinition eq ) { <ItemIcon Item=@eq Count=@(1) /> }
+										</div>
+									}
+								</div>
+							</div>
+						}
+						<div class="group">
+							<div class="label">FUEL</div>
+							<div class="row">
+								<div class="slot fuel @(DragOverFuel ? "over" : "")"
+									onmousedown=@(() => BeginDragFuel())
+									onmouseup=@(() => DropOnFuel())
+									onmouseover=@(() => DragOverFuel = true)
+									onmouseout=@(() => DragOverFuel = false)>
+									@if ( ShipSlots.FuelCount > 0 ) { <ItemIcon Item=@Items.Fuel Count=@ShipSlots.FuelCount /> }
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			}
+
+			@if ( Inv.IsOpen )
+			{
+				<div class="bag panel">
+					@for ( int i = PlayerInventory.HotbarSize; i < PlayerInventory.TotalSlots; i++ )
+					{
+						var idx = i;
+						<div class="slot @(DragOver == idx ? "over" : "")"
+							onmousedown=@(() => BeginDrag( idx ))
+							onmouseup=@(() => Drop( idx ))
+							onmouseover=@(() => DragOver = idx)
+							onmouseout=@(() => { if ( DragOver == idx ) DragOver = -1; })>
+							@if ( Inv.Slots[idx] is ItemStack s && DragFrom != idx ) { <ItemIcon Item=@s.Item Count=@s.Count /> }
+						</div>
+					}
+				</div>
+			}
+
+			@if ( OnFoot )
+			{
+				<div class="hotbar panel">
+					@for ( int i = 0; i < PlayerInventory.HotbarSize; i++ )
+					{
+						var idx = i;
+						<div class="slot @(Inv.ActiveHotbar == idx ? "active" : "") @(DragOver == idx ? "over" : "")"
+							onmousedown=@(() => BeginDrag( idx ))
+							onmouseup=@(() => Drop( idx ))
+							onmouseover=@(() => DragOver = idx)
+							onmouseout=@(() => { if ( DragOver == idx ) DragOver = -1; })>
+							@if ( Inv.Slots[idx] is ItemStack s && DragFrom != idx ) { <ItemIcon Item=@s.Item Count=@s.Count /> }
+						</div>
+					}
+				</div>
+			}
+		</div>
+
+		@if ( OnFoot && Character is not null )
+		{
+			<div class="vitals">
+				<div class="bar health"><div class="fill" style="width: @(Character.Health / Character.MaxHealth * 100f)%"></div><label>HEALTH @Character.Health.CeilToInt()</label></div>
+				@if ( Inv.Credits > 0 ) { <div class="credits">@Inv.Credits CR</div> }
+			</div>
+		}
+
+		@if ( Hovered is ItemDefinition hov && Inv.IsOpen && DraggedItem is null )
+		{
+			<div class="tooltip" style="left: @(MousePanel.x + 18)px; top: @(MousePanel.y - 10)px;">
+				<div class="name">@hov.DisplayName</div>
+				@if ( !string.IsNullOrEmpty( hov.Description ) ) { <div class="desc">@hov.Description</div> }
+			</div>
+		}
+
+		@if ( DraggedItem is ItemDefinition d )
+		{
+			<div class="drag-icon" style="left: @(MousePanel.x - 28)px; top: @(MousePanel.y - 28)px;">
+				<ItemIcon Item=@d Count=@DraggedCount />
+			</div>
+		}
+	}
+</root>
+
+@code
+{
+	PlayerInventory Inv => PlayerInventory.Local;
+	PlayerCharacter Character => PlayerCharacter.Local;
+	bool OnFoot => PlayerPilot.Local?.IsOnFoot ?? false;
+
+	/// <summary>The ship whose equipment shows in the inventory: your current ship, while you're aboard it.</summary>
+	ShipLoadout ShipSlots => PlayerPilot.Local is PlayerPilot p && p.IsAboardShip ? p.CurrentShip?.GetComponent<ShipLoadout>() : null;
+
+	// ── drag state
+	int DragFrom = -1;
+	int DragOver = -1;
+	Hardpoint DragFromShip;
+	Hardpoint DragOverShip;
+	bool DragFromFuel, DragOverFuel;
+
+	ItemDefinition DraggedItem => DragFrom >= 0 ? Inv?.Slots[DragFrom]?.Item : DragFromShip?.Equipped ?? (DragFromFuel && ShipSlots?.FuelCount > 0 ? Items.Fuel : null);
+	int DraggedCount => DragFrom >= 0 ? Inv?.Slots[DragFrom]?.Count ?? 0 : DragFromFuel ? ShipSlots?.FuelCount ?? 0 : 1;
+	ItemDefinition Hovered => DragOver >= 0 ? Inv?.Slots[DragOver]?.Item : DragOverShip?.Equipped;
+
+	Vector2 MousePanel => Mouse.Position * Panel.ScaleFromScreen;
+
+	void ClearDrag() { DragFrom = -1; DragFromShip = null; DragFromFuel = false; }
+
+	void BeginDrag( int slot ) { if ( Inv?.IsOpen == true && Inv.Slots[slot] is not null ) { ClearDrag(); DragFrom = slot; } }
+	void BeginDragShip( Hardpoint hp ) { if ( Inv?.IsOpen == true && hp.Equipped is not null ) { ClearDrag(); DragFromShip = hp; } }
+	void BeginDragFuel() { if ( Inv?.IsOpen == true && ShipSlots?.FuelCount > 0 ) { ClearDrag(); DragFromFuel = true; } }
+
+	/// <summary>Dropped on an inventory/hotbar slot.</summary>
+	void Drop( int slot )
+	{
+		if ( DragFrom >= 0 ) Inv.Move( DragFrom, slot );
+		else if ( DragFromShip is not null ) ShipSlots?.Unequip( DragFromShip, Inv, slot );
+		else if ( DragFromFuel ) ShipSlots?.UnloadFuel( Inv, slot );
+		ClearDrag();
+	}
+
+	void DropOnShip( Hardpoint hp )
+	{
+		if ( DragFrom >= 0 ) ShipSlots?.EquipFromInventory( hp, Inv, DragFrom );
+		ClearDrag();
+	}
+
+	void DropOnFuel()
+	{
+		if ( DragFrom >= 0 ) ShipSlots?.LoadFuelFromInventory( Inv, DragFrom );
+		ClearDrag();
+	}
+
+	protected override void OnUpdate()
+	{
+		// Released the mouse outside any slot: cancel the drag.
+		if ( !Input.Down( "Attack1" ) && !Mouse.Active ) { }
+		if ( (DragFrom >= 0 || DragFromShip is not null || DragFromFuel) && !Input.Down( "Attack1" ) && !Input.Pressed( "Attack1" ) && !Input.Released( "Attack1" ) )
+			ClearDrag();
+		if ( Inv is not null && !Inv.IsOpen ) ClearDrag();
+	}
+
+	protected override int BuildHash()
+	{
+		var hash = HashCode.Combine( Inv?.Version, Inv?.IsOpen, Inv?.ActiveHotbar, OnFoot, Toast.Version, DragFrom, DragOver, DragFromShip );
+		hash = HashCode.Combine( hash, DragOverShip, DragFromFuel, DragOverFuel, ShipSlots?.Version, ShipSlots, Character?.Health.CeilToInt(), Inv?.Credits );
+		if ( DraggedItem is not null || (Inv?.IsOpen == true && Hovered is not null) ) hash = HashCode.Combine( hash, Mouse.Position );
+		return hash;
+	}
+}

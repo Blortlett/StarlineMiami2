@@ -1,0 +1,1 @@
+{"DisplayName": "Gatling Cannon", "Description": "Spins up to a stream of tracers. Uses Gatling Rounds.", "Kind": "ShipModule", "MaxStack": 1, "ShortName": "GAT", "IconColor": "1,0.66,0.3,1", "SellPrice": 90, "WeaponType": "GatlingCannon", "AmmoItem": "items/gatling_rounds.item"}

@@ -1,0 +1,1 @@
+{"DisplayName": "Fuel", "Description": "Ship fuel. Drag it into your ship's fuel tank.", "Kind": "Resource", "MaxStack": 50, "ShortName": "FUL", "IconColor": "1,0.58,0.15,1", "SellPrice": 3}

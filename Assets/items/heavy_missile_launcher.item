@@ -1,0 +1,1 @@
+{"DisplayName": "Heavy Missile Launcher", "Description": "Homing missiles with splash damage. Uses Heavy Missiles.", "Kind": "ShipModule", "MaxStack": 1, "ShortName": "HML", "IconColor": "0.95,0.42,0.3,1", "SellPrice": 120, "WeaponType": "HeavyMissileLauncher", "AmmoItem": "items/heavy_missile.item"}

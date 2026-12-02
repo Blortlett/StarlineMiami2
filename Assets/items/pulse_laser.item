@@ -1,0 +1,1 @@
+{"DisplayName": "Pulse Laser", "Description": "Accurate energy bolts. No ammo needed.", "Kind": "ShipModule", "MaxStack": 1, "ShortName": "PLS", "IconColor": "0.3,0.75,1,1", "SellPrice": 80, "WeaponType": "PulseLaser"}

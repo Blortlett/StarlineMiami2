@@ -1,0 +1,1 @@
+{"DisplayName": "Mining Laser", "Description": "Ship beam that mines asteroids far faster than by hand.", "Kind": "ShipModule", "MaxStack": 1, "ShortName": "MLZ", "IconColor": "0.3,0.85,0.75,1", "SellPrice": 25, "WeaponType": "MiningLaser"}

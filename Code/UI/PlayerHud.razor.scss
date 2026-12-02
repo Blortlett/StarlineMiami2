@@ -1,0 +1,106 @@
+PlayerHud {
+	position: absolute;
+	top: 0; left: 0; right: 0; bottom: 0;
+	pointer-events: none;
+	font-family: Poppins;
+	color: white;
+	font-size: 13px;
+}
+
+.panel {
+	background-color: rgba(0, 0, 0, 0.55);
+	padding: 6px;
+	gap: 4px;
+	pointer-events: all;
+}
+
+.slot {
+	width: 56px;
+	height: 56px;
+	background-color: rgba(255, 255, 255, 0.07);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	pointer-events: all;
+
+	&:hover, &.over { border-color: rgba(120, 200, 255, 0.9); background-color: rgba(120, 200, 255, 0.12); }
+	&.active { border: 2px solid #ffd54a; }
+	&.fuel { border-color: rgba(255, 170, 60, 0.5); }
+}
+
+.bottom {
+	position: absolute;
+	left: 0; right: 0; bottom: 18px;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+}
+
+.bag {
+	flex-wrap: wrap;
+	width: 376px; /* 6 slots + gaps */
+}
+
+.hotbar { flex-direction: row; }
+
+.ship-slots {
+	flex-direction: column;
+	.title { font-weight: 700; font-size: 13px; color: #9fd3ff; }
+	.groups { flex-direction: row; gap: 14px; }
+	.group { flex-direction: column; gap: 3px; }
+	.label { font-size: 10px; font-weight: 700; opacity: 0.7; }
+	.row { flex-direction: row; gap: 4px; }
+}
+
+.vitals {
+	position: absolute;
+	left: 24px; bottom: 24px;
+	flex-direction: column;
+	gap: 6px;
+	width: 240px;
+	.bar {
+		position: relative; height: 18px;
+		background-color: rgba(0, 0, 0, 0.55);
+		.fill { position: absolute; left: 0; top: 0; bottom: 0; background-color: #e2524a; }
+		label { position: relative; font-size: 11px; font-weight: 700; padding-left: 6px; text-shadow: 0 1px 2px black; }
+	}
+	.credits { font-weight: 700; color: #ffd54a; font-size: 15px; text-shadow: 0 1px 3px black; }
+}
+
+.toasts {
+	position: absolute;
+	top: 70px; left: 0; right: 0;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	.toast {
+		background-color: rgba(0, 0, 0, 0.65);
+		padding: 6px 14px;
+		font-weight: 600;
+		&.warn { color: #ffb347; border-left: 3px solid #ff8a3d; }
+	}
+}
+
+.tooltip {
+	position: absolute;
+	flex-direction: column;
+	background-color: rgba(0, 0, 0, 0.85);
+	padding: 6px 10px;
+	max-width: 260px;
+	.name { font-weight: 700; }
+	.desc { font-size: 11px; opacity: 0.8; }
+}
+
+.drag-icon {
+	position: absolute;
+	width: 56px; height: 56px;
+	opacity: 0.85;
+}
+
+ItemIcon {
+	width: 100%;
+	height: 100%;
+	justify-content: center;
+	align-items: center;
+	position: relative;
+	.short { font-weight: 800; font-size: 14px; text-shadow: 0 1px 2px black; }
+	.count { position: absolute; right: 3px; bottom: 1px; font-size: 12px; font-weight: 700; text-shadow: 0 1px 2px black; }
+}

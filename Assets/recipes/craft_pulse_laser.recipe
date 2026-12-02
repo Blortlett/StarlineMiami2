@@ -1,0 +1,1 @@
+{"DisplayName": "Pulse Laser", "Station": "CraftingStation", "Description": null, "Inputs": [{"Item": "items/metal.item", "Count": 30}, {"Item": "items/fuel.item", "Count": 10}], "Output": "items/pulse_laser.item", "OutputCount": 1}
