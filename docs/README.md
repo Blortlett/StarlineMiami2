@@ -17,25 +17,16 @@ SpaceBox is a 2.5D top-down spaceship game for s&box. The long-term plan is mini
 ## Status (2026-12-03)
 
 **Done**
-- Ship controller with Strafe mode (aim at the mouse) and Drive mode (steer with A/D), plus a flight-assist toggle.
-- Six walkable ships with different stats. You start in the Fighter; the others aren't obtainable yet (buying ships comes next).
-- Top-down camera that never rotates and leans toward the mouse, with scroll zoom.
-- AI pilots with Orbit, Chase and Wander behaviours. They keep clear of other ships and give the player extra room.
-- Background: nebula backdrop, starfield, space dust, capital ships and wreckage below the flight plane, and asteroids you can bump into.
-- HUD with ship name, shield/hull/armor, speed, current mode and key hints.
-- **Weapons:** pulse lasers, gatling cannons and homing heavy missiles on two fire groups (left and right click), with a default loadout per ship.
-- **NPCs:** in "half aggro" mode they fire short, wobbly bursts at you with reduced damage.
-- **Damage:** shields, then armor, then hull. At zero hull the ship explodes and respawns after 4 s.
-- **Real world scale** (matching the s&box citizen), with each ship class at its own size. Flight feel was measured to be unchanged.
-- **Walkable ships:** all six player ships are 2× and walkable (grey-box interiors, five generated from their hull meshes). You spawn on foot in the Heavy Fighter, walk to the helm (E) to fly, and leave it (F). With nobody flying, cruise control stops the ship.
+- **Flight:** Strafe mode (aim at the mouse) and Drive mode (steer with A/D), flight assist, boost; a top-down camera that never rotates.
+- **Six walkable ships** at 2× real size with grey-box interiors. You start in the **Fighter**; the others aren't obtainable yet.
+- **On foot:** walk inside your ship, take the helm (E) and leave it (F); cruise control stops an unflown ship.
+- **Weapons:** pulse lasers, gatling cannons, homing heavy missiles and the mining laser, as craftable modules you fit into your ship's slots. Gatlings and missiles use ammo.
+- **NPCs:** orbit, chase or wander, keep their distance, and fire short "half aggro" bursts at you.
+- **Meta game:** stranded start with no fuel, spacewalks with a tether, hand and ship mining, build mode with a Smeltery and Crafting Station, inventory and hotbar, death with scattered cargo, and a trade station with a trader and credits. See [meta-game.md](meta-game.md).
+- **World:** real scale (matching the s&box citizen), mineable asteroids with a starter cluster, nebula, stars, dust and set dressing.
 
 **Not done yet**
-- **Meta game:** stranded start, spacewalks with a tether, hand and ship mining, Smeltery and Crafting Station, build mode, inventory and hotbar, ship weapon and fuel slots, ammo, death with scattered cargo, and a trade station with credits. See [meta-game.md](meta-game.md).
-
-- Buying ships, ship insurance, ship cargo storage, more module types.
-- Multiplayer authority for inventory, asteroids and pickups.
-- Interior art: the roof slice and the modular-kit interior (the grey-box is a placeholder).
-- Ammo, heat or energy limits.
-- Real particle effects and sound (thrusters, trails, impacts; weapon visuals are placeholder glows).
-- Mining, resources and the incremental meta game.
-- Multiplayer has not been tested (see [architecture.md](architecture.md#networking)).
+- Buying ships, ship insurance, ship cargo storage, more module types (shields, thrusters, cargo bays).
+- Multiplayer authority for inventory, asteroids and pickups; multiplayer is untested overall.
+- Interior art (roof slice, modular kit), item icons, real effects and sound.
+- Hull re-tune for some generated interiors (e.g. the Striker).
