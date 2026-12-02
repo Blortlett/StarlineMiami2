@@ -74,6 +74,14 @@ public class Projectile : Component
 		var from = WorldPosition;
 		var to = from + Velocity * dt;
 
+		// Spacewalking players aren't physics objects; check them directly.
+		foreach ( var pc in PlayerCharacter.Spacewalkers )
+		{
+			if ( !pc.IsValid() || !pc.SegmentHits( from, to, Config.Width * 0.5f ) ) continue;
+			OnHitCharacter( pc );
+			return;
+		}
+
 		var trace = Scene.Trace.Ray( from, to ).Radius( MathF.Max( 10f, Config.Width * 0.5f ) );
 		if ( Config.Shooter.IsValid() ) trace = trace.IgnoreGameObjectHierarchy( Config.Shooter );
 		var tr = trace.Run();
@@ -107,6 +115,13 @@ public class Projectile : Component
 				body.ApplyImpulseAt( tr.HitPosition, Velocity.Normal * Config.ImpactImpulse );
 		}
 
+		GameObject.Destroy();
+	}
+
+	protected virtual void OnHitCharacter( PlayerCharacter pc )
+	{
+		Effects.Impact( Scene, pc.WorldPosition, Config.Color, Config.Width * 4f );
+		if ( Config.Authoritative ) pc.ApplyDamage( Config.Damage );
 		GameObject.Destroy();
 	}
 

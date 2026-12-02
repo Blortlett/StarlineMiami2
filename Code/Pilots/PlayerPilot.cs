@@ -195,6 +195,16 @@ public class PlayerPilot : ShipPilot
 		old?.GameObject.Destroy();
 	}
 
+	/// <summary>The character's health hit zero (on a spacewalk).</summary>
+	public void OnCharacterKilled() => Die();
+
+	/// <summary>Player death: see milestone 5 (ship lost, cargo scattered, fresh starter ship).</summary>
+	public virtual void Die()
+	{
+		Toast.Warn( "You died" );
+		if ( Character.IsValid() ) Character.Health = Character.MaxHealth;
+	}
+
 	/// <summary>Character takes the helm: the pilot possesses the ship and the character is put away.</summary>
 	public void TakeHelm( Helm helm )
 	{

@@ -99,6 +99,17 @@
 			<div class="vitals">
 				<div class="bar health"><div class="fill" style="width: @(Character.Health / Character.MaxHealth * 100f)%"></div><label>HEALTH @Character.Health.CeilToInt()</label></div>
 				@if ( Inv.Credits > 0 ) { <div class="credits">@Inv.Credits CR</div> }
+				@if ( Character.IsEva ) { <div class="chip eva">SPACEWALK</div> }
+				@if ( Character.IsEva && Character.TetherStrain > 0.2f ) { <div class="chip warn">TETHER LIMIT</div> }
+			</div>
+		}
+
+		@if ( OnFoot && Character?.AimedMineable is Mineable mine && !Inv.IsOpen )
+		{
+			<div class="aimed" style="left: @(MousePanel.x + 20)px; top: @(MousePanel.y + 14)px;">
+				<div class="name">Asteroid</div>
+				<div class="bar"><div class="fill" style="width: @(mine.Fraction * 100f)%"></div></div>
+				<div class="amt">@mine.Remaining Rock</div>
 			</div>
 		}
 
@@ -181,6 +192,8 @@
 	{
 		var hash = HashCode.Combine( Inv?.Version, Inv?.IsOpen, Inv?.ActiveHotbar, OnFoot, Toast.Version, DragFrom, DragOver, DragFromShip );
 		hash = HashCode.Combine( hash, DragOverShip, DragFromFuel, DragOverFuel, ShipSlots?.Version, ShipSlots, Character?.Health.CeilToInt(), Inv?.Credits );
+		hash = HashCode.Combine( hash, Character?.IsEva, (int)((Character?.TetherStrain ?? 0) * 5), Character?.AimedMineable, Character?.AimedMineable?.Remaining );
+		if ( Character?.AimedMineable is not null ) hash = HashCode.Combine( hash, Mouse.Position );
 		if ( DraggedItem is not null || (Inv?.IsOpen == true && Hovered is not null) ) hash = HashCode.Combine( hash, Mouse.Position );
 		return hash;
 	}

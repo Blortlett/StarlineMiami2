@@ -18,5 +18,8 @@ public abstract class Interactable : Component
 
 	public virtual bool CanInteract( PlayerCharacter character ) => Active;
 
+	/// <summary>Prompt text for this character (e.g. the airlock says "Enter ship" from outside).</summary>
+	public virtual string GetPrompt( PlayerCharacter character ) => Prompt;
+
 	public abstract void Interact( PlayerCharacter character );
 }

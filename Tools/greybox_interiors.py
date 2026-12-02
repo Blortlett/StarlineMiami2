@@ -146,6 +146,12 @@ def build(prefab, layout):
          "StandPoint": {"_type": "gameobject", "go": gid(prefab, "Helm Stand Point")}},
     ]))
     kids.append(obj(prefab, "Helm Stand Point", f"{layout['stand']},0,{floor}"))
+    # Airlock just inside the rear wall (south end); its outer door is behind the hull.
+    rear = next(b for b in layout["boxes"] if b[0] == "Wall Rear")
+    airlock_x = rear[2][0] + rear[3][0] / 2 + 45
+    kids.append(obj(prefab, "Airlock", f"{airlock_x:g},0,{floor}", [
+        {"__type": "SpaceBox.Airlock", "__guid": gid(prefab, "Airlock/al"), "__enabled": True,
+         "Prompt": "Spacewalk", "Range": 100, "OutsideGap": 90}]))
     kids.append(obj(prefab, "Spawn Point", f"{layout['spawn']},0,{floor}"))
     return obj(prefab, "Interior", "0,0,0", [{
         "__type": "SpaceBox.ShipInterior", "__guid": gid(prefab, "Interior/si"), "__enabled": True,

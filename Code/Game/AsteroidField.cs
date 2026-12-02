@@ -26,6 +26,16 @@ public class AsteroidField : Component
 	[Property, Group( "Background" )] public RangedFloat BackgroundScale { get; set; } = new( 1f, 8f );
 	[Property, Group( "Background" )] public Color BackgroundTint { get; set; } = new Color( 0.45f, 0.5f, 0.6f );
 
+	/// <summary>Solid (flight-plane) asteroids are mineable. They get this tint so they read clearly against the background rocks.</summary>
+	[Property, Group( "Mining" )] public Color MineableTint { get; set; } = new Color( 1.15f, 0.95f, 0.78f );
+	/// <summary>Rock per unit of asteroid scale (a scale-2 rock holds about 2x this).</summary>
+	[Property, Group( "Mining" )] public float RockPerScale { get; set; } = 22f;
+
+	/// <summary>A guaranteed cluster of small mineable rocks around the spawn, within spacewalk tether range.</summary>
+	[Property, Group( "Starter Cluster" )] public int StarterCount { get; set; } = 9;
+	[Property, Group( "Starter Cluster" )] public RangedFloat StarterDistance { get; set; } = new( 750f, 1350f );
+	[Property, Group( "Starter Cluster" )] public RangedFloat StarterScale { get; set; } = new( 0.5f, 1.2f );
+
 	readonly List<(GameObject go, Rotation spin)> _spinners = new();
 
 	protected override void OnStart()
@@ -36,6 +46,9 @@ public class AsteroidField : Component
 
 		for ( int i = 0; i < SolidCount; i++ )
 			Spawn( rng, true );
+
+		for ( int i = 0; i < StarterCount; i++ )
+			SpawnStarter( rng, i );
 
 		for ( int i = 0; i < BackgroundCount; i++ )
 			Spawn( rng, false );
@@ -61,7 +74,7 @@ public class AsteroidField : Component
 		if ( !solid )
 			pos.z = rng.Float( BackgroundDepth.Min, BackgroundDepth.Max );
 
-		var go = new GameObject( GameObject, true, solid ? "Asteroid" : "Asteroid (bg)" );
+		var go = new GameObject( GameObject, true, solid ? "Asteroid (mineable)" : "Asteroid (bg)" );
 		go.NetworkMode = NetworkMode.Never;
 		go.WorldPosition = WorldPosition + pos;
 		go.WorldRotation = Rotation.From( rng.Float( 0, 360 ), rng.Float( 0, 360 ), rng.Float( 0, 360 ) );
@@ -72,18 +85,7 @@ public class AsteroidField : Component
 
 		if ( solid )
 		{
-			// Heavy and static-ish: ships bounce off, rocks barely move. Kinematic rocks would be
-			// cheaper, but nudging a rock with a bomber is half the fun.
-			var col = go.Components.Create<SphereCollider>();
-			col.Radius = model.Bounds.Size.Length * 0.25f;
-			col.Center = model.Bounds.Center;
-
-			var rb = go.Components.Create<Rigidbody>();
-			rb.Gravity = false;
-			rb.MassOverride = 20000f * scale * scale;
-			rb.LinearDamping = 0.6f;
-			rb.AngularDamping = 0.2f;
-			rb.Locking = new PhysicsLock { Z = true };
+			MakeMineable( go, model, scale, () => RandomFieldPoint( Random.Shared ) );
 		}
 		else
 		{
@@ -92,6 +94,54 @@ public class AsteroidField : Component
 			var axis = new Vector3( rng.Float( -1, 1 ), rng.Float( -1, 1 ), rng.Float( -1, 1 ) ).Normal;
 			_spinners.Add( (go, Rotation.FromAxis( axis, rng.Float( 2f, 10f ) )) );
 		}
+	}
+
+	/// <summary>Static, solid, mineable: everything you can bump into on the flight plane can be mined.</summary>
+	void MakeMineable( GameObject go, Model model, float scale, Func<Vector3> respawnAt )
+	{
+		var col = go.Components.Create<SphereCollider>();
+		col.Radius = model.Bounds.Size.Length * 0.25f;
+		col.Center = model.Bounds.Center;
+		col.Static = true;
+
+		var renderer = go.GetComponent<ModelRenderer>();
+		renderer.Tint = MineableTint;
+
+		var m = go.Components.Create<Mineable>();
+		m.MaxAmount = Math.Max( 8, (int)(RockPerScale * scale * MathF.Max( 1f, model.Bounds.Size.x / 300f )) );
+		m.RespawnPosition = respawnAt;
+	}
+
+	Vector3 RandomFieldPoint( Random rng )
+	{
+		Vector3 p;
+		int tries = 0;
+		do p = new Vector3( rng.Float( -1f, 1f ), rng.Float( -1f, 1f ), 0 ) * Radius;
+		while ( p.Length < ClearRadius && ++tries < 20 );
+		return WorldPosition + p;
+	}
+
+	Vector3 RandomStarterPoint( Random rng )
+	{
+		var dir = Rotation.FromYaw( rng.Float( 0f, 360f ) ).Forward;
+		return WorldPosition + dir * rng.Float( StarterDistance.Min, StarterDistance.Max );
+	}
+
+	void SpawnStarter( Random rng, int i )
+	{
+		var model = Models[rng.Next( Models.Count )];
+		if ( model is null ) return;
+		var go = new GameObject( GameObject, true, "Asteroid (starter)" );
+		go.NetworkMode = NetworkMode.Never;
+		// Evenly around the spawn so some are always close to the airlock.
+		var dir = Rotation.FromYaw( i * 360f / Math.Max( 1, StarterCount ) + rng.Float( -15f, 15f ) ).Forward;
+		go.WorldPosition = WorldPosition + dir * rng.Float( StarterDistance.Min, StarterDistance.Max );
+		go.WorldRotation = Rotation.From( rng.Float( 0, 360 ), rng.Float( 0, 360 ), rng.Float( 0, 360 ) );
+		float scale = rng.Float( StarterScale.Min, StarterScale.Max );
+		go.WorldScale = scale;
+		go.Components.Create<ModelRenderer>().Model = model;
+		// Starter rocks come back near the spawn, so the start area never runs dry.
+		MakeMineable( go, model, scale, () => RandomStarterPoint( Random.Shared ) );
 	}
 
 	protected override void OnUpdate()

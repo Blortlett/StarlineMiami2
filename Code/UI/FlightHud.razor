@@ -110,7 +110,7 @@
 	bool OnFoot => Pilot?.IsOnFoot ?? false;
 
 	/// <summary>Context prompt: what E does on foot.</summary>
-	string Prompt => OnFoot && PlayerCharacter.Local?.Focus is Interactable f ? $"[E]  {f.Prompt}" : null;
+	string Prompt => OnFoot && PlayerCharacter.Local is PlayerCharacter c && c.Focus is Interactable f ? $"[E]  {f.GetPrompt( c )}" : null;
 
 	List<string> ShipNames => new();
 

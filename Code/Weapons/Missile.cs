@@ -91,6 +91,7 @@ public class Missile : Projectile
 	}
 
 	protected override void OnHit( SceneTraceResult tr ) => Explode( tr.HitPosition );
+	protected override void OnHitCharacter( PlayerCharacter pc ) => Explode( pc.WorldPosition );
 	protected override void OnExpired() => Explode( WorldPosition );
 
 	void Explode( Vector3 at )
@@ -110,6 +111,12 @@ public class Missile : Projectile
 				// Full damage in the inner half, falling off to 30% at the edge. Can hit the shooter too.
 				float falloff = MathX.Remap( d, BlastRadius * 0.5f, BlastRadius, 1f, 0.3f ).Clamp( 0.3f, 1f );
 				ship.ApplyDamage( Config.Damage * falloff, at );
+			}
+
+			foreach ( var pc in PlayerCharacter.Spacewalkers.ToList() )
+			{
+				float d = pc.WorldPosition.WithZ( 0 ).Distance( at.WithZ( 0 ) );
+				if ( d < BlastRadius ) pc.ApplyDamage( Config.Damage * MathX.Remap( d, 0, BlastRadius, 1f, 0.3f ) );
 			}
 
 			foreach ( var body in Scene.GetAllComponents<Rigidbody>() )

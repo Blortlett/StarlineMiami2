@@ -26,6 +26,9 @@ public class ShipCamera : Component
 	[Property, Group( "On Foot" )] public float FootMaxHeight { get; set; } = 3200f;
 	[Property, Group( "On Foot" ), Range( 0, 1 )] public float FootLookAhead { get; set; } = 0.12f;
 
+	/// <summary>Spacewalk: world-aligned, high enough to keep the ship in view at full tether.</summary>
+	[Property, Group( "Spacewalk" )] public float EvaHeight { get; set; } = 4600f;
+
 	[Property, Group( "Feel" )] public float ZoomStep { get; set; } = 0.12f;
 	/// <summary>Fraction of the camera height the view can shift toward the mouse at the screen edge.</summary>
 	[Property, Group( "Feel" ), Range( 0, 1 )] public float MouseLookAhead { get; set; } = 0.2f;
@@ -40,7 +43,7 @@ public class ShipCamera : Component
 	Vector3 _offset;
 	Vector3 _focusOffset;   // leftover from a mode switch; decays to zero so we track exactly otherwise
 	Vector3 _lastFocus;
-	bool _wasOnFoot;
+	int _mode;   // 0 flying, 1 inside on foot, 2 spacewalk
 	bool _initialised;
 
 	protected override void OnUpdate()
@@ -48,6 +51,8 @@ public class ShipCamera : Component
 		var pilot = PlayerPilot.Local;
 		var character = PlayerCharacter.Local;
 		bool onFoot = !Target.IsValid() && character.IsValid() && character.IsOnFoot && character.Ship.IsValid();
+		bool eva = onFoot && character.IsEva;
+		int mode = eva ? 2 : onFoot ? 1 : 0;
 
 		var ship = Target.IsValid() ? Target : onFoot ? character.Ship : pilot?.CurrentShip;
 		if ( !ship.IsValid() ) return;
@@ -71,22 +76,22 @@ public class ShipCamera : Component
 		}
 
 		// Framing for the current mode.
-		float wantedHeight = onFoot ? FootHeight * _footZoom : Height * _flyZoom * _sizeScale;
-		float wantedYaw = onFoot ? ship.WorldRotation.Yaw() : 0f;
+		float wantedHeight = eva ? EvaHeight * _footZoom : onFoot ? FootHeight * _footZoom : Height * _flyZoom * _sizeScale;
+		float wantedYaw = onFoot && !eva ? ship.WorldRotation.Yaw() : 0f;
 		var focus = onFoot ? character.WorldPosition : ship.WorldPosition;
 		float look = onFoot ? FootLookAhead : MouseLookAhead;
 
-		if ( !_initialised ) { _height = wantedHeight; _yaw = wantedYaw; _lastFocus = focus; _wasOnFoot = onFoot; _initialised = true; }
+		if ( !_initialised ) { _height = wantedHeight; _yaw = wantedYaw; _lastFocus = focus; _mode = mode; _initialised = true; }
 
 		// On a mode switch the focus jumps (ship centre <-> character); start from where we were and ease in.
-		if ( onFoot != _wasOnFoot ) { _focusOffset += _lastFocus - focus; _wasOnFoot = onFoot; }
+		if ( mode != _mode ) { _focusOffset += _lastFocus - focus; _mode = mode; }
 		_focusOffset *= MathF.Exp( -ModeBlendSpeed * dt );
 		var smoothedFocus = focus + _focusOffset;
 		_lastFocus = smoothedFocus;
 
 		_height = _height.LerpTo( wantedHeight, blend );
 		// On foot the yaw follows the ship rigidly once blended in; LerpDegrees handles wrap-around.
-		_yaw = MathX.LerpDegrees( _yaw, wantedYaw, onFoot ? MathF.Max( blend, 0.5f ) : blend );
+		_yaw = MathX.LerpDegrees( _yaw, wantedYaw, onFoot && !eva ? MathF.Max( blend, 0.5f ) : blend );
 
 		var rot = Rotation.From( 90f, _yaw, 0f );
 
