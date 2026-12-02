@@ -10,6 +10,7 @@ SpaceBox is a 2.5D top-down spaceship game for s&box. The long-term plan is mini
 | [scene-and-content.md](scene-and-content.md) | What's in `space.scene`, the background layers, the AI test ships, and how art gets from the Synty pack into the game |
 | [walking.md](walking.md) | Walking inside ships: on-foot controls, the helm, cruise control, how it works, and how to make a ship walkable |
 | [plan-walkable-ships.md](plan-walkable-ships.md) | The walkable-ships plan: real world scale, size classes, phases and status |
+| [plan-meta-game.md](plan-meta-game.md) | **Draft:** the meta game — inventory, spacewalks and mining, building and crafting, ship equipment and fuel, death, trade station |
 | [workflow.md](workflow.md) | Working with the s&box editor through `sbox-cli`, the art import script, git setup, known issues |
 
 ## Status (2026-12-03)
