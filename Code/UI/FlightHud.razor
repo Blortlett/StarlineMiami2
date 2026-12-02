@@ -106,11 +106,11 @@
 {
 	PlayerPilot Pilot => PlayerPilot.Local;
 	// The ship HUD is for piloting only; it steps aside while the inventory is open.
-	Ship Ship => Pilot?.Ship is Ship s && PlayerInventory.Local?.IsOpen != true ? s : null;
+	Ship Ship => Pilot?.Ship is Ship s && s.IsValid() && PlayerInventory.Local?.IsOpen != true ? s : null;
 	bool OnFoot => Pilot?.IsOnFoot ?? false;
 
 	/// <summary>Context prompt: what E does on foot.</summary>
-	string Prompt => OnFoot && PlayerCharacter.Local is PlayerCharacter c && c.Focus is Interactable f ? $"[E]  {f.GetPrompt( c )}" : null;
+	string Prompt => OnFoot && PlayerCharacter.Local is PlayerCharacter c && c.IsValid() && c.Focus is Interactable f && f.IsValid() ? $"[E]  {f.GetPrompt( c )}" : null;
 
 	List<string> ShipNames => new();
 

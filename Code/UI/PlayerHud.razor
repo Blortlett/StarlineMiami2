@@ -7,6 +7,15 @@
    crafting/trade windows and toasts. The piloting HUD stays in FlightHud. *@
 
 <root>
+	@if ( PlayerPilot.Local?.IsDead == true )
+	{
+		<div class="death">
+			<div class="title">YOU DIED</div>
+			<div class="sub">Your ship is lost. Your cargo is scattered where you fell.</div>
+			<div class="sub">Respawning in a new Fighter in @PlayerPilot.Local.RespawnIn.CeilToInt()</div>
+		</div>
+	}
+
 	<div class="toasts">
 		@foreach ( var t in Toast.Current )
 		{
@@ -170,11 +179,11 @@
 @code
 {
 	PlayerInventory Inv => PlayerInventory.Local;
-	PlayerCharacter Character => PlayerCharacter.Local;
+	PlayerCharacter Character => PlayerCharacter.Local is PlayerCharacter c && c.IsValid() ? c : null;
 	bool OnFoot => PlayerPilot.Local?.IsOnFoot ?? false;
 
 	/// <summary>The ship whose equipment shows in the inventory: your current ship, while you're aboard it.</summary>
-	ShipLoadout ShipSlots => PlayerPilot.Local is PlayerPilot p && p.IsAboardShip ? p.CurrentShip?.GetComponent<ShipLoadout>() : null;
+	ShipLoadout ShipSlots => PlayerPilot.Local is PlayerPilot p && !p.IsDead && p.IsAboardShip && p.CurrentShip is Ship s && s.IsValid() ? s.GetComponent<ShipLoadout>() : null;
 
 	// ── drag state
 	int DragFrom = -1;
@@ -231,6 +240,7 @@
 	protected override int BuildHash()
 	{
 		var hash = HashCode.Combine( Inv?.Version, Inv?.IsOpen, Inv?.ActiveHotbar, OnFoot, Toast.Version, DragFrom, DragOver, DragFromShip );
+		hash = HashCode.Combine( hash, PlayerPilot.Local?.IsDead, PlayerPilot.Local?.RespawnIn.CeilToInt() );
 		hash = HashCode.Combine( hash, DragOverShip, DragFromFuel, DragOverFuel, ShipSlots?.Version, ShipSlots, Character?.Health.CeilToInt(), Inv?.Credits );
 		hash = HashCode.Combine( hash, Character?.IsEva, (int)((Character?.TetherStrain ?? 0) * 5), Character?.AimedMineable, Character?.AimedMineable?.Remaining );
 		if ( Character?.AimedMineable is not null ) hash = HashCode.Combine( hash, Mouse.Position );

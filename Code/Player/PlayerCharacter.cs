@@ -127,7 +127,7 @@ public class PlayerCharacter : Component
 		_beam?.Destroy();
 		if ( Local == this )
 		{
-			Interior?.SetLocalViewInside( false );
+			if ( Interior.IsValid() ) Interior.SetLocalViewInside( false );
 			Local = null;
 		}
 	}

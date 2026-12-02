@@ -31,6 +31,12 @@ public class Ship : Component
 	[Property, Group( "Durability" )] public float MaxShield { get; set; } = 50f;
 	[Property, Group( "Durability" )] public float ShieldRegen { get; set; } = 8f;
 	[Property, Group( "Durability" )] public float ShieldRegenDelay { get; set; } = 3f;
+	/// <summary>Comes back after dying (NPCs). Player ships are lost for good - the player respawns instead.</summary>
+	public bool RespawnAfterDeath { get; set; } = true;
+
+	/// <summary>Raised on the owner when the hull hits zero.</summary>
+	public event Action<Ship> Destroyed;
+
 	/// <summary>Seconds dead before respawning.</summary>
 	[Property, Group( "Durability" )] public float RespawnDelay { get; set; } = 4f;
 
@@ -199,7 +205,7 @@ public class Ship : Component
 			Body.AngularVelocity = Vector3.Zero;
 			LastInput = ShipInput.None;
 			EngineOutput = 0f;
-			if ( _respawnAt <= 0f ) Respawn();
+			if ( RespawnAfterDeath && _respawnAt <= 0f ) Respawn();
 			return;
 		}
 
@@ -448,6 +454,7 @@ public class Ship : Component
 		Body.Velocity = Vector3.Zero;
 		BroadcastExplosion( WorldPosition, Radius );
 		OnDestroyed();
+		Destroyed?.Invoke( this );
 	}
 
 	[Rpc.Broadcast]

@@ -40,7 +40,7 @@ public class PlayerPilot : ShipPilot
 	public PlayerCharacter Character { get; private set; }
 
 	/// <summary>The ship that matters to this player right now: the one they're flying, else their home ship.</summary>
-	public Ship CurrentShip => Ship.IsValid() ? Ship : HomeShip;
+	public Ship CurrentShip => Ship.IsValid() ? Ship : HomeShip.IsValid() ? HomeShip : null;
 
 	public bool IsOnFoot => Character.IsValid() && Character.IsOnFoot;
 
@@ -74,6 +74,12 @@ public class PlayerPilot : ShipPilot
 	protected override void OnUpdate()
 	{
 		if ( IsProxy ) return;
+
+		if ( IsDead )
+		{
+			if ( _respawnAt <= 0f ) Respawn();
+			return;
+		}
 
 		Mouse.Visibility = MouseVisibility.Visible;
 
@@ -135,6 +141,8 @@ public class PlayerPilot : ShipPilot
 		if ( Networking.IsActive ) go.NetworkSpawn( Connection.Local );
 
 		HomeShip = go.GetComponent<Ship>();
+		HomeShip.RespawnAfterDeath = false;
+		HomeShip.Destroyed += OnHomeShipDestroyed;
 		CurrentShipIndex = index;
 
 		var interior = go.GetComponentInChildren<ShipInterior>();
@@ -187,6 +195,8 @@ public class PlayerPilot : ShipPilot
 		var oldCharacter = Character;
 
 		HomeShip = ship;
+		ship.RespawnAfterDeath = false;
+		ship.Destroyed += OnHomeShipDestroyed;
 		CurrentShipIndex = index;
 		Character = PlayerCharacter.Create( this, interior );
 		if ( wasFlying ) TakeHelm( go.GetComponentInChildren<Helm>() );
@@ -195,14 +205,66 @@ public class PlayerPilot : ShipPilot
 		old?.GameObject.Destroy();
 	}
 
+	void OnHomeShipDestroyed( Ship ship )
+	{
+		if ( ship == HomeShip ) Die();
+	}
+
 	/// <summary>The character's health hit zero (on a spacewalk).</summary>
 	public void OnCharacterKilled() => Die();
 
-	/// <summary>Player death: see milestone 5 (ship lost, cargo scattered, fresh starter ship).</summary>
+	[Sync] public bool IsDead { get; private set; }
+	[Property] public float RespawnDelay { get; set; } = 4f;
+	public float RespawnIn => IsDead ? MathF.Max( 0f, _respawnAt ) : 0f;
+	TimeUntil _respawnAt;
+
+	/// <summary>
+	/// Player death (ship destroyed, or killed on a spacewalk). The ship is lost for good; everything you
+	/// carried - and everything fitted to the ship - scatters as pickups where you died. You respawn in a
+	/// fresh starter ship with the starter kit after <see cref="RespawnDelay"/>.
+	/// Later: ship insurance to buy the lost ship back.
+	/// </summary>
 	public virtual void Die()
 	{
-		Toast.Warn( "You died" );
-		if ( Character.IsValid() ) Character.Health = Character.MaxHealth;
+		if ( IsDead || IsProxy ) return;
+		IsDead = true;
+		_respawnAt = RespawnDelay;
+
+		var ship = HomeShip;
+		var ch = Character;
+		var at = ch.IsValid() && ch.IsEva ? ch.WorldPosition : ship.IsValid() ? ship.WorldPosition : WorldPosition;
+
+		var items = Inventory?.Clear() ?? new List<ItemStack>();
+		if ( ship.IsValid() && ship.GetComponent<ShipLoadout>() is ShipLoadout loadout ) items.AddRange( loadout.AllItems() );
+		Scatter( at, items );
+
+		if ( Ship.IsValid() ) Release();
+		if ( ship.IsValid() && !ship.IsDead ) Effects.Explosion( Scene, ship.WorldPosition, ship.Radius * 2.5f );
+
+		ch?.GameObject.Destroy();
+		Character = null;
+		ship?.GameObject.Destroy();
+		HomeShip = null;
+		if ( Inventory is not null ) Inventory.IsOpen = false;
+		Toast.Warn( "You died - your ship is lost and your cargo is scattered" );
+	}
+
+	void Respawn()
+	{
+		IsDead = false;
+		Inventory?.GiveStarterKit();
+		SpawnHomeShip( Math.Clamp( StartingShip - 1, 0, ShipPrefabs.Count - 1 ) );
+	}
+
+	/// <summary>Throw items out as floating pickups around a point.</summary>
+	void Scatter( Vector3 at, List<ItemStack> items )
+	{
+		foreach ( var s in items )
+		{
+			if ( s?.Item is null || s.Count <= 0 ) continue;
+			var dir = Rotation.FromYaw( Game.Random.Float( 0f, 360f ) ).Forward;
+			Pickup.Spawn( Scene, at + dir * Game.Random.Float( 40f, 220f ), s.Item, s.Count, dir * Game.Random.Float( 150f, 450f ) );
+		}
 	}
 
 	/// <summary>Character takes the helm: the pilot possesses the ship and the character is put away.</summary>
