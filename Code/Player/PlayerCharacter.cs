@@ -57,6 +57,8 @@ public class PlayerCharacter : CharacterBase
 	/// <summary>For automated tests: when set, replaces the mouse aim point and left button (hand miner).</summary>
 	public Vector3? ScriptedAim { get; set; }
 	public bool ScriptedUse { get; set; }
+	/// <summary>For automated tests: when set, replaces the sprint key (Shift).</summary>
+	public bool? ScriptedSprint { get; set; }
 
 	/// <summary>World velocity (spacewalk).</summary>
 	public Vector3 EvaVelocity { get; private set; }
@@ -136,11 +138,10 @@ public class PlayerCharacter : CharacterBase
 			return;
 		}
 
-		// A dock's airlock with your home ship parked in that dock: walk straight aboard it.
-		if ( airlock.HomeShipInMyDock( this ) )
+		// A dock's airlock with your home ship (or, with none, an unclaimed one) parked in that dock: walk straight aboard it.
+		if ( airlock.ShipInMyDock( this ) is Ship parked )
 		{
-			var ownShip = Player.HomeShip;
-			MoveAboard( ownShip, ownShip.GetComponentInChildren<Airlock>()?.GameObject );
+			MoveAboard( parked, parked.GetComponentInChildren<Airlock>()?.GameObject );
 			return;
 		}
 		var outside = airlock.OutsidePoint;
@@ -298,7 +299,8 @@ public class PlayerCharacter : CharacterBase
 	void Move( float dt )
 	{
 		var wishLocal3 = Ship.WorldRotation.Inverse * WishWorld();
-		WalkLocal( new Vector2( wishLocal3.x, wishLocal3.y ), dt );
+		bool sprint = ScriptedSprint ?? InputActions.Down( "Run", "shift" );
+		WalkLocal( new Vector2( wishLocal3.x, wishLocal3.y ), dt, sprint );
 	}
 
 	void EvaMove( float dt )

@@ -48,6 +48,17 @@ public class ItemDefinition : GameResource
 
 	public bool IsHandWeapon => Kind == ItemKind.HandWeapon;
 
+	/// <summary>Held in the hand (hand weapons): how the citizen holds it - picks the pose, aim, fire and reload animations.</summary>
+	[Property, Group( "Held" )] public Sandbox.Citizen.CitizenAnimationHelper.HoldTypes HoldType { get; set; } = Sandbox.Citizen.CitizenAnimationHelper.HoldTypes.None;
+	/// <summary>Held: one hand or two (only some hold types, like Pistol, use it).</summary>
+	[Property, Group( "Held" )] public Sandbox.Citizen.CitizenAnimationHelper.Hand Handedness { get; set; } = Sandbox.Citizen.CitizenAnimationHelper.Hand.Both;
+	/// <summary>Held: the model in the character's right hand (on the citizen's hold_R attachment). Empty = nothing shown.</summary>
+	[Property, Group( "Held" )] public Model HeldModel { get; set; }
+	/// <summary>Held: model offset from the hand attachment (its local space: x forward along the barrel, z up).</summary>
+	[Property, Group( "Held" )] public Vector3 HeldOffset { get; set; }
+	[Property, Group( "Held" )] public Angles HeldAngles { get; set; }
+	[Property, Group( "Held" )] public float HeldScale { get; set; } = 1f;
+
 	/// <summary>Credits a trader pays for one.</summary>
 	[Property, Group( "Trade" )] public int SellPrice { get; set; } = 1;
 

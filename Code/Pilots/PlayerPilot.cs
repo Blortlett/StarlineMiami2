@@ -62,8 +62,35 @@ public class PlayerPilot : ShipPilot
 		if ( Ship.IsValid() || ShipPrefabs.Count == 0 ) return;
 
 		int index = Math.Clamp( StartingShip - 1, 0, ShipPrefabs.Count - 1 );
-		if ( WalkableMode ) SpawnHomeShip( index );
+		if ( WalkableMode && StartStation.IsValid() ) SpawnAtStation();
+		else if ( WalkableMode ) SpawnHomeShip( index );
 		else SwapToShip( index );
+	}
+
+	/// <summary>Station start (set by <see cref="SpaceGameManager"/>): spawn here on foot with no ship, and respawn here
+	/// while you have none.</summary>
+	public Ship StartStation { get; set; }
+
+	/// <summary>On foot at the starter station's spawn point (the middle of its plaza), no home ship.</summary>
+	void SpawnAtStation()
+	{
+		var interior = StartStation.GetComponentInChildren<ShipInterior>();
+		if ( !interior.IsValid() ) { Log.Warning( $"{StartStation.GameObject.Name} has no ShipInterior" ); return; }
+		Character = PlayerCharacter.Create( this, interior );
+	}
+
+	/// <summary>Make <paramref name="ship"/> (an <see cref="UnclaimedShip"/>) your home ship. Only while you have none.</summary>
+	public bool ClaimHomeShip( Ship ship )
+	{
+		if ( HomeShip.IsValid() || !ship.IsValid() || ship.GetComponent<UnclaimedShip>() is not UnclaimedShip unclaimed ) return false;
+		unclaimed.Destroy();
+		HomeShip = ship;
+		ship.RespawnAfterDeath = false;
+		ship.Destroyed += OnHomeShipDestroyed;
+		CurrentShipIndex = -1;
+		ship.GameObject.Name = $"{ship.DisplayName} (home, {Network.Owner?.DisplayName ?? "Local"})";
+		Toast.Show( $"The {ship.DisplayName} is yours now" );
+		return true;
 	}
 
 	protected override void OnDestroy()
@@ -138,12 +165,13 @@ public class PlayerPilot : ShipPilot
 	/// <summary>Keyboard key for <see cref="GiveAdminKit"/>: numpad 5.</summary>
 	public const string AdminRockKey = "KP_5";
 
-	/// <summary>Admin / playtest shortcut (numpad 5, editor only): 100 Metal, 50 Fuel and up to 500 Rock, each as much as
-	/// the bag has room for (Metal and Fuel first, so a bag of Rock can't crowd them out), in one toast.</summary>
+	/// <summary>Admin / playtest shortcut (numpad 5, editor only): a Pistol, a Rifle, 200 Small Rounds, 100 Metal, 50 Fuel
+	/// and up to 500 Rock, each as much as the bag has room for (in that order, so a bag of Rock can't crowd out the rest),
+	/// in one toast.</summary>
 	public void GiveAdminKit()
 	{
 		var given = new List<string>();
-		foreach ( var (item, amount) in new[] { (Items.Metal, 100), (Items.Fuel, 50), (Items.Rock, 500) } )
+		foreach ( var (item, amount) in new[] { (Items.Pistol, 1), (Items.Rifle, 1), (Items.SmallRounds, 200), (Items.Metal, 100), (Items.Fuel, 50), (Items.Rock, 500) } )
 			if ( GiveAdmin( item, amount ) is int n and > 0 ) given.Add( $"+{n} {item.DisplayName}" );
 
 		if ( given.Count == 0 ) Toast.Warn( "Admin: no room in your bag" );
@@ -263,7 +291,7 @@ public class PlayerPilot : ShipPilot
 			KnockOut( ship, cargo );
 			return;
 		}
-		Die();
+		Die( shipLost: false );
 	}
 
 	/// <summary>
@@ -299,53 +327,66 @@ public class PlayerPilot : ShipPilot
 	public float RespawnIn => IsDead ? MathF.Max( 0f, _respawnAt ) : 0f;
 	TimeUntil _respawnAt;
 
+	/// <summary>Player death with the home ship destroyed: see <see cref="Die(bool)"/>.</summary>
+	public virtual void Die() => Die( shipLost: true );
+
 	/// <summary>
-	/// Player death (ship destroyed, or killed on a spacewalk - which also loses the ship). Clears <see cref="Wanted"/>.
-	/// The ship is lost for good; of everything you
-	/// carried - and everything fitted to the ship - 40% is destroyed and the rest scatters as pickups
-	/// where you died (<see cref="CargoLoss"/>). You respawn in a
-	/// fresh starter ship with the starter kit after <see cref="RespawnDelay"/>.
+	/// Player death. Of everything you carried, 40% is destroyed and the rest scatters as pickups where you died
+	/// (<see cref="CargoLoss"/>). You respawn with the starter kit after <see cref="RespawnDelay"/>: aboard your home ship
+	/// if you still have one, otherwise at the starter station (or, without one, in a fresh starter ship).
+	/// <paramref name="shipLost"/> (the home ship was destroyed): the ship is gone for good, its fitted modules scatter
+	/// with your cargo, and <see cref="Wanted"/> clears - that's the clean slate. Killed on foot (aboard, at a station, on
+	/// a spacewalk), the ship survives and waits for you.
 	/// Later: ship insurance to buy the lost ship back.
 	/// </summary>
-	public virtual void Die()
+	public void Die( bool shipLost )
 	{
 		if ( IsDead || IsProxy ) return;
 		IsDead = true;
 		_respawnAt = RespawnDelay;
 
-		// Losing the home ship (and the loot) is what wipes the slate: you start over clean. A knock-out doesn't.
-		GetComponent<Wanted>()?.Clear();
-
 		var ship = HomeShip;
 		var ch = Character;
-		var at = ch.IsValid() && ch.IsEva ? ch.WorldPosition : ship.IsValid() ? ship.WorldPosition : WorldPosition;
+		var at = ch.IsValid() && (ch.IsEva || !shipLost) ? ch.WorldPosition : ship.IsValid() ? ship.WorldPosition : WorldPosition;
 
 		var items = Inventory?.Clear() ?? new List<ItemStack>();
-		if ( ship.IsValid() && ship.GetComponent<ShipLoadout>() is ShipLoadout loadout ) items.AddRange( loadout.AllItems() );
+		if ( shipLost && ship.IsValid() && ship.GetComponent<ShipLoadout>() is ShipLoadout loadout ) items.AddRange( loadout.AllItems() );
 		CargoLoss.Scatter( Scene, at, CargoLoss.Apply( items ) );
 
 		if ( Ship.IsValid() ) Release();
-		if ( ship.IsValid() && !ship.IsDead ) Effects.Explosion( Scene, ship.WorldPosition, ship.Radius * 2.5f );
-
 		ch?.GameObject.Destroy();
 		Character = null;
-		ship?.GameObject.Destroy();
-		HomeShip = null;
 		if ( Inventory is not null ) Inventory.IsOpen = false;
-		Toast.Warn( "You died - your ship is lost and some of your cargo is scattered" );
+
+		if ( shipLost )
+		{
+			// Losing the home ship (and the loot) is what wipes the slate: you start over clean. A knock-out doesn't.
+			GetComponent<Wanted>()?.Clear();
+			if ( ship.IsValid() && !ship.IsDead ) Effects.Explosion( Scene, ship.WorldPosition, ship.Radius * 2.5f );
+			ship?.GameObject.Destroy();
+			HomeShip = null;
+			Toast.Warn( "You died - your ship is lost and some of your cargo is scattered" );
+		}
+		else Toast.Warn( ship.IsValid() ? "You died - you'll wake up aboard your ship" : "You died - some of your cargo is scattered" );
 	}
 
 	void Respawn()
 	{
 		IsDead = false;
 		Inventory?.GiveStarterKit();
-		SpawnHomeShip( Math.Clamp( StartingShip - 1, 0, ShipPrefabs.Count - 1 ) );
+		if ( HomeShip.IsValid() && !HomeShip.IsDead && HomeShip.GetComponentInChildren<ShipInterior>() is ShipInterior interior )
+			Character = PlayerCharacter.Create( this, interior );
+		else if ( StartStation.IsValid() )
+			SpawnAtStation();
+		else
+			SpawnHomeShip( Math.Clamp( StartingShip - 1, 0, ShipPrefabs.Count - 1 ) );
 	}
 
 	/// <summary>Character takes the helm: the pilot possesses the ship and the character is put away.</summary>
 	public void TakeHelm( Helm helm )
 	{
 		if ( !helm.IsValid() || !Character.IsValid() ) return;
+		if ( !HomeShip.IsValid() ) ClaimHomeShip( helm.Ship );   // the first unclaimed ship you fly is yours
 		Possess( helm.Ship );
 		Character.SetOnFoot( false );
 	}

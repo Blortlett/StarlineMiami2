@@ -49,6 +49,12 @@ U0, U1, W = 13300, 16050, 4120      # dock (spoke frame): hub-side wall, open ed
 DOCK_ZONE_OUT = 17200       # the dock zone reaches past the ring's outer face, so the roof hides as you fly in
 PAD_DEPTH, PAD_W = 2000, 2500       # 3 pads; the biggest player ship (Bomber) is ~1,730 x 2,370
 
+# Horizontal elevators: two side-by-side lanes down each spoke corridor (one starts at the hub, one at the dock), each a
+# walled lane with a car on a track (SpaceBox.HorizontalElevator builds the car, gates and buttons at runtime).
+LIFT_V = 400                # lane centres this far either side of the corridor's middle
+LIFT_IN, LIFT_OUT = A + T + 350, U0 - 350   # track ends (spoke frame): room to walk round the lane ends
+LIFT_CAR_L, LIFT_CAR_W, LIFT_HALF = 500, 400, 210   # car length and width; the lane's inner half-width
+
 ROOMS = {   # quadrant (sign x, sign y): (key, label, tint)
     (-1, 1): ("Shipyard", "SHIPYARD", "0.18,0.34,0.30,1"),
     (1, 1): ("Missions", "MISSIONS", "0.40,0.22,0.20,1"),
@@ -148,6 +154,7 @@ for theta in range(0, 360, 30):
 for i, theta in enumerate(range(0, 180, 30)):   # six bands through the middle cover the 12-gon exactly
     kids.append(sbox(f"Hub Floor {theta}", "Floor", theta, 0, 0, 2 * A, side, z=FLOOR - 4 - i * 0.2))
 kids.append(label("Plaza", "PLAZA", 0, 0))
+kids.append(go("Plaza Spawn", pos=f"-300,0,{FLOOR}"))   # where you spawn (station start), just off the label, facing +X
 
 # Rooms: each quadrant between the plaza's arms, walled off with a doorway onto each arm.
 EDGE = A + 20   # walls run just into the hub wall
@@ -171,6 +178,18 @@ for theta, dock in DOCKS.items():
         sbox(f"{dock} Corridor Wall R", "Wall", theta, (A + U0) / 2, -C - T / 2, U0 - A, T),
         sbox(f"{dock} Corridor Floor", "Floor", theta, (A + T + U0 - T) / 2, 0, U0 - A - 2 * T, 2 * C),
     ]
+    # Elevator lanes: fences either side of each track, then the elevator itself at the track's hub end.
+    for lane, sv in (("A", 1), ("B", -1)):
+        lv = sv * LIFT_V
+        for side in (1, -1):
+            kids.append(sbox(f"{dock} Lift {lane} Fence {side}", "Wall", theta, (LIFT_IN + LIFT_OUT) / 2,
+                             lv + side * (LIFT_HALF + T / 2), LIFT_OUT - LIFT_IN, T))
+        lx, ly = polar(theta, LIFT_IN, lv)
+        kids.append(go(f"{dock} Lift {lane}", [
+            {"__type": "SpaceBox.HorizontalElevator", "__guid": g(f"{dock}/lift/{lane}"), "__enabled": True,
+             "Length": LIFT_OUT - LIFT_IN, "CarLength": LIFT_CAR_L, "CarWidth": LIFT_CAR_W, "LaneHalfWidth": LIFT_HALF,
+             "TopSpeed": 2500, "Acceleration": 1500, "StartAtFar": sv < 0, "NearName": "the hub", "FarName": dock},
+        ], pos=f"{lx:.1f},{ly:.1f},{FLOOR}", rot=yaw_rot(theta)))
     # The dock itself: hub-side wall with the corridor doorway, two end walls, a low rail along the open edge.
     part = W + T - C
     kids += [
@@ -203,7 +222,8 @@ for theta, dock in DOCKS.items():
 
     kids.append(go(f"{dock} Zone", [
         {"__type": "SpaceBox.DockZone", "__guid": g(f"{dock}/zone"), "__enabled": True,
-         "Size": f"{DOCK_ZONE_OUT - U0},{2 * W}", "Entry": {"_type": "gameobject", "go": g(f"{dock} Entry")}},
+         "Size": f"{DOCK_ZONE_OUT - U0},{2 * W}", "Entry": {"_type": "gameobject", "go": g(f"{dock} Entry")},
+         "Parking": {"_type": "gameobject", "go": g(f"{dock} Parking")}},
     ], [
         go(f"{dock} Airlock", [{"__type": "SpaceBox.Airlock", "__guid": g(f"{dock}/airlock"), "__enabled": True,
                                 "Prompt": "Spacewalk", "Range": 100, "OutsideGap": 90,
@@ -211,6 +231,7 @@ for theta, dock in DOCKS.items():
            pos=local(U0 + 150, -1400)),
         go(f"{dock} Outer Door", pos=local(U1 + 100, 0)),   # over the mouth, within tether reach of a ship parked outside
         go(f"{dock} Entry", pos=local(U0 + 200, 0)),
+        go(f"{dock} Parking", pos=local(U1 - 50 - PAD_DEPTH / 2, 0)),   # the middle pad (an unclaimed ship parks here)
     ], pos=f"{zx:.1f},{zy:.1f},0", rot=yaw_rot(theta)))
 
 # ── Ring halls between the docks: inner and outer curved walls (straight segments) and a floor, open at both ends onto
@@ -365,7 +386,7 @@ kids += [
 ]
 
 interior = go("Interior", [{"__type": "SpaceBox.ShipInterior", "__guid": g("interior/si"), "__enabled": True,
-                            "SpawnPoint": {"_type": "gameobject", "go": g("Dock 1 Entry")}, "FloorHeight": FLOOR,
+                            "SpawnPoint": {"_type": "gameobject", "go": g("Plaza Spawn")}, "FloorHeight": FLOOR,
                             "ShowGreybox": True}], kids)
 
 # ── Hull collider pieces (all on the flight plane): hub cylinder, spokes, ring segments with a gap at each dock's mouth,

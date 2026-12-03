@@ -27,11 +27,13 @@ public class Helm : Interactable
 	public override string Refusal( PlayerCharacter character ) =>
 		base.CanInteract( character ) && Ship.IsValid() && !Ship.IsDead && !IsOwnShip( character ) ? "Locked - this isn't your ship" : null;
 
-	public override string GetPrompt( PlayerCharacter character ) => IsOwnShip( character ) ? Prompt : "Helm (locked)";
-
-	/// <summary>Is this the character's player's home ship? (No player = e.g. the flight sandbox: not locked.)</summary>
+	/// <summary>Is this the character's player's home ship, or an <see cref="UnclaimedShip"/> they can claim by flying it
+	/// (only while they have no ship)? No player = e.g. the flight sandbox: not locked.</summary>
 	bool IsOwnShip( PlayerCharacter character ) =>
-		character?.Player is not PlayerPilot p || !p.HomeShip.IsValid() || p.HomeShip == Ship;
+		character?.Player is not PlayerPilot p || p.HomeShip == Ship || (!p.HomeShip.IsValid() && UnclaimedShip.Is( Ship ));
+
+	public override string GetPrompt( PlayerCharacter character ) =>
+		!IsOwnShip( character ) ? "Helm (locked)" : UnclaimedShip.Is( Ship ) ? "Take helm (claim this ship)" : Prompt;
 
 	public override void Interact( PlayerCharacter character )
 	{

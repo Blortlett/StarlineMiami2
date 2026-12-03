@@ -46,6 +46,15 @@ public class ShipInterior : Component
 	public IReadOnlyList<WallRect> Walls => _walls;
 	readonly List<WallRect> _walls = new();
 
+	/// <summary>Walls that move or come and go (elevator doors and gates), owned by children. Not rebuilt: each provider
+	/// keeps its own list current, and walking and shots read it live.</summary>
+	public interface IMovingWalls
+	{
+		IReadOnlyList<WallRect> MovingWalls { get; }
+	}
+
+	readonly List<IMovingWalls> _moving = new();
+
 	/// <summary>Tag on the hidden objects, unique per ship, so a camera can exclude exactly this ship's hull.</summary>
 	public string HideTag => _hideTag ??= $"hidein{GameObject.Id.ToString( "N" )[..8]}";
 	string _hideTag;
@@ -99,8 +108,10 @@ public class ShipInterior : Component
 	public void Rebuild()
 	{
 		_walls.Clear();
+		_moving.Clear();
 		var ship = Ship;
 		if ( !ship.IsValid() ) return;
+		_moving.AddRange( GetComponentsInChildren<IMovingWalls>() );
 
 		foreach ( var box in GetComponentsInChildren<InteriorBox>() )
 		{
@@ -140,33 +151,38 @@ public class ShipInterior : Component
 		for ( int pass = 0; pass < 4; pass++ )
 		{
 			bool moved = false;
-			foreach ( var w in _walls )
-			{
-				var d = p - w.Center;
-				float lx = Vector2.Dot( d, w.AxisX ), ly = Vector2.Dot( d, w.AxisY );
-				float cx = Math.Clamp( lx, -w.HalfX, w.HalfX ), cy = Math.Clamp( ly, -w.HalfY, w.HalfY );
-				float ox = lx - cx, oy = ly - cy;
-				float distSq = ox * ox + oy * oy;
-
-				if ( distSq > 0.0001f )
-				{
-					if ( distSq >= radius * radius ) continue;
-					float dist = MathF.Sqrt( distSq );
-					float push = radius - dist;
-					p += (w.AxisX * ox + w.AxisY * oy) / dist * push;
-				}
-				else
-				{
-					// Centre is inside the box: leave by the nearest face.
-					float px = w.HalfX - MathF.Abs( lx ), py = w.HalfY - MathF.Abs( ly );
-					if ( px < py ) p += w.AxisX * (MathF.Sign( lx == 0 ? 1 : lx ) * (px + radius));
-					else p += w.AxisY * (MathF.Sign( ly == 0 ? 1 : ly ) * (py + radius));
-				}
-				moved = true;
-			}
+			foreach ( var w in _walls ) moved |= PushOut( ref p, w, radius );
+			foreach ( var m in _moving )
+				if ( m is Component c && c.IsValid() && c.Active )
+					foreach ( var w in m.MovingWalls ) moved |= PushOut( ref p, w, radius );
 			if ( !moved ) break;
 		}
 		return p;
+	}
+
+	static bool PushOut( ref Vector2 p, in WallRect w, float radius )
+	{
+		var d = p - w.Center;
+		float lx = Vector2.Dot( d, w.AxisX ), ly = Vector2.Dot( d, w.AxisY );
+		float cx = Math.Clamp( lx, -w.HalfX, w.HalfX ), cy = Math.Clamp( ly, -w.HalfY, w.HalfY );
+		float ox = lx - cx, oy = ly - cy;
+		float distSq = ox * ox + oy * oy;
+
+		if ( distSq > 0.0001f )
+		{
+			if ( distSq >= radius * radius ) return false;
+			float dist = MathF.Sqrt( distSq );
+			float push = radius - dist;
+			p += (w.AxisX * ox + w.AxisY * oy) / dist * push;
+		}
+		else
+		{
+			// Centre is inside the box: leave by the nearest face.
+			float px = w.HalfX - MathF.Abs( lx ), py = w.HalfY - MathF.Abs( ly );
+			if ( px < py ) p += w.AxisX * (MathF.Sign( lx == 0 ? 1 : lx ) * (px + radius));
+			else p += w.AxisY * (MathF.Sign( ly == 0 ? 1 : ly ) * (py + radius));
+		}
+		return true;
 	}
 
 	/// <summary>Where a segment stops against the walls: <see cref="Hit"/>, the stopping point <see cref="End"/>
@@ -182,18 +198,23 @@ public class ShipInterior : Component
 	{
 		var d = to - from;
 		float best = 1f;
-		foreach ( var w in _walls )
-		{
-			// Into the box's own frame, then a slab test on each axis.
-			var o = from - w.Center;
-			float ox = Vector2.Dot( o, w.AxisX ), oy = Vector2.Dot( o, w.AxisY );
-			if ( MathF.Abs( ox ) <= w.HalfX && MathF.Abs( oy ) <= w.HalfY ) continue;
-			float dx = Vector2.Dot( d, w.AxisX ), dy = Vector2.Dot( d, w.AxisY );
-			float tMin = 0f, tMax = 1f;
-			if ( !Slab( ox, dx, w.HalfX, ref tMin, ref tMax ) || !Slab( oy, dy, w.HalfY, ref tMin, ref tMax ) ) continue;
-			if ( tMin < best ) best = tMin;
-		}
+		foreach ( var w in _walls ) Clip( from, d, w, ref best );
+		foreach ( var m in _moving )
+			if ( m is Component c && c.IsValid() && c.Active )
+				foreach ( var w in m.MovingWalls ) Clip( from, d, w, ref best );
 		return new SegmentClip( best < 1f, from + d * best, best );
+	}
+
+	static void Clip( Vector2 from, Vector2 d, in WallRect w, ref float best )
+	{
+		// Into the box's own frame, then a slab test on each axis.
+		var o = from - w.Center;
+		float ox = Vector2.Dot( o, w.AxisX ), oy = Vector2.Dot( o, w.AxisY );
+		if ( MathF.Abs( ox ) <= w.HalfX && MathF.Abs( oy ) <= w.HalfY ) return;
+		float dx = Vector2.Dot( d, w.AxisX ), dy = Vector2.Dot( d, w.AxisY );
+		float tMin = 0f, tMax = 1f;
+		if ( !Slab( ox, dx, w.HalfX, ref tMin, ref tMax ) || !Slab( oy, dy, w.HalfY, ref tMin, ref tMax ) ) return;
+		if ( tMin < best ) best = tMin;
 	}
 
 	/// <summary>Ship-local 3D points (z ignored).</summary>

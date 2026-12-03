@@ -16,9 +16,21 @@ public class SpaceGameManager : Component, Component.INetworkListener
 		WalkableShip,
 		/// <summary>Old test mode: always flying, number keys swap between every ship prefab.</summary>
 		FlightSandbox,
+		/// <summary>Spawn on foot in the middle of <see cref="StartStation"/> with no ship. Each of its docks gets an
+		/// unclaimed ship; the first one you fly becomes yours.</summary>
+		Station,
 	}
 
-	[Property] public StartMode Mode { get; set; } = StartMode.WalkableShip;
+	[Property] public StartMode Mode { get; set; } = StartMode.Station;
+
+	/// <summary>The starter station (Station mode): where you spawn, and respawn while you have no ship. Empty = the
+	/// first walkable static ship (station) in the scene.</summary>
+	[Property] public Ship StartStation { get; set; }
+
+	/// <summary>Station mode: park a random unclaimed ship (the player prefab's ship list) in each of the station's docks.</summary>
+	[Property] public bool UnclaimedShipsInDocks { get; set; } = true;
+
+	bool _dockShipsSpawned;
 
 	/// <summary>Players spawn scattered within this radius of the manager.</summary>
 	[Property] public float SpawnRadius { get; set; } = 1575f;
@@ -48,9 +60,24 @@ public class SpaceGameManager : Component, Component.INetworkListener
 
 		// Before the pilot's OnStart runs (next frame), so it spawns the right way.
 		if ( go.GetComponent<PlayerPilot>() is PlayerPilot pilot )
-			pilot.WalkableMode = Mode == StartMode.WalkableShip;
+		{
+			pilot.WalkableMode = Mode != StartMode.FlightSandbox;
+			if ( Mode == StartMode.Station )
+			{
+				pilot.StartStation = FindStartStation();
+				if ( !pilot.StartStation.IsValid() ) Log.Warning( "Station start: no station with an interior in the scene" );
+				else if ( UnclaimedShipsInDocks && !_dockShipsSpawned )
+				{
+					_dockShipsSpawned = true;
+					UnclaimedShip.FillDocks( pilot.StartStation, pilot.ShipPrefabs );
+				}
+			}
+		}
 
 		if ( owner is not null )
 			go.NetworkSpawn( owner );
 	}
+
+	Ship FindStartStation() => StartStation.IsValid() ? StartStation
+		: Scene.GetAllComponents<Ship>().FirstOrDefault( s => s.IsStatic && s.GetComponentInChildren<ShipInterior>().IsValid() );
 }

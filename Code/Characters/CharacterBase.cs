@@ -22,6 +22,10 @@ public abstract class CharacterBase : Component
 	public static IEnumerable<CharacterBase> Spacewalkers => All.Where( c => c.IsValid() && c.IsEva && c.CanBeShot );
 
 	[Property, Group( "Movement" )] public float MaxSpeed { get; set; } = 240f;
+	/// <summary>Top speed while sprinting, moving the way you face (see <see cref="SprintCone"/>).</summary>
+	[Property, Group( "Movement" )] public float SprintSpeed { get; set; } = 480f;
+	/// <summary>Sprint only works within this many degrees of the facing direction: no sprinting sideways or backwards.</summary>
+	[Property, Group( "Movement" )] public float SprintCone { get; set; } = 45f;
 	/// <summary>Units/s² when pushing. High = snappy start.</summary>
 	[Property, Group( "Movement" )] public float Acceleration { get; set; } = 2600f;
 	/// <summary>Units/s² when letting go. Higher still, so you stop dead.</summary>
@@ -66,6 +70,7 @@ public abstract class CharacterBase : Component
 		Body = new GameObject( GameObject, true, "Body" );
 		var renderer = Body.Components.Create<SkinnedModelRenderer>();
 		renderer.Model = Model.Load( "models/citizen/citizen.vmdl" );
+		renderer.CreateAttachments = true;   // hold_R: where a held gun goes
 		Anim = Body.Components.Create<CitizenAnimationHelper>();
 		Anim.Target = renderer;
 	}
@@ -82,10 +87,13 @@ public abstract class CharacterBase : Component
 	// ───────────────────────────── Walking ─────────────────────────────
 
 	/// <summary>One step of walking inside the ship. <paramref name="wishLocal"/> is ship-local XY, length 0..1.
-	/// No momentum: snaps toward the wish velocity, faster when stopping; walls stop you dead.</summary>
-	protected void WalkLocal( Vector2 wishLocal, float dt )
+	/// No momentum: snaps toward the wish velocity, faster when stopping; walls stop you dead.
+	/// <paramref name="sprint"/>: go at <see cref="SprintSpeed"/>, but only while moving within <see cref="SprintCone"/>
+	/// of where the character faces (its local yaw); otherwise it's a walk.</summary>
+	protected void WalkLocal( Vector2 wishLocal, float dt, bool sprint = false )
 	{
-		var wish = wishLocal * MaxSpeed;
+		IsSprinting = sprint && wishLocal.LengthSquared > 0.01f && FacingWithin( wishLocal, SprintCone );
+		var wish = wishLocal * (IsSprinting ? SprintSpeed : MaxSpeed);
 
 		float rate = wish.LengthSquared > 1f ? Acceleration : Deceleration;
 		var vel = LocalVelocity;
@@ -101,6 +109,17 @@ public abstract class CharacterBase : Component
 		LocalPosition = new Vector3( to.x, to.y, Interior.FloorHeight );
 	}
 
+	/// <summary>Sprinting this frame (set by <see cref="WalkLocal"/>).</summary>
+	public bool IsSprinting { get; private set; }
+
+	/// <summary>Is ship-local direction <paramref name="dirLocal"/> within <paramref name="degrees"/> of our facing?</summary>
+	bool FacingWithin( Vector2 dirLocal, float degrees )
+	{
+		var f = LocalRotation.Forward;
+		var facing = new Vector2( f.x, f.y ).Normal;
+		return Vector2.Dot( facing, dirLocal.Normal ) >= MathF.Cos( degrees.DegreeToRadian() );
+	}
+
 	/// <summary>Feed the citizen animator this frame's movement and facing.</summary>
 	protected void Animate()
 	{
@@ -112,6 +131,39 @@ public abstract class CharacterBase : Component
 		Anim.WithWishVelocity( vel );
 		Anim.IsGrounded = !IsEva;
 		Anim.WithLook( WorldRotation.Forward, 1f, 0.75f, 0.5f );
+		UpdateHeld();
+	}
+
+	ItemDefinition _shownHeld;
+	GameObject _heldModel;
+
+	/// <summary>The model in the character's hand right now (for tests / tuning), or null.</summary>
+	public GameObject HeldModelObject => _heldModel;
+
+	/// <summary>Hold pose and hand model for <see cref="HeldWeapon"/>: the citizen's own pistol/rifle animations
+	/// (pose, aim, fire, reload) come from its hold type; the gun model rides the hold_R hand attachment.</summary>
+	void UpdateHeld()
+	{
+		var gun = HeldWeapon;
+		Anim.HoldType = gun?.HoldType ?? CitizenAnimationHelper.HoldTypes.None;
+		Anim.Handedness = gun?.Handedness ?? CitizenAnimationHelper.Hand.Both;
+		if ( gun == _shownHeld && (gun?.HeldModel is null || _heldModel.IsValid()) ) return;
+
+		_shownHeld = gun;
+		_heldModel?.Destroy();
+		_heldModel = null;
+		if ( gun is null ) return;
+		Anim.TriggerDeploy();
+
+		if ( gun.HeldModel is not Model model || Anim.Target.GetAttachmentObject( "hold_R" ) is not GameObject hand ) return;
+		_heldModel = new GameObject( hand, true, "Held Item" );
+		_heldModel.NetworkMode = NetworkMode.Never;
+		_heldModel.Flags |= GameObjectFlags.NotSaved;
+		_heldModel.LocalPosition = gun.HeldOffset;
+		_heldModel.LocalRotation = gun.HeldAngles;
+		_heldModel.LocalScale = gun.HeldScale;
+		var r = _heldModel.Components.Create<ModelRenderer>();
+		r.Model = model;
 	}
 
 	// ───────────────────────────── Health ─────────────────────────────
@@ -194,6 +246,7 @@ public abstract class CharacterBase : Component
 		}
 
 		ShotsFired++;
+		Anim?.Target?.Set( "b_attack", true );   // the hold type's fire animation (recoil)
 		HandWeapon.Fire( this, gun, aim );
 		return ShotResult.Fired;
 	}

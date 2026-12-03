@@ -22,6 +22,12 @@ public class DockZone : Component
 	/// <summary>Where you stand after stepping off your ship (on the station's floor). Empty = the station's spawn point.</summary>
 	[Property] public GameObject Entry { get; set; }
 
+	/// <summary>Where a ship is parked for you (the middle pad): world position, on the flight plane. Empty = this zone's
+	/// own position, a little out from the middle.</summary>
+	[Property] public GameObject Parking { get; set; }
+
+	public Vector3 ParkingPoint => Parking.IsValid() ? Parking.WorldPosition : WorldPosition;
+
 	/// <summary>The station this dock belongs to.</summary>
 	public Ship Station => GetComponentInParent<Ship>();
 

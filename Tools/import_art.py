@@ -42,6 +42,8 @@ PROPS = ["SM_Ship_Station_01", "SM_Ship_Station_02", "SM_Ship_Station_03", "SM_S
          "SM_Env_Debris_Structure_01", "SM_Env_Debris_Structure_02", "SM_Env_Debris_Structure_03",
          "SM_Env_Debris_Shell_01", "SM_Env_Debris_Shell_02", "SM_Env_Debris_Shell_03", "SM_Env_Debris_Pipe_01"]
 NEBULAS = ["01", "02", "03", "04"]
+# Hand weapons held by characters (attached to the citizen's hold_R hand attachment in CharacterBase).
+WEAPONS = ["SM_Wep_Pistol_01", "SM_Wep_Rifle_01"]
 # Effect meshes (from FBX/FX_Meshes). Weapons scale these to size in code.
 FX = ["SM_MissleBody"]
 
@@ -213,5 +215,6 @@ for m in SHIPS: import_model(m, "ships")
 for m in ASTEROIDS: import_model(m, "asteroids")
 for m in PROPS: import_model(m, "props")
 for m in FX: import_model(m, "fx", "FBX/FX_Meshes")
+for m in WEAPONS: import_model(m, "weapons")
 
-print(f"Imported {len(SHIPS)} ships, {len(ASTEROIDS)} asteroids, {len(PROPS)} props, {len(NEBULAS)} nebulas, {len(FX)} fx")
+print(f"Imported {len(SHIPS)} ships, {len(ASTEROIDS)} asteroids, {len(PROPS)} props, {len(NEBULAS)} nebulas, {len(FX)} fx, {len(WEAPONS)} weapons")
