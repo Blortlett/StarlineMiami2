@@ -78,6 +78,14 @@ public class SpaceGameManager : Component, Component.INetworkListener
 			go.NetworkSpawn( owner );
 	}
 
+	/// <summary>The station players start at in <see cref="StartMode.Station"/>, or null in the other modes. Each machine works
+	/// it out from its own copy of the scene: a joining client gets its pilot from the host without <see cref="PlayerPilot.StartStation"/>.</summary>
+	public static Ship StationStartFor( Scene scene )
+	{
+		var manager = scene.GetAllComponents<SpaceGameManager>().FirstOrDefault();
+		return manager.IsValid() && manager.Mode == StartMode.Station ? manager.FindStartStation() : null;
+	}
+
 	Ship FindStartStation() => StartStation.IsValid() ? StartStation
 		: Scene.GetAllComponents<Ship>().FirstOrDefault( s => s.IsStatic && s.GetComponentInChildren<ShipInterior>().IsValid() );
 }

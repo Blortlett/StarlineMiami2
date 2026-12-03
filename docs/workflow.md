@@ -78,7 +78,7 @@ The FBX and PNG files are about 8 MB now and will grow. Consider Git LFS for `*.
 - **New input actions:** the editor reads `ProjectSettings/Input.config` only at startup. `PlayerPilot` falls back to raw keys until you restart.
 - **Nebula artefacts:** faint blurry squares remain where bloom picks up the tiny stars in the nebula texture. Dimming the backdrop tint reduced them.
 - **Asteroid look:** asteroids are a flat grey from the atlas, which is fine for now.
-- **Untested:** multiplayer, and ship swapping on a network client.
+- **Multiplayer:** one two-player test so far ([architecture.md](architecture.md#two-player-test-2026-12-04)); ship swapping on a network client is untested.
 - **Hot-reload and statics:** static fields keep their values across hot-reload. A cached asset in a static (like the glow material in `Effects`) keeps the old one unless the code checks for it.
 - **Fixed-update interpolation:** objects spawned or moved inside `OnFixedUpdate` are smoothed over the next frame. Spawned effects set `GameObjectFlags.NoInterpolation` (see [weapons.md](weapons.md)).
 - **`GetComponent<T>()` skips disabled components.** Pass `true` to include them.

@@ -28,7 +28,7 @@ SpaceBox is a 2.5D top-down spaceship game for s&box. The long-term plan is mini
 
 **Not done yet**
 - Buying ships, ship insurance, ship cargo storage, more module types (shields, thrusters, cargo bays).
-- Multiplayer authority for inventory, asteroids and pickups; multiplayer is untested overall (including NPCs, boarding and Wanted).
+- Multiplayer authority for inventory, asteroids and pickups. Joining works and NPCs spawn once ([two-player test](architecture.md#two-player-test-2026-12-04)); gameplay from a client (including boarding and Wanted) is untested.
 - NPC A-life (mine → sell → repeat), pirates, paying off Wanted, boarding police and explorers, hijacking, player ship cargo holds.
 - Interior art (roof slice, modular kit), item icons, real effects and sound.
 - Hull re-tune for some generated interiors (e.g. the Striker).

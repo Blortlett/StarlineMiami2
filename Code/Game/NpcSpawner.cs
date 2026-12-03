@@ -59,16 +59,20 @@ public class NpcSpawner : Component
 	/// <summary>Live (not destroyed) ships spawned for an entry.</summary>
 	public IReadOnlyList<Ship> AliveFor( Entry e ) => _alive.TryGetValue( e, out var l ) ? l : Array.Empty<Ship>();
 
+	/// <summary>Only the host runs the NPCs. The spawner is a scene object (not network-spawned), so IsProxy is false on
+	/// every client too: without the host check each joining client spawned its own set of NPCs.</summary>
+	bool IsSimulator => !IsProxy && ( !Networking.IsActive || Networking.IsHost );
+
 	protected override void OnStart()
 	{
-		if ( IsProxy ) return;
+		if ( !IsSimulator ) return;
 		foreach ( var e in Entries )
 			for ( int i = 0; i < e.Count; i++ ) Spawn( e );
 	}
 
 	protected override void OnFixedUpdate()
 	{
-		if ( IsProxy ) return;
+		if ( !IsSimulator ) return;
 
 		foreach ( var e in Entries )
 		{

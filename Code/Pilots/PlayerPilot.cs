@@ -61,6 +61,9 @@ public class PlayerPilot : ShipPilot
 
 		if ( Ship.IsValid() || ShipPrefabs.Count == 0 ) return;
 
+		// The host sets StartStation before spawning us, but it isn't networked: on a joining client find it here.
+		if ( !StartStation.IsValid() ) StartStation = SpaceGameManager.StationStartFor( Scene );
+
 		int index = Math.Clamp( StartingShip - 1, 0, ShipPrefabs.Count - 1 );
 		if ( WalkableMode && StartStation.IsValid() ) SpawnAtStation();
 		else if ( WalkableMode ) SpawnHomeShip( index );
