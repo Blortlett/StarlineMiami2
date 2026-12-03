@@ -112,7 +112,7 @@ The pilot has no opinions of its own: it flies the **flight order** it was last 
 | `GoTo(point, speed)` | Drive | Steers at the point; throttle is a P controller on forward speed that falls off near the point. Boosts when far and at full speed. `Arrived(tolerance)` tells the job when it's there |
 | `Hold(point, yaw)` | Strafe | Nose to a heading; PD on position along the ship's axes holds it on the point |
 | `OrbitPoint(centre, r, dir, speed)` | Drive | `GoTo` a carrot point a little ahead on the circle |
-| `Chase(ship)` | Drive | Steers to a point `ChaseDistance` behind the target and matches speed with it. Never accelerates toward the target when inside 60% of that distance |
+| `Chase(ship)` | Drive | Steers to a point `ChaseDistance` behind the target and matches speed with it. Never accelerates toward the target when inside 60% of that distance. **Gun run:** if the chased ship is also the `EngageTarget` and within `FireRange`, it points its nose at the target instead (the guns only fire inside `FireCone`) and throttles to hold about `ChaseDistance` off, backing off when closer |
 
 **Combat is a separate switch:** `Engage(target)` turns on burst fire at that ship and `Disengage()` turns it off (see [weapons.md](weapons.md#npc-fire)). Only police engage, and only a Wanted player's ship (`PatrolJob`), so no NPC fires at anyone else.
 

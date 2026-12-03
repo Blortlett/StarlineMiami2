@@ -6,6 +6,8 @@
 //    is "home ship destroyed -> cleared", and there's a "knocked out aboard a miner -> still Wanted" step before it;
 //  - extra steps: the admin Rock key's handler (called directly), a miner that can't be boarded while fleeing and resumes
 //    after a (shortened) flee, an NPC on foot near / far from the station, the home ship actually taking police fire;
+//  - the home ship parks across the station from the miner (-5000, not +5000: a Prospector fleeing from 1,000 units away
+//    shoves a parked Fighter clear out of police range);
 //  - the home ship's hull is topped up after the police pursuit so the knock-out step has a home to wake up in;
 //  - results are returned as well as logged.
 var scene = Game.ActiveScene;
@@ -58,9 +60,9 @@ wanted.Clear();
 
 // Near the station: Wanted, and police switch to pursuit and fire.
 var patrols = scene.GetAllComponents<SpaceBox.PatrolJob>().ToList();
-r["police before"] = new { Count = patrols.Count, States = patrols.Select( p => p.State.ToString() ) };
+r["police before"] = new { Count = patrols.Count, States = patrols.Select( p => p.State.ToString() ).ToList() };
 mship.WorldPosition = station.WorldPosition + new Vector3( 4000, 0, 0 );
-ship.WorldPosition = station.WorldPosition + new Vector3( 5000, 0, 0 ); ship.SetMotion( Vector3.Zero, 0 );
+ship.WorldPosition = station.WorldPosition + new Vector3( -5000, 0, 0 ); ship.SetMotion( Vector3.Zero, 0 );   // across the station from the miner, so it doesn't shove us when it flees
 mship.ApplyDamage( 5, mship.WorldPosition, ship.GameObject ); await Task.Delay( 300 );
 r["crime near station"] = new { wanted.IsWanted, Seconds = MathF.Round( wanted.WantedFor ) };   // true, 180
 float hp0 = ship.Hull + ship.Shield;
@@ -74,12 +76,12 @@ while ( Time.Now - t0 < 15f )
 	}
 	await Task.Delay( 100 );
 }
-r["police response"] = new { policeFired, Closest = MathF.Round( closest ), States = scene.GetAllComponents<SpaceBox.PatrolJob>().Select( p => p.State.ToString() ), HomeShipDamage = MathF.Round( hp0 - ship.Hull - ship.Shield ), HomeShipDead = ship.IsDead };
+r["police response"] = new { policeFired, Closest = MathF.Round( closest ), States = scene.GetAllComponents<SpaceBox.PatrolJob>().Select( p => p.State.ToString() ).ToList(), HomeShipDamage = MathF.Round( hp0 - ship.Hull - ship.Shield ), HomeShipDead = ship.IsDead, ShipFromStation = MathF.Round( ship.WorldPosition.Distance( station.WorldPosition ) ), PlayerFromStation = MathF.Round( wanted.PlayerPosition?.Distance( station.WorldPosition ) ?? -1 ), wanted.IsWanted, Char = pilot.Character?.Ship?.GameObject.Name, Eva = pilot.Character?.IsEva };
 ship.Hull = ship.MaxHull; ship.Shield = ship.MaxShield;
 
 // Expiry (shortened): police return to patrol.
 wanted.WantedFor = 1f; await Task.Delay( 2000 );
-r["after expiry"] = new { wanted.IsWanted, States = scene.GetAllComponents<SpaceBox.PatrolJob>().Select( p => p.State.ToString() ), Firing = scene.GetAllComponents<SpaceBox.PatrolJob>().Any( p => p.GetComponent<SpaceBox.Ship>().LastInput.FirePrimary ) };
+r["after expiry"] = new { wanted.IsWanted, States = scene.GetAllComponents<SpaceBox.PatrolJob>().Select( p => p.State.ToString() ).ToList(), Firing = scene.GetAllComponents<SpaceBox.PatrolJob>().Any( p => p.GetComponent<SpaceBox.Ship>().LastInput.FirePrimary ) };
 
 // Attacking police anywhere (here: far outside police range): Wanted.
 var cop = scene.GetAllComponents<SpaceBox.PatrolJob>().First().GetComponent<SpaceBox.Ship>();

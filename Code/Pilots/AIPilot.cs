@@ -264,6 +264,21 @@ public class AIPilot : ShipPilot
 
 	ShipInput ChaseShip( Ship ship, Ship target )
 	{
+		// Engaged and in gun range: a gun run. Nose on the target (the guns only fire within FireCone of it) and
+		// throttle to hold about ChaseDistance off, backing away if we're closer.
+		float range = ship.WorldPosition.WithZ( 0 ).Distance( target.WorldPosition.WithZ( 0 ) );
+		if ( target == EngageTarget && range < FireRange )
+		{
+			var run = SteerTowards( ship, target.WorldPosition + target.Velocity * 0.3f );
+			var toTarget = (target.WorldPosition - ship.WorldPosition).WithZ( 0 ).Normal;
+			float closingNow = (ship.Velocity - target.Velocity).Dot( toTarget );
+			float wantClosing = ((range - ChaseDistance) * 0.8f).Clamp( -ship.MaxReverseSpeed, ship.MaxSpeed );
+			run.Throttle = ((wantClosing - closingNow) / 600f).Clamp( -1f, 1f );
+			run.Boost = false;
+			run.AimPoint = target.WorldPosition;
+			return run;
+		}
+
 		// Tail a point behind the target rather than the target itself.
 		var targetDir = target.Velocity.Length > 260f ? target.Velocity.Normal : target.Forward;
 		var tailPoint = target.WorldPosition - targetDir * ChaseDistance;

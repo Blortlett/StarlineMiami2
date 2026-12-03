@@ -63,7 +63,7 @@ While engaged, `AIPilot` (Combat group) fires **only fire group 1**, in short bu
 | `AimError` | 300 | Its aim point wobbles around the target by this much, so some shots miss |
 | `EngageDamageScale` | 0.4 | Multiplies its damage: a laser hit does 2.8 instead of 7 |
 
-While chasing, a police pilot ignores the extra personal space it normally keeps around player ships (`PlayerSpaceScale`) for the ship it's engaging, or it could never get inside gun range.
+Within `FireRange` of the ship it's engaging, a chasing pilot makes a **gun run**: nose on the target, holding about `ChaseDistance` (2,625) off. Against a parked Fighter, two police took its shield (60) in about 15 s in testing. While chasing, a police pilot ignores the extra personal space it normally keeps around player ships (`PlayerSpaceScale`) for the ship it's engaging, or it could never get inside gun range.
 
 NPC weapons need no ammo.
 
