@@ -51,7 +51,7 @@ So the character moves in the ship's own coordinates, and the walls are rectangl
 | Drift relative to the ship with no input | 0 units |
 | Take the helm | The pilot gets the ship, the body hides, cruise control turns off |
 | Leave the helm | You're placed exactly on the stand point, cruise control turns on |
-| Cruise control | From 2,500 u/s it brakes at a steady ~1,400 u/s² (Heavy Fighter) |
+| Cruise control | From 2,500 u/s + 60°/s it brakes at a steady ~1,600 u/s² and stops in about 1.5 s (Fighter, in open space: the test moves clear of the starter asteroid ring first) |
 
 ## The ships' interiors
 

@@ -1,6 +1,6 @@
 # Plan: NPC life, on-foot guns and boarding
 
-**Status:** approved (2026-12-03). **M1 to M6 built** (2026-12-03); M7 (regression and balance) next. M5 as built: [meta-game.md#boarding](meta-game.md#boarding); M6: [meta-game.md#wanted-and-police](meta-game.md#wanted-and-police).
+**Status:** **done** (2026-12-03). M1 to M7 built; M7's regression passes every script (see [M7](#m7-full-regression-and-balance-pass)). M5 as built: [meta-game.md#boarding](meta-game.md#boarding); M6: [meta-game.md#wanted-and-police](meta-game.md#wanted-and-police).
 **Builds on:** the meta game ([meta-game.md](meta-game.md), [plan-meta-game.md](plan-meta-game.md)), walkable ships ([walking.md](walking.md)), weapons ([weapons.md](weapons.md)), the AI pilot ([architecture.md](architecture.md#aipilot-aipilotcs)).
 
 ## The goal
@@ -646,6 +646,18 @@ return "done";
 12. `wanted_police`.
 
 Then play the loop by hand: stranded start → craft a pistol → find a miner → board → loot → sell at the station → get Wanted → escape.
+
+**As built (2026-12-03):**
+- **Regression:** all 15 scripts pass, each in a fresh WalkableShip play session started 12 s before the script runs:
+  - the plan's 12;
+  - `inventory_ui`, `walkable_ship` and `all_ships_walkable`.
+
+  `flight_metrics` needs the FlightSandbox start mode (a saved scene change) and wasn't run.
+- **The two failures older than M1 were test bugs, not game bugs:**
+  - `build_craft` step 5: the "full inventory" setup only filled the empty slots, so the 5-Rock refund merged into the part-full Rock stack and the first removal succeeded. The test now tops up the Rock stacks too: the removal is declined when full and refunded with room.
+  - `walkable_ship` step 6: the home ship spawns inside the starter asteroid ring (rocks 800–1,200 units out). The 2,000-unit cruise-control coast rammed one, which read as an instant stop. The test now brakes in open space: a steady ~1,600 u/s², stopped in about 1.5 s.
+  - `walkable_ship` step 4 (ram an asteroid) had been skipped silently since asteroids became static colliders. It now finds rocks by `Mineable` and runs again.
+- **Balance:** the tunables, their values and where each lives are in [meta-game.md](meta-game.md#balance-knobs). Values change only as the user decides in play.
 
 ## Later (noted, not this pass)
 

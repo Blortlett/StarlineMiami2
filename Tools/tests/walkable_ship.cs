@@ -76,7 +76,8 @@ while ( Time.Now - tn < 1.5f ) { ship.SetMotion( ship.Forward * 2600f, -120f ); 
 results["3 drift relative to ship with no input (units)"] = MathF.Round( ch.LocalPosition.Distance( still ), 3 );
 
 // 4) Ram the nearest asteroid while walking.
-var rock = scene.GetAllComponents<Rigidbody>().Where( r => r.GetComponent<SpaceBox.Ship>() is null )
+// Asteroids are static colliders now (no Rigidbody), so look them up by Mineable; take a big one.
+var rock = scene.GetAllComponents<SpaceBox.Mineable>().Where( m => m.GetComponent<SphereCollider>() is SphereCollider c && c.Radius * m.WorldScale.x > 100f )
 	.OrderBy( r => r.WorldPosition.Distance( ship.WorldPosition ) ).FirstOrDefault();
 if ( rock is not null )
 {
@@ -96,7 +97,10 @@ if ( rock is not null )
 	results["4 ship yaw change from impact (deg)"] = MathF.Round( MathF.Abs( MathX.DeltaDegrees( yaw0, ship.WorldRotation.Yaw() ) ), 1 );
 }
 
-// 5) Helm round trip.
+// 5) Helm round trip. Move to open space first: the home ship spawns inside the starter asteroid ring
+// (rocks 800-1,200 units out), and step 6's ~2,000-unit coast would ram one and read as an instant stop.
+ship.WorldPosition = new Vector3( -8000, 0, 0 ); ship.WorldRotation = Rotation.Identity; ship.SetMotion( Vector3.Zero, 0 );
+await Task.Delay( 100 );
 var helm = ship.GetComponentInChildren<SpaceBox.Helm>();
 ch.PlaceAt( helm.StandPoint );
 await Task.Delay( 100 );

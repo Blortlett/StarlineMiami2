@@ -56,12 +56,17 @@ r["4 craft pulse laser (too expensive)"] = pulse.TryCraft( inv );
 
 // 5) Remove the Smeltery: declined when full, refunded with room
 build.ScriptedCell = new Vector2( -110, 60 );
-int spare = inv.Add( SpaceBox.Items.Get( "items/gatling_rounds.item" ), 100000 );
+// "Full" must leave no room for the 5 Rock refund: fill the empty slots, then top up the part-full Rock stacks
+// (without the top-up the refund merges into the Rock stack and the removal succeeds).
+inv.Add( SpaceBox.Items.Get( "items/gatling_rounds.item" ), 100000 );
+int rockTopUp = inv.SpaceFor( rock );
+inv.Add( rock, rockTopUp );
 await Task.Delay( 60 );
 build.RemoveHere();
 await Task.Delay( 200 );
-r["5 remove with full inventory"] = $"pieces={interior.GetComponentsInChildren<SpaceBox.PlacedPiece>().Count()}";
+r["5 remove with full inventory"] = $"pieces={interior.GetComponentsInChildren<SpaceBox.PlacedPiece>().Count()} room for rock={inv.SpaceFor( rock )}";
 inv.Remove( SpaceBox.Items.Get( "items/gatling_rounds.item" ), inv.Count( SpaceBox.Items.Get( "items/gatling_rounds.item" ) ) );
+inv.Remove( rock, rockTopUp );
 int rockBefore = inv.Count( rock );
 build.RemoveHere();
 await Task.Delay( 200 );

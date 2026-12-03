@@ -76,7 +76,7 @@ The **numpad 5** admin key (`PlayerPilot.GiveAdminRock`, raw key `KP_5`, not an 
 |---|---|
 | `inventory.cs` | Stacking, overflow, exchanges declined when full, merge and swap, equip / swap / unequip, fuel loading |
 | `spacewalk_mining.cs` | Airlock out and in, tether limit, hand miner yield, a bolt hurting a spacewalker, pickup collection |
-| `build_craft.cs` | Placement rules, smelting, crafting, declines (too expensive), remove with refund |
+| `build_craft.cs` | Placement rules, smelting, crafting, declines (too expensive), removal declined with no room for the refund, removal refunded with room |
 | `ship_equipment.cs` | Stranded with no thrust → refuel → fly; mining laser 13 Rock in 3 s (about 5× the hand miner); ammo use |
 | `death_respawn.cs` | Both ways to die: ship lost, 60% of each stack scattered (singles 0 or 1), respawn with only the starter kit |
 | `npc_jobs.cs` | 2 police and 2 explorers; nobody fires in 20 s near the station; police stay on their ring; explorers travel; a destroyed explorer is replaced; NPC airlocks are locked from outside |
@@ -121,9 +121,34 @@ M6 of [plan-npc-life-boarding.md](plan-npc-life-boarding.md), as built (2026-12-
 - **Miners** (`MineJob`): any hit (from anyone but itself) → `Fleeing`: full speed 15,000 units away from the attacker, beam off, until 20 s after the last hit, then back to the claimed rock. Not boardable while fleeing.
 - **HUD:** red "WANTED m:ss" under the health bar on foot (`PlayerHud`) and in the ship panel while piloting (`FlightHud`).
 
+## Balance knobs
+
+The numbers to tune in play, as of the M7 pass (2026-12-03). Code defaults apply unless a prefab or scene overrides them. Item and recipe values go through `Tools/setup_items.py` (run it with only the changed keys); prefab and scene values go through the editor.
+
+| Knob | Value | Where |
+|---|---|---|
+| Police damage | Pulse Laser 7 per bolt × `EngageDamageScale` 0.4 = 2.8 per bolt | `AIPilot` default (`Code/Pilots/AIPilot.cs`); the police prefab doesn't override it. It also scales every AI weapon, including a miner's laser on ships |
+| Police bursts and aim | `BurstLength` 0.5–1.2 s, `BurstPause` 1.5–3.5 s, `FireCone` 18°, `AimError` 300, `FireRange` 6,825 | `AIPilot` defaults |
+| Police gun-run standoff | `ChaseDistance` 2,625 | `AIPilot` default |
+| Police chase range and give-up | Pursue inside `PoliceRange` 15,000 of the station; give up past 1.3× (`GiveUpRangeScale`) | `trade_station.prefab` (`PoliceStation`), `PatrolJob` default |
+| Patrol ring | `PatrolRadius` 6,000 ± `Jitter` 700 | `trade_station.prefab`, `PatrolJob` |
+| Wanted | `Duration` 180 s; crimes count inside `PoliceRange` 15,000 | `Wanted` default (`Code/Npc/Wanted.cs`), `trade_station.prefab` |
+| Miner flee | `FleeTime` 20 s after the last hit, `FleeDistance` 15,000 | `MineJob` defaults |
+| Captain | `MaxHealth` 60, `CaptainDamage` 8 per shot, `AimError` 40, `Rounds` 12 (never runs dry); bursts of 2–4 shots at `ShotInterval` 0.5 s, `BurstPause` 1–2 s, `ReactionTime` 0.8 s, `ReturnDelay` 4 s | `miner.prefab` (Captain object) + `CaptainBrain` defaults |
+| Pistol | 15 damage, 0.35 s, semi-auto, 900 range, 1.5° spread; recipe 8 Metal | `items/pistol.item`, `recipes/craft_pistol.recipe` |
+| Rifle | 10 damage, 0.1 s, automatic, 1,300 range, 3° spread; recipe 20 Metal | `items/rifle.item`, `recipes/craft_rifle.recipe` |
+| Small Rounds | 2 Metal → 30 rounds, stack 100 | `recipes/craft_small_rounds.recipe`, `items/small_rounds.item` |
+| Spawner | 2 police, 2 explorers, 3 miners; `RefillDelay` 30 s | `space.scene` (Game Manager `NpcSpawner`) |
+| Derelict despawn | 45 s out of view (`DerelictDespawnTime`; "in view" = a player within `WatchDistance` 9,000) | `NpcSpawner` default, `miner.prefab` (`Boardable`) |
+| Tether vs parking | `TetherLength` 1,500 from your airlock; a Prospector is ~1,400 long, so park within ~1,000 of its rear door | `PlayerCharacter` default (`player.prefab` doesn't override it) |
+
 ## Known gaps and honest notes
 
-- **Drag and drop isn't covered by the scripts:** they can't click the UI. The equip/move logic underneath is tested; the mouse handling needs you to try it.
+- **Drag and drop isn't covered by the scripts:** they can't click the UI. The equip/move logic underneath is tested; the mouse handling needs you to try it. That includes the **Cargo window** (hold ↔ inventory drag and drop); only Take All is scripted.
+- **Not covered by scripts, only by play:** the E toasts ("The captain won't let you", "Locked - this isn't your ship"), how the captain fight feels (pace, cover, accuracy), and the full loop by hand (craft a pistol → board → loot → sell → get Wanted → escape).
+- **Police shoot your parked ship while you're boarding:** their guns can't reach you inside a miner, so they shoot your empty home ship. If they destroy it, that counts as your death and also clears Wanted.
+- **`flight_metrics.cs` isn't in the regular run:** it needs the FlightSandbox start mode (a saved scene change).
+- **NPCs, boarding and Wanted aren't multiplayer-tested:** the host-authority shape is there, but all of it has only run with one player.
 - **Multiplayer isn't wired through yet:**
   - All item changes funnel through `PlayerInventory` / `ShipLoadout` / recipe methods, so moving them behind host-validated RPCs is a local change, but today they run on the owning client.
   - Asteroid depletion isn't synced between players (each client builds the field from the same seed).
