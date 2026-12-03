@@ -119,8 +119,23 @@ public partial class NpcCharacter : CharacterBase
 
 		RegenHealth();
 		if ( IsCaptain && !IsEva && Interior.IsValid() && Ship.IsValid() ) CaptainUpdate( Time.Delta );
+		else if ( IsHostile && !IsEva && Interior.IsValid() && Ship.IsValid() ) GangUpdate( Time.Delta );
 		if ( !IsEva && Interior.IsValid() ) LocalPosition = LocalPosition.WithZ( Interior.FloorHeight );
 		Animate();
+	}
+
+	// ───────────────────────────── Damage ─────────────────────────────
+
+	/// <summary>Gang members don't hurt each other (stray bursts in a crowded house).</summary>
+	protected override bool CanBeDamaged( GameObject attacker )
+	{
+		if ( IsHostile && attacker?.GetComponent<NpcCharacter>() is NpcCharacter n && n.IsHostile ) return false;
+		return base.CanBeDamaged( attacker );
+	}
+
+	protected override void OnDamaged( float amount, GameObject attacker )
+	{
+		if ( IsHostile ) GangHurt( attacker );
 	}
 
 	// ───────────────────────────── Death ─────────────────────────────
@@ -162,7 +177,7 @@ public partial class NpcCharacter : CharacterBase
 
 	protected override bool TakeRound( ItemDefinition ammo )
 	{
-		if ( IsCaptain ) return true;   // a captain never runs dry; its Rounds are what it drops
+		if ( IsCaptain || IsHostile ) return true;   // captains and gangs never run dry; their Rounds are what they drop
 		if ( Rounds <= 0 ) return false;
 		Rounds--;
 		return true;

@@ -1,0 +1,123 @@
+using System;
+
+namespace SpaceBox;
+
+/// <summary>
+/// One house in a station's housing ring, written by Tools/setup_station.py: its room centres and doorways, all in
+/// ship-local space (the station's Interior has an identity transform). Each doorway joins two rooms
+/// (<see cref="DoorRooms"/>, two per door; -1 = outside, the road or an alley). Quests put gangs in these, and the gang
+/// walks the house by going room centre → doorway → room centre (<see cref="Route"/>).
+/// </summary>
+[Title( "Station House" ), Category( "SpaceBox/Quests" ), Icon( "house" )]
+public class StationHouse : Component
+{
+	/// <summary>The ring hall it's in, e.g. "Ring NE".</summary>
+	[Property] public string Hall { get; set; }
+
+	/// <summary>House number within its hall.</summary>
+	[Property] public int Number { get; set; }
+
+	/// <summary>Middle of the house (ship-local).</summary>
+	[Property] public Vector3 Center { get; set; }
+
+	/// <summary>Centre of each room (ship-local).</summary>
+	[Property] public List<Vector3> Rooms { get; set; } = new();
+
+	/// <summary>Middle of each doorway (ship-local).</summary>
+	[Property] public List<Vector3> Doors { get; set; } = new();
+
+	/// <summary>The two rooms each door joins: door i joins DoorRooms[2i] and DoorRooms[2i+1]. -1 = outside.</summary>
+	[Property] public List<int> DoorRooms { get; set; } = new();
+
+	public const int Outside = -1;
+
+	public string DisplayName => $"{Hall} · House {Number}";
+
+	public Ship Ship => GetComponentInParent<Ship>();
+
+	/// <summary>Taken by an active quest (no two gangs in one house).</summary>
+	public bool Occupied { get; set; }
+
+	public Vector2 Center2 => new( Center.x, Center.y );
+	public Vector2 RoomPoint( int room ) => room >= 0 && room < Rooms.Count ? new Vector2( Rooms[room].x, Rooms[room].y ) : Center2;
+	public Vector2 DoorPoint( int door ) => new( Doors[door].x, Doors[door].y );
+
+	/// <summary>The room a ship-local point is in, or <see cref="Outside"/>. Rooms are cells of the house, so the nearest
+	/// centre is the room - as long as the point is within the house at all (tested against the room spread).</summary>
+	public int RoomAt( Vector2 p )
+	{
+		if ( Rooms.Count == 0 ) return Outside;
+		int best = Outside; float bestD = float.MaxValue;
+		for ( int i = 0; i < Rooms.Count; i++ )
+		{
+			float d = (RoomPoint( i ) - p).LengthSquared;
+			if ( d < bestD ) { bestD = d; best = i; }
+		}
+		return Contains( p ) ? best : Outside;
+	}
+
+	/// <summary>Roughly inside the house: within the box spanned by the doorways and room centres (they reach its walls).</summary>
+	public bool Contains( Vector2 p, float pad = 0f )
+	{
+		float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+		void Add( Vector3 v ) { minX = MathF.Min( minX, v.x ); minY = MathF.Min( minY, v.y ); maxX = MathF.Max( maxX, v.x ); maxY = MathF.Max( maxY, v.y ); }
+		for ( int i = 0; i < Doors.Count; i++ )
+			if ( DoorRooms.Count > 2 * i + 1 && DoorRooms[2 * i] != Outside && DoorRooms[2 * i + 1] != Outside ) Add( Doors[i] );
+		foreach ( var r in Rooms ) Add( r );
+		// Room centres sit half a room in from the outer walls; pad by a bit less than the smallest room's half side.
+		float grow = 150f + pad;
+		return p.x >= minX - grow && p.x <= maxX + grow && p.y >= minY - grow && p.y <= maxY + grow;
+	}
+
+	/// <summary>
+	/// Waypoints from room <paramref name="from"/> to room <paramref name="to"/> (either may be <see cref="Outside"/>):
+	/// the doorways to pass through, then the target room's centre (or, going outside, a point just out of the front door).
+	/// Breadth-first over the door graph; null if there's no way (shouldn't happen: every house is connected).
+	/// </summary>
+	public List<Vector2> Route( int from, int to )
+	{
+		var path = new List<Vector2>();
+		if ( from == to ) { if ( to != Outside ) path.Add( RoomPoint( to ) ); return path; }
+
+		// Nodes: rooms 0..n-1, and n = outside.
+		int n = Rooms.Count;
+		int Node( int room ) => room == Outside ? n : room;
+		var prevDoor = new int[n + 1];
+		var prevNode = new int[n + 1];
+		Array.Fill( prevDoor, -2 );
+		var queue = new Queue<int>();
+		queue.Enqueue( Node( from ) );
+		prevDoor[Node( from )] = -1;
+		while ( queue.Count > 0 )
+		{
+			int at = queue.Dequeue();
+			if ( at == Node( to ) ) break;
+			for ( int d = 0; d < Doors.Count && 2 * d + 1 < DoorRooms.Count; d++ )
+			{
+				int a = Node( DoorRooms[2 * d] ), b = Node( DoorRooms[2 * d + 1] );
+				int next = a == at ? b : b == at ? a : -1;
+				if ( next < 0 || prevDoor[next] != -2 ) continue;
+				prevDoor[next] = d; prevNode[next] = at;
+				queue.Enqueue( next );
+			}
+		}
+		if ( prevDoor[Node( to )] == -2 ) return null;
+
+		var doors = new List<int>();
+		for ( int at = Node( to ); prevDoor[at] >= 0; at = prevNode[at] ) doors.Add( prevDoor[at] );
+		doors.Reverse();
+		foreach ( var d in doors ) path.Add( DoorPoint( d ) );
+		if ( to != Outside ) path.Add( RoomPoint( to ) );
+		else if ( doors.Count > 0 )
+		{
+			// A step out past the doorway, away from the room we came through.
+			var door = DoorPoint( doors[^1] );
+			var away = (door - Center2).Normal;
+			path.Add( door + away * 120f );
+		}
+		return path;
+	}
+
+	/// <summary>Every house in a station (or any ship).</summary>
+	public static IEnumerable<StationHouse> In( Ship ship ) => ship.IsValid() ? ship.GetComponentsInChildren<StationHouse>( true ) : Enumerable.Empty<StationHouse>();
+}

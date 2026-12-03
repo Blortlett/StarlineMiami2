@@ -210,6 +210,122 @@
 			</div>
 		}
 
+		@if ( Character?.OpenQuestBoard is QuestBoard board )
+		{
+			<div class="quest-backdrop" onmousedown=@(() => CloseBoard()) onmouseover=@(() => BuildMode.MouseOverUi = true) onmouseout=@(() => BuildMode.MouseOverUi = false)>
+				<div class="quest-board" onmousedown=@((PanelEvent e) => e.StopPropagation())>
+					<div class="qb-head">
+						<div class="qb-title-wrap">
+							<div class="qb-kicker">MISSION BROKER · @(board.Station?.DisplayName ?? "Station")</div>
+							<div class="qb-title">QUEST BOARD</div>
+						</div>
+						<div class="qb-credits">@Inv.Credits.ToString( "N0" ) CR</div>
+						<div class="qb-close" onclick=@(() => CloseBoard())>✕</div>
+					</div>
+					<div class="qb-body">
+						<div class="qb-list">
+							@foreach ( var q in QuestCatalog.Listings )
+							{
+								var qq = q;
+								<div class="qb-card @(SelectedQuest == qq ? "selected" : "") @(qq.Available ? "" : "locked") @(Quests?.Current == qq ? "active" : "")" onclick=@(() => SelectedQuest = qq)>
+									<div class="qb-card-top">
+										<div class="qb-card-title">@qq.Title</div>
+										<div class="qb-card-pay">@qq.Payout.ToString( "N0" ) CR</div>
+									</div>
+									<div class="qb-card-sum">@qq.Summary</div>
+									<div class="qb-card-tags">
+										<div class="qb-tag">@qq.Location</div>
+										<div class="qb-tag diff-@qq.Difficulty.ToLower()">@qq.Difficulty</div>
+										@if ( Quests?.Current == qq ) { <div class="qb-tag on">ACTIVE</div> }
+										else if ( !qq.Available ) { <div class="qb-tag soon">COMING SOON</div> }
+									</div>
+								</div>
+							}
+						</div>
+						<div class="qb-detail">
+							@if ( SelectedQuest is QuestListing sel )
+							{
+								<div class="qb-d-title">@sel.Title</div>
+								<div class="qb-card-tags">
+									<div class="qb-tag">@sel.Location</div>
+									<div class="qb-tag diff-@sel.Difficulty.ToLower()">@sel.Difficulty</div>
+								</div>
+								<div class="qb-d-desc">@sel.Description</div>
+								<div class="qb-d-label">OBJECTIVES</div>
+								@foreach ( var o in sel.Objectives )
+								{
+									<div class="qb-d-obj">▸ @o</div>
+								}
+								@if ( Quests?.Current == sel && Quests.House is StationHouse h )
+								{
+									<div class="qb-d-label">TARGET</div>
+									<div class="qb-d-obj">@h.DisplayName · @Quests.Remaining of @Quests.Total left</div>
+								}
+								<div class="qb-spacer"></div>
+								<div class="qb-foot">
+									<div class="qb-pay">
+										<div class="qb-d-label">PAYOUT</div>
+										<div class="qb-pay-amt">@sel.Payout.ToString( "N0" ) CR</div>
+									</div>
+									@if ( Quests?.Current == sel )
+									{
+										<div class="qb-btn abandon" onclick=@(() => Quests.Abandon())>ABANDON</div>
+									}
+									else if ( !sel.Available )
+									{
+										<div class="qb-btn disabled">COMING SOON</div>
+									}
+									else if ( Quests?.Current is QuestListing other )
+									{
+										<div class="qb-btn disabled">FINISH "@other.Title" FIRST</div>
+									}
+									else
+									{
+										<div class="qb-btn accept" onclick=@(() => board.Accept( Character, sel ))>ACCEPT</div>
+									}
+								</div>
+							}
+							else
+							{
+								<div class="qb-empty">
+									<div class="qb-empty-icon">◎</div>
+									<div>Select a contract to see the details</div>
+								</div>
+							}
+						</div>
+					</div>
+				</div>
+			</div>
+		}
+
+		@if ( Quests?.Current is QuestListing aq )
+		{
+			<div class="quest-tracker">
+				<div class="qt-kicker">QUEST</div>
+				<div class="qt-title">@aq.Title</div>
+				@if ( Quests.House is StationHouse th )
+				{
+					<div class="qt-line">@th.DisplayName</div>
+					<div class="qt-line">Gang members left: <span class="qt-num">@Quests.Remaining / @Quests.Total</span></div>
+					<div class="qt-pips">
+						@for ( int i = 0; i < Quests.Total; i++ )
+						{
+							<div class="qt-pip @(i < Quests.Remaining ? "alive" : "dead")"></div>
+						}
+					</div>
+				}
+				<div class="qt-pay">Reward @aq.Payout.ToString( "N0" ) CR</div>
+			</div>
+		}
+
+		@if ( MarkerPos is Vector2 mp )
+		{
+			<div class="quest-marker @(MarkerClamped ? "edge" : "")" style="left: @(mp.x)px; top: @(mp.y)px;">
+				<div class="qm-diamond" style="transform: rotate(@(MarkerClamped ? MarkerAngle : 45)deg);"></div>
+				<div class="qm-dist">@MarkerDistance</div>
+			</div>
+		}
+
 		@if ( Hovered is ItemDefinition hov && Inv.IsOpen && DraggedItem is null )
 		{
 			<div class="tooltip" style="left: @(MousePanel.x + 18)px; top: @(MousePanel.y - 10)px;">
@@ -342,6 +458,53 @@
 		a.TransferSlot( from, b );
 	}
 
+	// ── Quest board and tracker.
+
+	QuestLog Quests => QuestLog.Local;
+	QuestListing SelectedQuest;
+
+	void CloseBoard()
+	{
+		if ( Character is PlayerCharacter c ) c.OpenQuestBoard = null;
+		BuildMode.MouseOverUi = false;
+	}
+
+	/// <summary>World position of the active quest's target (the gang's house), or null.</summary>
+	Vector3? QuestTarget => Quests?.House is StationHouse h && h.IsValid() && h.Ship.IsValid() ? h.Ship.WorldTransform.PointToWorld( h.Center ) : null;
+
+	Vector2? MarkerPos;
+	bool MarkerClamped;
+	float MarkerAngle;
+	string MarkerDistance;
+
+	/// <summary>Place the target marker: over the house when it's on screen, else pinned to the screen edge pointing at it.
+	/// Hidden once you're inside the house.</summary>
+	void UpdateMarker()
+	{
+		MarkerPos = null;
+		var cam = Scene.Camera;
+		if ( QuestTarget is not Vector3 world || !cam.IsValid() || Character is not PlayerCharacter me ) return;
+		var house = Quests.House;
+		if ( me.Ship == house.Ship && !me.IsEva && house.Contains( new Vector2( me.LocalPosition.x, me.LocalPosition.y ) ) ) return;
+
+		var screen = Screen.Size;
+		var px = cam.PointToScreenPixels( world );
+		var centre = screen * 0.5f;
+		float margin = 48f;
+		var d = px - centre;
+		MarkerClamped = px.x < margin || px.y < margin || px.x > screen.x - margin || px.y > screen.y - margin;
+		if ( MarkerClamped && d.Length > 0.01f )
+		{
+			float sx = (centre.x - margin) / MathF.Max( 0.01f, MathF.Abs( d.x ) );
+			float sy = (centre.y - margin) / MathF.Max( 0.01f, MathF.Abs( d.y ) );
+			px = centre + d * MathF.Min( sx, sy );
+			MarkerAngle = MathF.Atan2( d.y, d.x ).RadianToDegree() - 45f;   // the chevron (right + bottom borders) points at it
+		}
+		MarkerPos = px * Panel.ScaleFromScreen;
+		float metres = me.WorldPosition.WithZ( 0 ).Distance( world.WithZ( 0 ) ) * 0.0254f;
+		MarkerDistance = metres >= 1000f ? $"{metres / 1000f:0.0} km" : $"{metres:0} m";
+	}
+
 	IEnumerable<ItemDefinition> Sellable() => Inv.Slots.Where( x => x?.Item is not null && x.Item.SellPrice > 0 ).Select( x => x.Item ).Distinct();
 
 	string Cost( RecipeDefinition r ) => string.Join( "  ", r.Inputs.Where( i => i.Item is not null )
@@ -349,6 +512,7 @@
 
 	protected override void OnUpdate()
 	{
+		UpdateMarker();
 		// Closing the inventory (or the ship panel going away) drops whatever was held back where it was.
 		if ( Held is not null && (Inv?.IsOpen != true || (Held.Kind is SlotKind.Weapon or SlotKind.Fuel && ShipSlots is null) || (Held.Kind == SlotKind.Cargo && Cargo is null)) ) Held = null;
 	}
@@ -370,6 +534,7 @@
 		hash = HashCode.Combine( hash, Character?.Build?.IsActive, Character?.Build?.Selected, Character?.Build?.Blocked, Character?.OpenBench, Character?.OpenTrader );
 		hash = HashCode.Combine( hash, Cargo, Cargo?.Version, FightingCaptain, FightingCaptain?.Health.CeilToInt() );
 		hash = HashCode.Combine( hash, Wanted.Local?.IsWanted, Wanted.Local?.WantedFor.CeilToInt() );
+		hash = HashCode.Combine( hash, Character?.OpenQuestBoard, SelectedQuest, Quests?.Version, Quests?.Remaining, MarkerPos?.x.FloorToInt(), MarkerPos?.y.FloorToInt(), MarkerDistance );
 		if ( DraggedItem is not null || (Inv?.IsOpen == true && Hovered is not null) ) hash = HashCode.Combine( hash, Mouse.Position );
 		return hash;
 	}

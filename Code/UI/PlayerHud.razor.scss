@@ -228,3 +228,175 @@ ItemIcon {
 		label { position: relative; font-size: 10px; font-weight: 700; padding-left: 6px; text-shadow: 0 1px 2px black; }
 	}
 }
+
+/* ── Quest board: a dimmed backdrop (click it to close) with the board centred on it. */
+.quest-backdrop {
+	position: absolute;
+	top: 0; left: 0; right: 0; bottom: 0;
+	background-color: rgba(0, 0, 0, 0.62);
+	backdrop-filter: blur(3px);
+	justify-content: center;
+	align-items: center;
+	pointer-events: all;
+}
+
+.quest-board {
+	width: 920px;
+	height: 540px;
+	flex-direction: column;
+	background: linear-gradient(to bottom, rgba(22, 27, 36, 0.97), rgba(12, 15, 21, 0.97));
+	border: 1px solid rgba(140, 190, 255, 0.25);
+	border-radius: 10px;
+	box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+	overflow: hidden;
+}
+
+.qb-head {
+	flex-direction: row;
+	align-items: center;
+	padding: 18px 22px 14px 26px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+	background-color: rgba(255, 255, 255, 0.03);
+	.qb-title-wrap { flex-direction: column; flex-grow: 1; }
+	.qb-kicker { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: #7fb4ff; opacity: 0.8; }
+	.qb-title { font-size: 30px; font-weight: 800; letter-spacing: 4px; color: white; }
+	.qb-credits { font-size: 16px; font-weight: 800; color: #ffd54a; margin-right: 18px; }
+	.qb-close {
+		width: 34px; height: 34px;
+		justify-content: center; align-items: center;
+		font-size: 18px; font-weight: 700;
+		border-radius: 6px;
+		color: rgba(255, 255, 255, 0.7);
+		background-color: rgba(255, 255, 255, 0.06);
+		cursor: pointer;
+		&:hover { background-color: #c8423a; color: white; }
+	}
+}
+
+.qb-body { flex-direction: row; flex-grow: 1; }
+
+.qb-list {
+	width: 380px;
+	flex-direction: column;
+	gap: 10px;
+	padding: 16px;
+	border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.qb-card {
+	flex-direction: column;
+	gap: 5px;
+	padding: 12px 14px;
+	border-radius: 7px;
+	background-color: rgba(255, 255, 255, 0.04);
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	border-left: 3px solid rgba(127, 180, 255, 0.5);
+	cursor: pointer;
+	&:hover { background-color: rgba(127, 180, 255, 0.10); border-color: rgba(127, 180, 255, 0.4); }
+	&.selected { background-color: rgba(127, 180, 255, 0.16); border-color: #7fb4ff; }
+	&.active { border-left-color: #3ddc84; }
+	&.locked { opacity: 0.55; border-left-color: rgba(255, 255, 255, 0.2); }
+	.qb-card-top { flex-direction: row; justify-content: space-between; align-items: center; }
+	.qb-card-title { font-size: 15px; font-weight: 800; }
+	.qb-card-pay { font-size: 14px; font-weight: 800; color: #ffd54a; }
+	.qb-card-sum { font-size: 12px; opacity: 0.7; }
+}
+
+.qb-card-tags {
+	flex-direction: row;
+	gap: 6px;
+	.qb-tag {
+		font-size: 10px; font-weight: 700; letter-spacing: 1px;
+		padding: 2px 7px;
+		border-radius: 3px;
+		background-color: rgba(255, 255, 255, 0.08);
+		color: rgba(255, 255, 255, 0.75);
+		&.diff-easy { color: #8be38b; }
+		&.diff-medium { color: #ffcf5a; }
+		&.diff-hard { color: #ff7a6e; }
+		&.on { background-color: rgba(61, 220, 132, 0.2); color: #3ddc84; }
+		&.soon { background-color: rgba(255, 255, 255, 0.05); color: rgba(255, 255, 255, 0.5); }
+	}
+}
+
+.qb-detail {
+	flex-grow: 1;
+	flex-direction: column;
+	gap: 8px;
+	padding: 22px 26px;
+	.qb-d-title { font-size: 26px; font-weight: 800; }
+	.qb-d-desc { font-size: 14px; line-height: 21px; opacity: 0.85; margin-top: 6px; }
+	.qb-d-label { font-size: 10px; font-weight: 800; letter-spacing: 2px; color: #7fb4ff; margin-top: 10px; }
+	.qb-d-obj { font-size: 13px; opacity: 0.9; }
+	.qb-spacer { flex-grow: 1; }
+}
+
+.qb-foot {
+	flex-direction: row;
+	justify-content: space-between;
+	align-items: flex-end;
+	padding-top: 14px;
+	border-top: 1px solid rgba(255, 255, 255, 0.08);
+	.qb-pay { flex-direction: column; }
+	.qb-pay-amt { font-size: 30px; font-weight: 800; color: #ffd54a; }
+}
+
+.qb-btn {
+	padding: 12px 34px;
+	border-radius: 6px;
+	font-size: 15px; font-weight: 800; letter-spacing: 2px;
+	cursor: pointer;
+	&.accept { background-color: #2fb36a; color: white; border: 2px solid #46d986; &:hover { background-color: #3ddc84; } }
+	&.abandon { background-color: rgba(200, 66, 58, 0.25); color: #ff8a80; border: 2px solid #c8423a; &:hover { background-color: #c8423a; color: white; } }
+	&.disabled { background-color: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.4); border: 2px solid rgba(255, 255, 255, 0.1); cursor: default; font-size: 12px; }
+}
+
+.qb-empty {
+	flex-grow: 1;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	gap: 8px;
+	font-size: 14px;
+	color: rgba(255, 255, 255, 0.35);
+	.qb-empty-icon { font-size: 44px; }
+}
+
+/* ── Quest tracker (top right; the controls hint owns the top left) and the target marker. */
+.quest-tracker {
+	position: absolute;
+	right: 24px; top: 24px;
+	width: 260px;
+	flex-direction: column;
+	gap: 3px;
+	padding: 10px 14px;
+	background-color: rgba(0, 0, 0, 0.55);
+	border-left: 3px solid #ffb43d;
+	border-radius: 4px;
+	.qt-kicker { font-size: 10px; font-weight: 800; letter-spacing: 2px; color: #ffb43d; }
+	.qt-title { font-size: 15px; font-weight: 800; }
+	.qt-line { font-size: 12px; opacity: 0.85; }
+	.qt-num { font-weight: 800; color: #ff7a6e; }
+	.qt-pay { font-size: 11px; color: #ffd54a; margin-top: 2px; }
+	.qt-pips { flex-direction: row; gap: 4px; margin-top: 3px; }
+	.qt-pip {
+		width: 16px; height: 6px; border-radius: 2px;
+		&.alive { background-color: #e2524a; }
+		&.dead { background-color: rgba(255, 255, 255, 0.15); }
+	}
+}
+
+.quest-marker {
+	position: absolute;
+	flex-direction: column;
+	align-items: center;
+	transform: translate(-50% -50%);
+	pointer-events: none;
+	.qm-diamond {
+		width: 18px; height: 18px;
+		border: 3px solid #ffb43d;
+		background-color: rgba(255, 180, 61, 0.25);
+	}
+	.qm-dist { font-size: 12px; font-weight: 800; color: #ffb43d; text-shadow: 0 1px 3px black; margin-top: 6px; }
+	&.edge .qm-diamond { border-top-color: transparent; border-left-color: transparent; background-color: transparent; }
+}

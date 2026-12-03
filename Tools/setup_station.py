@@ -16,7 +16,7 @@ The model is raised so the flight plane (z 0) runs through the ring band: ships 
 floor (z -400). The hull collider is built from pieces (hub cylinder, spoke boxes, ring segments) with a gap at each
 dock's mouth, so ships can fly in but not through the ring anywhere else.
 
-Station-local axes: +X forward, +Y left; angles are yaw, counter-clockwise from +X. Only the trader does anything yet.
+Station-local axes: +X forward, +Y left; angles are yaw, counter-clockwise from +X. The trader sells; the mission broker hands out quests.
 
 Usage (editor open):  python Tools/setup_station.py
 """
@@ -286,6 +286,8 @@ def housing(name, mid, rng):
     block = (hi - lo - 2 * alley) / 3
     house_no = 0
     prev_tint = None
+    houses = []
+    cur = None      # the house being split: its rooms (a0, a1, r0, r1) and doors, for the StationHouse tag
 
     def split(a0, a1, r0, r1, doors, levels, tint):
         """Split a house rectangle into rooms with a door in every new wall. doors: ('a', angle) on arc walls and
@@ -301,6 +303,7 @@ def housing(name, mid, rng):
                 if any(k == 'a' and abs(math.radians(at - p)) * rm < clear for k, p in doors): continue
                 d = rng.uniform(r0 + DOOR / 2 + 50, r1 - DOOR / 2 - 50)
                 w.radial(at, r0, r1, [d])
+                cur["doors"].append(("r", at, d))
                 split(a0, at, r0, r1, [x for x in doors if x[0] == 'r' or x[1] < at] + [('r', d)], levels - 1, tint)
                 split(at, a1, r0, r1, [x for x in doors if x[0] == 'r' or x[1] > at] + [('r', d)], levels - 1, tint)
                 return
@@ -310,10 +313,12 @@ def housing(name, mid, rng):
                 half = math.degrees((DOOR / 2 + 50) / at)
                 d = rng.uniform(a0 + half, a1 - half)
                 w.arc(at, a0, a1, [d])
+                cur["doors"].append(("a", d, at))
                 split(a0, a1, r0, at, [x for x in doors if x[0] == 'a' or x[1] < at] + [('a', d)], levels - 1, tint)
                 split(a0, a1, at, r1, [x for x in doors if x[0] == 'a' or x[1] > at] + [('a', d)], levels - 1, tint)
                 return
         # A room: a tinted floor tile (a box on the chord: the curve's bulge over a room is a few units).
+        cur["rooms"].append((a0, a1, r0, r1))
         x, y = polar((a0 + a1) / 2, rm, 0)
         floors.append(ibox(f"{name} Room {len(floors)}", "Floor", x, y, (a0 + a1) / 2, depth - T,
                            2 * rm * math.sin(math.radians(a1 - a0) / 2) - T, color=tint, z=FLOOR - 3))
@@ -342,17 +347,58 @@ def housing(name, mid, rng):
                     if abs(math.radians(other - front[0])) * road > 400: front.append(other)
                 road_doors += front
                 doors = [('a', f) for f in front]
+                cur = {"rooms": [], "doors": [], "no": house_no, "row": row, "road": road, "box": (a0, a1, r0, r1),
+                       "front": list(front), "side": []}
                 # A house at a block's end may also open onto the alley (or the entry space by the dock).
                 for edge, first in ((a0, i == 0), (a1, i == len(cuts) - 2)):
                     if first and rng.random() < 0.5:
                         d = rng.uniform(r0 + DOOR / 2 + 50, r1 - DOOR / 2 - 50)
                         end_doors[edge] = d; doors.append(('r', d))
+                        cur["side"].append((edge, d))
                 split(a0, a1, r0, r1, doors, rng.choice((1, 2, 2)), tint)
+                houses.append(house_tag(name, cur))
                 if 0 < i: w.radial(a0, r0, r1)       # party wall
             w.arc(road, b0, b1, road_doors)          # the block's road-side wall
             for edge in (b0, b1):                    # block ends
                 w.radial(edge, r0, r1, [end_doors[edge]] if edge in end_doors else [])
-    return w.out + floors
+    return w.out + floors + houses
+
+
+def house_tag(hall, h):
+    """A SpaceBox.StationHouse marker for one house: its room centres, and every doorway with the two rooms it joins
+    (-1 = outside: the road or an alley). All station-local (= ship-local). Missions put gangs in these."""
+    rooms = h["rooms"]
+
+    def room_at(a, r):
+        for i, (a0, a1, r0, r1) in enumerate(rooms):
+            if a0 <= a <= a1 and r0 <= r <= r1: return i
+        return -1
+
+    def eps(r): return math.degrees(40 / r)     # 40 units either side of a wall, as an angle at radius r
+
+    doors, links = [], []
+    for kind, p, q in h["doors"]:
+        if kind == "r":     # radial wall at angle p, doorway at radius q
+            doors.append(polar(p, q, 0)); links += [room_at(p - eps(q), q), room_at(p + eps(q), q)]
+        else:               # arc wall at radius q, doorway at angle p
+            doors.append(polar(p, q, 0)); links += [room_at(p, q - 40), room_at(p, q + 40)]
+    road = h["road"]
+    inward = -40 if h["row"] == 0 else 40       # from the road-side wall into the house
+    for f in h["front"]:
+        doors.append(polar(f, road, 0)); links += [room_at(f, road + inward), -1]
+    a0, a1, _, _ = h["box"]
+    for edge, d in h["side"]:
+        inside = edge + eps(d) if edge == a0 else edge - eps(d)
+        doors.append(polar(edge, d, 0)); links += [room_at(inside, d), -1]
+
+    def v(xy): return f"{xy[0]:.1f},{xy[1]:.1f},{FLOOR}"
+    a0, a1, r0, r1 = h["box"]
+    centre = polar((a0 + a1) / 2, (r0 + r1) / 2, 0)
+    name = f"{hall} House {h['no']}"
+    return go(name, [{"__type": "SpaceBox.StationHouse", "__guid": g(name + "/house"), "__enabled": True,
+                      "Hall": hall, "Number": h["no"], "Center": v(centre),
+                      "Rooms": [v(polar((r[0] + r[1]) / 2, (r[2] + r[3]) / 2, 0)) for r in rooms],
+                      "Doors": [v(d) for d in doors], "DoorRooms": links}])
 
 
 for mid, name in RING_NAMES.items():
@@ -383,6 +429,19 @@ kids += [
         {"__type": "Sandbox.SkinnedModelRenderer", "__guid": g("trader/m"), "__enabled": True,
          "Model": "models/citizen/citizen.vmdl", "BodyGroups": 18446744073709551615, "RenderType": "On", "Tint": "1,1,1,1"},
     ], pos=f"{tx:.1f},{ty:.1f},{FLOOR}", rot=yaw_rot(tq + 180)),
+]
+
+# ── Mission broker: the same counter set-up in the Missions room's far corner. E opens the quest board.
+mq = 45
+cx, cy = polar(mq, 1975, 0)
+tx, ty = polar(mq, 2045, 0)
+kids += [
+    ibox("Mission Counter", "Wall", cx, cy, mq, 30, 320, 60),
+    go("Mission Broker", [
+        {"__type": "SpaceBox.QuestBoard", "__guid": g("missions/q"), "__enabled": True, "Prompt": "Missions", "Range": 150},
+        {"__type": "Sandbox.SkinnedModelRenderer", "__guid": g("missions/m"), "__enabled": True,
+         "Model": "models/citizen/citizen.vmdl", "BodyGroups": 18446744073709551615, "RenderType": "On", "Tint": "0.85,0.6,0.55,1"},
+    ], pos=f"{tx:.1f},{ty:.1f},{FLOOR}", rot=yaw_rot(mq + 180)),
 ]
 
 interior = go("Interior", [{"__type": "SpaceBox.ShipInterior", "__guid": g("interior/si"), "__enabled": True,

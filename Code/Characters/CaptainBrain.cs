@@ -52,7 +52,7 @@ public partial class NpcCharacter
 	/// <summary>Who the captain is fighting (a player aboard), if anyone.</summary>
 	public PlayerCharacter Target { get; private set; }
 
-	public override float HandWeaponDamage( ItemDefinition gun ) => IsCaptain ? CaptainDamage : gun.Damage;
+	public override float HandWeaponDamage( ItemDefinition gun ) => IsCaptain ? CaptainDamage : IsHostile ? gun.Damage * GangDamageScale : gun.Damage;
 
 	TimeSince _sinceTarget;
 	TimeUntil _nextBurst;

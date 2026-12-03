@@ -38,6 +38,9 @@ public class PlayerCharacter : CharacterBase
 	/// <summary>Trader whose window is open.</summary>
 	public Trader OpenTrader { get; set; }
 
+	/// <summary>Mission broker whose quest board is open.</summary>
+	public QuestBoard OpenQuestBoard { get; set; }
+
 	/// <summary>Smeltery / Crafting Station whose window is open.</summary>
 	public CraftingBench OpenBench { get; set; }
 
@@ -147,7 +150,7 @@ public class PlayerCharacter : CharacterBase
 		var outside = airlock.OutsidePoint;
 		var leaving = airlock.Ship;
 		Interior.SetLocalViewInside( false );
-		OpenTrader = null; OpenBench = null; OpenCargo = null;
+		OpenTrader = null; OpenBench = null; OpenCargo = null; OpenQuestBoard = null;
 
 		// Outside, you belong to (and are tethered to) your own ship.
 		var home = Player?.HomeShip;
@@ -187,7 +190,7 @@ public class PlayerCharacter : CharacterBase
 		var interior = ship.IsValid() ? ship.GetComponentInChildren<ShipInterior>() : null;
 		if ( !interior.IsValid() ) return;
 		if ( Interior.IsValid() && !IsProxy ) Interior.SetLocalViewInside( false );
-		OpenTrader = null; OpenBench = null; OpenCargo = null;
+		OpenTrader = null; OpenBench = null; OpenCargo = null; OpenQuestBoard = null;
 		IsEva = false;
 		EvaVelocity = Vector3.Zero;
 		Ship = ship; Interior = interior;
@@ -210,7 +213,7 @@ public class PlayerCharacter : CharacterBase
 	public void OpenCargoHold( CargoHold hold )
 	{
 		OpenCargo = hold;
-		OpenBench = null; OpenTrader = null;
+		OpenBench = null; OpenTrader = null; OpenQuestBoard = null;
 		if ( Player?.Inventory is PlayerInventory inv ) inv.IsOpen = true;
 	}
 
@@ -262,7 +265,7 @@ public class PlayerCharacter : CharacterBase
 		else Move( dt );
 
 		// Don't spin around following the mouse while it's busy in the inventory.
-		if ( inv?.IsOpen != true ) Aim();
+		if ( inv?.IsOpen != true && OpenQuestBoard is null ) Aim();
 		FindFocus();
 
 		if ( Focus.IsValid() && InputActions.Pressed( "Use", "e" ) )
@@ -276,10 +279,12 @@ public class PlayerCharacter : CharacterBase
 			|| (new Vector2( Interior.ToShipLocal( it.GameObject ).Position.x, Interior.ToShipLocal( it.GameObject ).Position.y ) - new Vector2( LocalPosition.x, LocalPosition.y )).Length > it.Range * 1.6f;
 		if ( OpenBench is not null && TooFar( OpenBench ) ) OpenBench = null;
 		if ( OpenTrader is not null && TooFar( OpenTrader ) ) OpenTrader = null;
+		if ( OpenQuestBoard is not null && (TooFar( OpenQuestBoard ) || inv?.IsOpen == true) ) OpenQuestBoard = null;
+		if ( OpenQuestBoard is not null && Input.EscapePressed ) { Input.EscapePressed = false; OpenQuestBoard = null; }
 		// The Cargo window also goes with the inventory (Tab).
 		if ( OpenCargo is not null && (TooFar( OpenCargo ) || inv?.IsOpen != true || !OpenCargo.CanOpen( this )) ) OpenCargo = null;
 
-		if ( Build?.IsActive != true ) UseHeldItem( dt );
+		if ( Build?.IsActive != true && OpenQuestBoard is null ) UseHeldItem( dt );
 		Animate();
 	}
 
