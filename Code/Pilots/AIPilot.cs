@@ -48,17 +48,18 @@ public class AIPilot : ShipPilot
 	/// <summary>How far ahead (seconds of travel) to look for asteroids in our path.</summary>
 	[Property, Group( "Avoidance" )] public float RockLookAhead { get; set; } = 1.5f;
 
-	// ── Combat: only while engaged. Intermittent bursts from fire group 1, a bit wobbly, softened damage.
+	// ── Combat: only while engaged (police chasing a Wanted player). Intermittent bursts from fire group 1, a bit
+	// wobbly, softened damage: a threat you can run from, not a death sentence. Tuned in M6; balance in M7.
 
 	[Property, Group( "Combat" )] public float FireRange { get; set; } = 6825f;
 	/// <summary>Only shoot when the target is within this many degrees of the nose.</summary>
-	[Property, Group( "Combat" )] public float FireCone { get; set; } = 15f;
-	[Property, Group( "Combat" )] public RangedFloat BurstLength { get; set; } = new( 0.4f, 1.0f );
-	[Property, Group( "Combat" )] public RangedFloat BurstPause { get; set; } = new( 2f, 5f );
+	[Property, Group( "Combat" )] public float FireCone { get; set; } = 18f;
+	[Property, Group( "Combat" )] public RangedFloat BurstLength { get; set; } = new( 0.5f, 1.2f );
+	[Property, Group( "Combat" )] public RangedFloat BurstPause { get; set; } = new( 1.5f, 3.5f );
 	/// <summary>How far (units) the AI's aim wanders off the target.</summary>
-	[Property, Group( "Combat" )] public float AimError { get; set; } = 370f;
+	[Property, Group( "Combat" )] public float AimError { get; set; } = 300f;
 	/// <summary>Multiplier on this AI's weapon damage.</summary>
-	[Property, Group( "Combat" ), Range( 0, 1 )] public float EngageDamageScale { get; set; } = 0.25f;
+	[Property, Group( "Combat" ), Range( 0, 1 )] public float EngageDamageScale { get; set; } = 0.4f;
 
 	public override float DamageScale => EngageDamageScale;
 
@@ -132,7 +133,7 @@ public class AIPilot : ShipPilot
 	}
 
 	TimeUntil _burstEnds;
-	TimeUntil _nextBurst = 2f;
+	TimeUntil _nextBurst = 1f;
 	readonly float _wobbleSeed = Random.Shared.Float( 0f, 100f );
 
 	/// <summary>
@@ -402,7 +403,8 @@ public class AIPilot : ShipPilot
 			float radius = other.IsStatic
 				? other.Radius + ship.Radius * AvoidRadiusScale
 				: (ship.Radius + other.Radius) * AvoidRadiusScale;
-			if ( other.Pilot is PlayerPilot ) radius *= PlayerSpaceScale;
+			// Extra room around players - except the one we're chasing down, or we'd never get within gun range.
+			if ( other.Pilot is PlayerPilot && other != EngageTarget ) radius *= PlayerSpaceScale;
 
 			var otherPos = other.WorldPosition.WithZ( 0 );
 			var otherFuture = otherPos + other.Velocity * LookAheadTime;

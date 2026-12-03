@@ -57,6 +57,7 @@ public class PlayerPilot : ShipPilot
 		if ( IsProxy ) return;
 
 		Local = this;
+		Components.GetOrCreate<Wanted>();
 
 		if ( Ship.IsValid() || ShipPrefabs.Count == 0 ) return;
 
@@ -86,6 +87,10 @@ public class PlayerPilot : ShipPilot
 		// Tab: inventory (on foot or piloting).
 		if ( Inventory is not null && InputActions.Pressed( "Inventory", "tab" ) )
 			Inventory.IsOpen = !Inventory.IsOpen;
+
+		// Admin, editor only: numpad 5 fills your bag with Rock (top-row 5 is hotbar slot 5).
+		if ( Game.IsEditor && Input.Keyboard.Pressed( AdminRockKey ) )
+			GiveAdminRock();
 
 		if ( !Ship.IsValid() ) { AimPoint = null; return; }
 
@@ -126,6 +131,24 @@ public class PlayerPilot : ShipPilot
 		}
 
 		return input;
+	}
+
+	// ───────────────────────────── Admin ─────────────────────────────
+
+	/// <summary>Keyboard key for <see cref="GiveAdminRock"/>: numpad 5.</summary>
+	public const string AdminRockKey = "KP_5";
+
+	/// <summary>Admin / playtest shortcut (numpad 5, editor only): add up to <paramref name="amount"/> Rock, as much as
+	/// the bag has room for, and toast it. Returns how many were added.</summary>
+	public int GiveAdminRock( int amount = 500 )
+	{
+		var inv = Inventory;
+		if ( inv is null ) return 0;
+		int n = Math.Min( amount, inv.SpaceFor( Items.Rock ) );
+		if ( n <= 0 ) { Toast.Warn( "Admin: no room for Rock" ); return 0; }
+		inv.Add( Items.Rock, n );
+		Toast.Show( $"Admin: +{n} Rock" );
+		return n;
 	}
 
 	// ───────────────────────────── Walkable mode ─────────────────────────────
@@ -259,7 +282,8 @@ public class PlayerPilot : ShipPilot
 	TimeUntil _respawnAt;
 
 	/// <summary>
-	/// Player death (ship destroyed, or killed on a spacewalk). The ship is lost for good; of everything you
+	/// Player death (ship destroyed, or killed on a spacewalk - which also loses the ship). Clears <see cref="Wanted"/>.
+	/// The ship is lost for good; of everything you
 	/// carried - and everything fitted to the ship - 40% is destroyed and the rest scatters as pickups
 	/// where you died (<see cref="CargoLoss"/>). You respawn in a
 	/// fresh starter ship with the starter kit after <see cref="RespawnDelay"/>.
@@ -270,6 +294,9 @@ public class PlayerPilot : ShipPilot
 		if ( IsDead || IsProxy ) return;
 		IsDead = true;
 		_respawnAt = RespawnDelay;
+
+		// Losing the home ship (and the loot) is what wipes the slate: you start over clean. A knock-out doesn't.
+		GetComponent<Wanted>()?.Clear();
 
 		var ship = HomeShip;
 		var ch = Character;

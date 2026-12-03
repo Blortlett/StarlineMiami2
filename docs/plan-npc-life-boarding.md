@@ -1,6 +1,6 @@
 # Plan: NPC life, on-foot guns and boarding
 
-**Status:** approved (2026-12-03). **M1 to M5 built** (2026-12-03); run the rest in order, M6 next. M5 as built: [meta-game.md#boarding](meta-game.md#boarding).
+**Status:** approved (2026-12-03). **M1 to M6 built** (2026-12-03); M7 (regression and balance) next. M5 as built: [meta-game.md#boarding](meta-game.md#boarding); M6: [meta-game.md#wanted-and-police](meta-game.md#wanted-and-police).
 **Builds on:** the meta game ([meta-game.md](meta-game.md), [plan-meta-game.md](plan-meta-game.md)), walkable ships ([walking.md](walking.md)), weapons ([weapons.md](weapons.md)), the AI pilot ([architecture.md](architecture.md#aipilot-aipilotcs)).
 
 ## The goal
@@ -41,7 +41,7 @@ Make the sector feel lived-in instead of hostile, and give the player a reason t
 | Line of sight inside | Interior walls aren't colliders ([why](walking.md#why-walls-are-local-space-maths-not-physics)), so hand-weapon shots inside a ship are tested against the **2D wall rectangles** in ship space |
 | Killed aboard an NPC ship | **Softer than death:** you're knocked out and wake up in your own ship at its spawn point at full health. **What you carried goes into that ship's hold** (whatever doesn't fit floats outside it). Your ship and fitted modules are untouched. The captain heals, goes back to the helm and resumes mining, with your stuff aboard |
 | Player leaves mid-fight | If the captain is still alive when you leave, they return to the helm after a few seconds and resume |
-| Police / Wanted | A single **Wanted** flag. Damaging a non-police NPC ship or its crew **within police range of the station** (a radius on the station, about 15,000 units) makes you Wanted for **3 minutes**. Any new crime restarts the timer. **Attacking police anywhere** also counts. Dying clears it. While you're Wanted, police leave their patrol to chase you and shoot. Out of range, nobody sees the crime |
+| Police / Wanted | A single **Wanted** flag. Damaging a non-police NPC ship or its crew **within police range of the station** (a radius on the station, about 15,000 units) makes you Wanted for **3 minutes**. Any new crime restarts the timer. **Attacking police anywhere** also counts. **It clears only when your home ship is destroyed** and you start over in a new one (that's when you lose the ship and its loot), or when the timer runs out. Being knocked out aboard an NPC ship doesn't clear it (nor would dying on a spacewalk with the home ship intact, but today a spacewalk death loses the ship too). Paying to reduce it comes later. While you're Wanted, police leave their patrol to chase you and shoot. Out of range, nobody sees the crime |
 | Miners under attack | A miner that takes damage stops mining and **flees** (it's unarmed). If it's within police range, that's a crime, which brings the police |
 | Hostiles | **None this pass.** Police (when you're Wanted) are the only NPCs that shoot you. Pirates come with A-life |
 | Ship combat now | Blowing up miners for cargo (quick but lossy), and fighting police when you're Wanted |
@@ -181,7 +181,7 @@ The only safe overlap is writing M3's code while M2 is being tested, and M3 must
 | M3 | **`CharacterBase` refactor** (no behaviour change) | `PlayerCharacter` builds on `CharacterBase`; every existing test passes unchanged |
 | M4 | **Hand weapons and `NpcCharacter` body** | Craft a Pistol, Rifle and rounds; shoot a dummy NPC character inside (walls block) and outside; ammo is used; ships aren't hurt |
 | M5 | **Boarding and the captain** | Board a mining miner from its rear airlock; the captain leaves the helm and fights; kill them, collect their drops, loot the hold; knocked-out rule; derelict despawn |
-| M6 | **Wanted and police combat** | Crimes near the station make you Wanted; police chase and shoot; miners flee; Wanted expires or clears on death |
+| M6 | **Wanted and police combat** | Crimes near the station make you Wanted; police chase and shoot; miners flee; Wanted expires or clears when your home ship is destroyed (not when knocked out) |
 | M7 | **Full regression and balance pass** | Every script in `Tools/tests/` passes in one run; numbers tuned in play with you; docs final |
 
 ### M1: Retire aggro; jobs, spawner, police and explorers
@@ -559,7 +559,7 @@ return "done";
   - `Code/Npc/PatrolJob.cs`: pursuit and `Engage`.
   - `Code/Npc/MineJob.cs`: flees when damaged.
   - `Code/Pilots/AIPilot.cs`: `Engage` tuning (police damage scale).
-  - `Code/Pilots/PlayerPilot.cs`: `Wanted` lives here and clears on death.
+  - `Code/Pilots/PlayerPilot.cs`: `Wanted` lives here and clears when the home ship is destroyed (`Die()`), not on a knock-out.
   - `Code/UI/PlayerHud.razor` and `Code/UI/FlightHud.razor`: the WANTED timer.
 - **Docs:** `meta-game.md` (consequences), `weapons.md` (police fire replaces half aggro).
 
@@ -603,15 +603,27 @@ r["police response"] = new { policeFired, Closest = MathF.Round( closest ), Stat
 wanted.WantedFor = 1f; await Task.Delay( 2000 );
 r["after expiry"] = new { wanted.IsWanted, States = scene.GetAllComponents<SpaceBox.PatrolJob>().Select( p => p.State.ToString() ) };
 
-// Attacking police anywhere: Wanted. Death clears it.
+// Attacking police anywhere: Wanted.
 var cop = scene.GetAllComponents<SpaceBox.PatrolJob>().First().GetComponent<SpaceBox.Ship>();
 cop.ApplyDamage( 1, cop.WorldPosition, ship.GameObject ); await Task.Delay( 200 );
 r["hit police"] = wanted.IsWanted;
-pilot.Die(); await Task.Delay( 200 );
-r["after death"] = wanted.IsWanted;
+// Knocked out aboard a miner: still Wanted.
+var m2 = scene.GetAllComponents<SpaceBox.MineJob>().First();
+pilot.Character.TeleportAboard( m2.GetComponent<SpaceBox.Ship>() ); await Task.Delay( 500 );
+pilot.Character.ApplyDamage( 999, attacker: m2.GetComponentInChildren<SpaceBox.NpcCharacter>( true ).GameObject ); await Task.Delay( 800 );
+r["knocked out"] = wanted.IsWanted;                       // true
+// Home ship destroyed (a fresh start): Wanted cleared.
+ship.TakeDamage( 99999 ); await Task.Delay( 300 );
+r["home ship destroyed"] = wanted.IsWanted;              // false
 Log.Info( string.Join( "\n", r.Select( kv => $"{kv.Key}: {System.Text.Json.JsonSerializer.Serialize( kv.Value )}" ) ) );
 return "done";
 ```
+**Expect:**
+- far away: not Wanted, the miner `Fleeing`; near the station: Wanted, 180 s;
+- police in `Pursuit`, closing in and firing; after expiry, back to `Patrol`;
+- hitting police: Wanted; knocked out: still Wanted; home ship destroyed: not Wanted.
+
+**As built:** the script in `Tools/tests/wanted_police.cs` adds the admin Rock key (numpad 5, editor only), the miner resuming after a shortened flee, an NPC on foot near and far, and the respawn. See [meta-game.md#wanted-and-police](meta-game.md#wanted-and-police).
 
 ### M7: Full regression and balance pass
 

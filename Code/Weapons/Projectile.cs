@@ -108,7 +108,7 @@ public class Projectile : Component
 		{
 			var ship = tr.GameObject?.GetComponentInParent<Ship>();
 			if ( ship.IsValid() )
-				ship.ApplyDamage( Config.Damage, tr.HitPosition );
+				ship.ApplyDamage( Config.Damage, tr.HitPosition, Config.Shooter );
 
 			var body = tr.GameObject?.GetComponentInParent<Rigidbody>();
 			if ( body.IsValid() && !ship.IsValid() )
@@ -121,7 +121,7 @@ public class Projectile : Component
 	protected virtual void OnHitCharacter( CharacterBase pc )
 	{
 		Effects.Impact( Scene, pc.WorldPosition, Config.Color, Config.Width * 4f );
-		if ( Config.Authoritative ) pc.ApplyDamage( Config.Damage );
+		if ( Config.Authoritative ) pc.ApplyDamage( Config.Damage, Config.Shooter );
 		GameObject.Destroy();
 	}
 

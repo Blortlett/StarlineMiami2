@@ -55,7 +55,7 @@ public class MiningLaser : Weapon
 		}
 		else if ( tr.GameObject?.GetComponentInParent<Ship>() is Ship target && target != Ship )
 		{
-			target.ApplyDamage( ShipDamagePerSecond * dt * DamageScale, tr.HitPosition );
+			target.ApplyDamage( ShipDamagePerSecond * dt * DamageScale, tr.HitPosition, Ship.GameObject );
 		}
 	}
 

@@ -133,6 +133,7 @@ public abstract class CharacterBase : Component
 		if ( Health <= 0f || !CanBeDamaged( attacker ) ) return;
 		Health = MathF.Max( 0f, Health - amount );
 		SinceDamaged = 0f;
+		Wanted.ReportDamage( GameObject, attacker );   // hurting an NPC near the station is a crime
 		OnDamaged( amount, attacker );
 		if ( Health <= 0f ) OnKilled( attacker );
 	}

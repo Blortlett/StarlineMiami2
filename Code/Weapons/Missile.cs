@@ -110,13 +110,13 @@ public class Missile : Projectile
 
 				// Full damage in the inner half, falling off to 30% at the edge. Can hit the shooter too.
 				float falloff = MathX.Remap( d, BlastRadius * 0.5f, BlastRadius, 1f, 0.3f ).Clamp( 0.3f, 1f );
-				ship.ApplyDamage( Config.Damage * falloff, at );
+				ship.ApplyDamage( Config.Damage * falloff, at, Config.Shooter );
 			}
 
 			foreach ( var pc in CharacterBase.Spacewalkers.ToList() )
 			{
 				float d = pc.WorldPosition.WithZ( 0 ).Distance( at.WithZ( 0 ) );
-				if ( d < BlastRadius ) pc.ApplyDamage( Config.Damage * MathX.Remap( d, 0, BlastRadius, 1f, 0.3f ) );
+				if ( d < BlastRadius ) pc.ApplyDamage( Config.Damage * MathX.Remap( d, 0, BlastRadius, 1f, 0.3f ), Config.Shooter );
 			}
 
 			foreach ( var body in Scene.GetAllComponents<Rigidbody>() )

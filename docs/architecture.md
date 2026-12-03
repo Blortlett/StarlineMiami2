@@ -16,7 +16,7 @@ Code/
   Interior/                ShipInterior, InteriorBox, Interactable, Helm, CargoHold (see walking.md)
   Input/InputActions.cs    Action-with-raw-key-fallback helpers
   Pilots/AIPilot.cs        Flies flight orders (GoTo, Hold, OrbitPoint, Chase, Idle) with avoidance; fires only when engaged
-  Npc/                     NpcJob + NpcRoutine, PatrolJob (police), ExploreJob, MineJob, PoliceStation marker, Boardable
+  Npc/                     NpcJob + NpcRoutine, PatrolJob (police), ExploreJob, MineJob, PoliceStation marker, Boardable, Wanted
   Camera/ShipCamera.cs     Top-down camera: flying (world-aligned) and on-foot (ship-aligned) modes
   Weapons/                 Weapon base, PulseLaser, GatlingCannon, HeavyMissileLauncher,
                            Projectile, Missile, Effects, HandWeapon (on-foot guns) (see weapons.md)
@@ -63,7 +63,7 @@ Methods marked `virtual` are the extension points:
 
 **Cruise control:** when the ship has no active pilot (nobody at the helm, or the pilot component is disabled), `ApplyCruiseControl` brakes it on its reverse thrusters and stops it spinning; `CruiseControl` is synced for the HUD. Override it for different idle behaviour, e.g. station-keeping.
 
-Public commands: `ToggleFlightMode()`, `ToggleFlightAssist()`, `SetMotion(velocity, yawRate)` (hands over momentum when you swap ships), `ApplyDamage(amount, position)` (an `[Rpc.Owner]` call, so any client can deal damage), and `RefreshWeapons()`.
+Public commands: `ToggleFlightMode()`, `ToggleFlightAssist()`, `SetMotion(velocity, yawRate)` (hands over momentum when you swap ships), `ApplyDamage(amount, position, attacker = null)` (an `[Rpc.Owner]` call, so any client can deal damage; the attacker is the shooter's ship or character, raised as the `Damaged(ship, amount, attacker)` event and reported to `Wanted`), and `RefreshWeapons()`.
 
 A disabled pilot component means hands off: the ship gets no input from it.
 
@@ -114,7 +114,7 @@ The pilot has no opinions of its own: it flies the **flight order** it was last 
 | `OrbitPoint(centre, r, dir, speed)` | Drive | `GoTo` a carrot point a little ahead on the circle |
 | `Chase(ship)` | Drive | Steers to a point `ChaseDistance` behind the target and matches speed with it. Never accelerates toward the target when inside 60% of that distance |
 
-**Combat is a separate switch:** `Engage(target)` turns on burst fire at that ship and `Disengage()` turns it off (see [weapons.md](weapons.md#npc-fire)). Nothing engages anything until the Wanted flag exists, so no NPC fires at anyone.
+**Combat is a separate switch:** `Engage(target)` turns on burst fire at that ship and `Disengage()` turns it off (see [weapons.md](weapons.md#npc-fire)). Only police engage, and only a Wanted player's ship (`PatrolJob`), so no NPC fires at anyone else.
 
 **Mining is another:** `FireAt(point)` holds fire group 1 down aimed at a point (no bursts, no target) and `HoldFire()` lets go. `MineJob` uses it to keep a miner's beam on its asteroid. `Engage` wins if both are set.
 
@@ -122,7 +122,7 @@ On possessing a ship the AI sets its loadout to infinite fuel and `RespawnAfterD
 
 **Avoidance** (`AvoidShips`):
 - For every other live ship, compares positions both now and `LookAheadTime` seconds ahead.
-- If either is inside `(Radius + other.Radius) × AvoidRadiusScale`, it pushes away using throttle and strafe. Player ships count for twice that distance (`PlayerSpaceScale`). Static ships (stations) only get `their Radius + ours × AvoidRadiusScale`, so a patrol can circle close to one.
+- If either is inside `(Radius + other.Radius) × AvoidRadiusScale`, it pushes away using throttle and strafe. Player ships count for twice that distance (`PlayerSpaceScale`), except the ship we're engaging. Static ships (stations) only get `their Radius + ours × AvoidRadiusScale`, so a patrol can circle close to one.
 - This works in either flight mode, because throttle and strafe are always available.
 
 **Asteroids** (`AvoidRocks`, applied before `AvoidShips`, for every order):
@@ -136,10 +136,11 @@ On possessing a ship the AI sets its loadout to infinite fuel and `RespawnAfterD
 
 - **`NpcJob`** (component on the NPC ship, host only): `Begin`, `Tick` (every physics tick while the ship is alive and its pilot is enabled), `End`. A job sets `IsDone` when its goal is met.
 - **Chaining:** an `NpcRoutine` on the same ship runs its `Jobs` in order, starting the next when the current one is done and looping. Without a routine, a job is its own routine and restarts itself when done. Today every NPC has one job and no routine.
-- **`PatrolJob`:** `OrbitPoint` around the nearest `PoliceStation` at `PatrolRadius` ± `Jitter`. Has a `State` (`Patrol`, `Pursuit`) for the Wanted pass; only `Patrol` is used now.
+- **`PatrolJob`:** `Patrol`: `OrbitPoint` around the nearest `PoliceStation` at `PatrolRadius` ± `Jitter`. `Pursuit`: when a `Wanted` player is inside the station's `PoliceRange`, `Chase` + `Engage` their ship (`Wanted.PursuitTarget`: the ship they fly, else their home ship); dropped when Wanted clears or they're `GiveUpRangeScale` (1.3) × the range away.
 - **`ExploreJob`:** each leg is a `GoTo` to a far waypoint (or past a station); arriving, or `LegTimeout`, finishes the leg.
-- **`MineJob`:** `States` `Searching` → `Travelling` (`GoTo` the standoff point: rock radius + laser muzzle offset + `StandoffGap` out from the rock, on our side) → `Mining` (`Hold` nose-on + `FireAt` the rock). Claims the nearest undepleted `Mineable` that no other `MineJob` has as its `Target`, skipping rocks within `PlayerClearance` of a player's home ship. Re-searches when the rock is depleted or after `TravelTimeout`. A full `ShipCargo` changes nothing (`HoldFull` is exposed for the A-life step later).
+- **`MineJob`:** `States` `Searching` → `Travelling` (`GoTo` the standoff point: rock radius + laser muzzle offset + `StandoffGap` out from the rock, on our side) → `Mining` (`Hold` nose-on + `FireAt` the rock). Claims the nearest undepleted `Mineable` that no other `MineJob` has as its `Target`, skipping rocks within `PlayerClearance` of a player's home ship. Re-searches when the rock is depleted or after `TravelTimeout`. A full `ShipCargo` changes nothing (`HoldFull` is exposed for the A-life step later). **`Fleeing`:** on `Ship.Damaged` (from anyone but itself) it `GoTo`s `FleeDistance` (15,000) straight away from the attacker at full speed, beam off, until `FleeTime` (20 s) after the last hit; then it re-plans the standoff to its claimed rock. Not boardable while fleeing.
 - **`PoliceStation`:** a marker with `PatrolRadius` and `PoliceRange`, on the trade station prefab.
+- **`Wanted`** (on the `PlayerPilot`'s object, added by it): `[Sync] IsWanted`, `WantedFor` (seconds left, `Duration` 180). `Ship.ApplyDamage(amount, position, attacker)` and `CharacterBase.ApplyDamage(amount, attacker)` call `Wanted.ReportDamage(victim, attacker)`, which finds the player behind the attacker (`PlayerOf`: their character, the ship they fly, or their home ship) and calls `ReportCrime(victim)`: police anywhere, or an NPC ship / `NpcCharacter` inside `PoliceRange`, (re)starts the timer. `Clear()` is called only by `PlayerPilot.Die()` (home ship lost). Weapons pass their ship as the attacker (`Projectile`/`Missile` `Settings.Shooter`, `MiningLaser`), hand weapons the shooter.
 - **`NpcSpawner`** (Game Manager): `Entries` of name → prefab → count → spawn area (`Station` ring or `SectorEdge`). Spawns them all on start, then watches for losses: a dead ship's wreck is destroyed after `WreckLifetime`, and a replacement spawns after `RefillDelay`.
 
 ### ShipCamera (`ShipCamera.cs`)

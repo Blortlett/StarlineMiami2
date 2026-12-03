@@ -39,7 +39,7 @@ Each ship has at most two weapon *types*. Lasers and gatlings can be paired with
 | 4 | Heavy Fighter | 2× Pulse Laser | 2× Gatling Cannon |
 | 5 | Bomber | Pulse Laser | Heavy Missile |
 | 6 | Prospector | Pulse Laser | Gatling Cannon |
-| – | Police (NPC Heavy Fighter, blue) | 2× Pulse Laser | – |
+| – | Police (NPC Heavy Fighter, blue) | 2× Pulse Laser (fired only at Wanted players) | – |
 | – | Explorer (NPC Interceptor) | – | – |
 
 Loadouts live on the prefabs, as child objects named `Hardpoint N (...)` placed at each muzzle. To change one:
@@ -52,16 +52,18 @@ python Tools/mount_loadouts.py
 
 ## NPC fire
 
-NPCs never shoot on their own. `AIPilot` only fires while it has been told to **`Engage(target)`**, and only police will be told to, once the player is Wanted (planned for M6, see [plan-npc-life-boarding.md](plan-npc-life-boarding.md)). Until then nothing in the sector fires at you. Explorers are unarmed.
+NPCs never shoot on their own. `AIPilot` only fires while it has been told to **`Engage(target)`**, and only **police** are ever told to: while you're **Wanted** and inside police range they chase your ship and shoot it ([Wanted](meta-game.md#wanted-and-police)). This replaces the old "half aggro" `Shoot`. Miners and explorers are unarmed (a miner's beam only mines).
 
-While engaged, `AIPilot` (Combat group) fires **only fire group 1**, in short bursts, and only when the target is within `FireRange` (6825) and within `FireCone` (15°) of its nose:
+While engaged, `AIPilot` (Combat group) fires **only fire group 1**, in short bursts, and only when the target is within `FireRange` (6825) and within `FireCone` (18°) of its nose. Police are Heavy Fighters with 2× Pulse Laser, so in pursuit that's roughly 28 damage a second during a burst, about a third of the time, before shields and armor (tuned in M6, balance pass in M7):
 
 | Setting | Default | Effect |
 |---|---|---|
-| `BurstLength` | 0.4–1.0 s | How long each burst lasts |
-| `BurstPause` | 2–5 s | Rest between bursts |
-| `AimError` | 370 | Its aim point wobbles around the target by this much, so some shots miss |
-| `EngageDamageScale` | 0.25 | Multiplies its damage: a laser hit does about 1.75 instead of 7 |
+| `BurstLength` | 0.5–1.2 s | How long each burst lasts |
+| `BurstPause` | 1.5–3.5 s | Rest between bursts |
+| `AimError` | 300 | Its aim point wobbles around the target by this much, so some shots miss |
+| `EngageDamageScale` | 0.4 | Multiplies its damage: a laser hit does 2.8 instead of 7 |
+
+While chasing, a police pilot ignores the extra personal space it normally keeps around player ships (`PlayerSpaceScale`) for the ship it's engaging, or it could never get inside gun range.
 
 NPC weapons need no ammo.
 

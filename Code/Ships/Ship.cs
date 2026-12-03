@@ -420,11 +420,23 @@ public class Ship : Component
 	// ───────────────────────────── Damage ─────────────────────────────
 
 	/// <summary>
+	/// Raised on the owner when damage arrives through <see cref="ApplyDamage"/> (before shields and armor):
+	/// the ship, the raw amount and the attacker (the shooter's ship or character; null if unknown).
+	/// Miners flee on it.
+	/// </summary>
+	public event Action<Ship, float, GameObject> Damaged;
+
+	/// <summary>
 	/// Deal damage to this ship from anywhere (any client). Routed to the ship's owner, who applies it.
+	/// <paramref name="attacker"/> is the shooter's ship (or character); it's how crimes are pinned on the player
+	/// (<see cref="Wanted"/>) and how a miner knows what to flee from.
 	/// </summary>
 	[Rpc.Owner]
-	public void ApplyDamage( float amount, Vector3 position )
+	public void ApplyDamage( float amount, Vector3 position, GameObject attacker = null )
 	{
+		if ( IsDead || amount <= 0f ) return;
+		Damaged?.Invoke( this, amount, attacker );
+		Wanted.ReportDamage( GameObject, attacker );
 		TakeDamage( amount );
 	}
 

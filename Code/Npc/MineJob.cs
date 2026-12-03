@@ -9,7 +9,10 @@ namespace SpaceBox;
 ///
 /// With the hold full it stays where it is with the beam on: the hold is capped. That's where the A-life
 /// "fly to the station and sell" step plugs in later (report <see cref="NpcJob.IsDone"/> when full).
-/// Fleeing when attacked comes in M6.
+///
+/// Damaged (<see cref="Ship.Damaged"/>), it drops everything and <see cref="States.Fleeing"/>: full speed away from
+/// the attacker for <see cref="FleeTime"/> seconds (it's unarmed), then goes back to its rock. A fleeing miner can't be
+/// boarded (<see cref="Boardable.CanBoard"/> wants <see cref="States.Mining"/>).
 /// </summary>
 [Title( "Mine Job" ), Category( "SpaceBox/NPC" ), Icon( "hardware" )]
 public class MineJob : NpcJob
@@ -22,6 +25,8 @@ public class MineJob : NpcJob
 		Travelling,
 		/// <summary>Stopped at the asteroid with the beam on (also when the hold is full).</summary>
 		Mining,
+		/// <summary>Shot at: running from the attacker, then back to the rock.</summary>
+		Fleeing,
 	}
 
 	/// <summary>Gap (units) between the asteroid's surface and the laser's muzzle while mining.</summary>
@@ -39,7 +44,20 @@ public class MineJob : NpcJob
 	/// <summary>Give up on an asteroid we can't reach in this many seconds and claim another.</summary>
 	[Property] public float TravelTimeout { get; set; } = 90f;
 
+	/// <summary>Seconds to run after the last hit.</summary>
+	[Property] public float FleeTime { get; set; } = 20f;
+
+	/// <summary>How far (units) to run from the attacker.</summary>
+	[Property] public float FleeDistance { get; set; } = 15000f;
+
 	public States State { get; private set; } = States.Searching;
+
+	/// <summary>Seconds of fleeing left.</summary>
+	public float FleeingFor => State == States.Fleeing ? MathF.Max( 0f, _fleeUntil ) : 0f;
+
+	TimeUntil _fleeUntil;
+	Vector3 _fleeTo;
+	Ship _subscribed;
 
 	/// <summary>The claimed asteroid. No other miner picks it while we hold the claim.</summary>
 	public Mineable Target { get; private set; }
@@ -57,9 +75,46 @@ public class MineJob : NpcJob
 
 	protected override void Begin()
 	{
+		if ( State == States.Fleeing && _fleeUntil > 0f ) return;   // a restart mid-flight keeps running
 		State = States.Searching;
 		Target = null;
 	}
+
+	protected override void OnEnabled()
+	{
+		base.OnEnabled();
+		_subscribed = Ship;
+		if ( _subscribed.IsValid() ) _subscribed.Damaged += OnShipDamaged;
+	}
+
+	protected override void OnDisabled()
+	{
+		if ( _subscribed.IsValid() ) _subscribed.Damaged -= OnShipDamaged;
+		_subscribed = null;
+		base.OnDisabled();
+	}
+
+	/// <summary>Hit: run directly away from whoever did it (or from the hit if we can't tell), and keep running for
+	/// <see cref="FleeTime"/> after the last hit. The claimed rock is kept for afterwards.</summary>
+	void OnShipDamaged( Ship ship, float amount, GameObject attacker )
+	{
+		if ( IsProxy || !Ship.IsValid() || attacker == GameObject ) return;
+		var here = Ship.WorldPosition.WithZ( 0 );
+		var from = attacker.IsValid() ? attacker.WorldPosition.WithZ( 0 ) : here - Ship.Forward * 100f;
+		var away = here - from;
+		if ( away.LengthSquared < 1f ) away = -Ship.Forward;
+		_fleeTo = here + away.Normal * FleeDistance;
+		_fleeUntil = FleeTime;
+		if ( State != States.Fleeing )
+		{
+			State = States.Fleeing;
+			Pilot?.HoldFire();
+			Pilot?.GoTo( _fleeTo, 1f );
+		}
+	}
+
+	/// <summary>Make it flee as if shot by <paramref name="attacker"/> (test hook).</summary>
+	public void Scare( GameObject attacker ) => OnShipDamaged( Ship, 0f, attacker );
 
 	/// <summary>Boarded (a player aboard, or the captain away from the helm): the job waits, keeping its rock.</summary>
 	public bool Paused => GetComponent<Boardable>() is Boardable b && b.HoldsControls;
@@ -68,6 +123,19 @@ public class MineJob : NpcJob
 	{
 		// Normally the pilot is switched off while boarded, so this doesn't even tick; belt and braces.
 		if ( Paused ) { Pilot.HoldFire(); Pilot.Idle(); return; }
+
+		if ( State == States.Fleeing )
+		{
+			if ( _fleeUntil > 0f )
+			{
+				Pilot.HoldFire();
+				Pilot.GoTo( _fleeTo, 1f );
+				return;
+			}
+			// Safe again: back to the claimed rock (re-plan the standoff from here), or look for another.
+			State = States.Searching;
+			if ( Target.IsValid() && !Target.IsDepleted ) Claim( Target );
+		}
 
 		if ( !Target.IsValid() || Target.IsDepleted )
 		{

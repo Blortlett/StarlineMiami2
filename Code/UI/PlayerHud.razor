@@ -124,6 +124,7 @@
 		{
 			<div class="vitals">
 				<div class="bar health"><div class="fill" style="width: @(Character.Health / Character.MaxHealth * 100f)%"></div><label>HEALTH @Character.Health.CeilToInt()</label></div>
+				@if ( Wanted.Local is Wanted w && w.IsWanted ) { <div class="wanted">WANTED @WantedClock( w.WantedFor )</div> }
 				@if ( Inv.Credits > 0 ) { <div class="credits">@Inv.Credits CR</div> }
 				@if ( Character.IsEva ) { <div class="chip eva">SPACEWALK</div> }
 				@if ( Character.IsEva && Character.TetherStrain > 0.2f ) { <div class="chip warn">TETHER LIMIT</div> }
@@ -352,6 +353,13 @@
 		if ( Held is not null && (Inv?.IsOpen != true || (Held.Kind is SlotKind.Weapon or SlotKind.Fuel && ShipSlots is null) || (Held.Kind == SlotKind.Cargo && Cargo is null)) ) Held = null;
 	}
 
+	/// <summary>"2:41" for the WANTED timer.</summary>
+	public static string WantedClock( float seconds )
+	{
+		int s = Math.Max( 0, seconds.CeilToInt() );
+		return $"{s / 60}:{s % 60:00}";
+	}
+
 	protected override int BuildHash()
 	{
 		var hash = HashCode.Combine( Inv?.Version, Inv?.IsOpen, Inv?.ActiveHotbar, OnFoot, Toast.Version, Held, Over );
@@ -361,6 +369,7 @@
 		if ( Character?.AimedMineable is not null ) hash = HashCode.Combine( hash, Mouse.Position );
 		hash = HashCode.Combine( hash, Character?.Build?.IsActive, Character?.Build?.Selected, Character?.Build?.Blocked, Character?.OpenBench, Character?.OpenTrader );
 		hash = HashCode.Combine( hash, Cargo, Cargo?.Version, FightingCaptain, FightingCaptain?.Health.CeilToInt() );
+		hash = HashCode.Combine( hash, Wanted.Local?.IsWanted, Wanted.Local?.WantedFor.CeilToInt() );
 		if ( DraggedItem is not null || (Inv?.IsOpen == true && Hovered is not null) ) hash = HashCode.Combine( hash, Mouse.Position );
 		return hash;
 	}

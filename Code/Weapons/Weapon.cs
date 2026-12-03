@@ -91,7 +91,7 @@ public abstract class Weapon : Component
 
 	protected abstract void Fire( in ShipInput input );
 
-	/// <summary>Pilot-specific damage multiplier (AI in half-aggro mode hits softer).</summary>
+	/// <summary>Pilot-specific damage multiplier (AI pilots, i.e. police in pursuit, hit softer: <see cref="AIPilot.EngageDamageScale"/>).</summary>
 	protected float DamageScale => Ship?.Pilot?.DamageScale ?? 1f;
 
 	/// <summary>Nose direction, swivelled toward the aim point by up to <see cref="GimbalAngle"/>.</summary>

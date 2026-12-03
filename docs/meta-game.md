@@ -11,7 +11,7 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 5. Open the inventory (**Tab**) and drag Fuel into the ship's **FUEL** slot. Take the **helm** (E at the nose) and fly.
 6. Build a **Crafting Station** (5 Metal), craft a **Mining Laser** (5 Metal), and drag it into a **Fire 1** slot. Mine from the ship at about 5× the hand rate. Weapons and ammo cost much more.
    The Crafting Station also makes **hand weapons**: a **Pistol** (8 Metal), a **Rifle** (20 Metal) and **Small Rounds** (2 Metal → 30). Drag a gun into the hotbar, select it and left click to shoot, inside ships and on spacewalks ([details](weapons.md#hand-weapons-on-foot)). Use them to board NPC miners (step 6c).
-6b. **The sector has NPC ships doing jobs**, and none of them shoot you: **police** (blue Heavy Fighters) circle the trade station, unarmed **explorers** (Interceptors) cruise across the sector, and **miners** (Prospectors) park at asteroids and mine them into their holds. Their airlocks are locked, except a miner's while it sits mining. Blowing up a miner spills 60% of its hold as pickups. See [NPC jobs](#npc-jobs).
+6b. **The sector has NPC ships doing jobs**, and none of them shoot you unless you're **Wanted** (step 6d): **police** (blue Heavy Fighters) circle the trade station, unarmed **explorers** (Interceptors) cruise across the sector, and **miners** (Prospectors) park at asteroids and mine them into their holds. Their airlocks are locked, except a miner's while it sits mining. Blowing up a miner spills 60% of its hold as pickups. See [NPC jobs](#npc-jobs).
 6c. **Board a miner and loot it** (better than blowing it up, which loses 40%). See [Boarding](#boarding):
    - park behind a miner that's sitting at a rock (your tether reaches 1,500 units from your own airlock), spacewalk to its **rear airlock** and press E;
    - the ship stops on cruise control and the **captain** leaves the helm and shoots at you (a weak pistol: 8 damage, bursts, not very accurate). Its health shows at the top of the screen;
@@ -19,9 +19,11 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
    - E on the **Cargo Hold** crate by the airlock opens the hold next to your inventory: drag items across or press **Take All**. While the captain lives it says "The captain won't let you". The helm is locked ("this isn't your ship");
    - **knocked out aboard** (killed by the captain): not death. What you carried goes into their hold (whatever doesn't fit floats outside), and you wake up in your own ship at full health. The captain heals and goes back to mining, with your stuff aboard;
    - leave mid-fight and the captain walks back to the helm after a few seconds and the miner carries on. A looted derelict is cleared away once nobody's near it, and a new miner arrives later.
+6d. **Consequences: Wanted.** Shooting a miner (or any non-police NPC ship, or an NPC on foot) **within 15,000 units of the trade station** makes you **Wanted** for 3 minutes; every new crime restarts the clock. **Attacking police** makes you Wanted anywhere. Far from the station nobody sees it. While you're Wanted the HUD shows a red **WANTED 2:41** (under your health on foot, in the ship panel when flying), and police that see you inside their range leave the patrol, chase your ship and shoot it. Run (past about 19,500 units they give up) or wait it out. A miner you shoot **flees** at full speed for 20 s (it can't be boarded while it runs), then goes back to its rock. See [Wanted and police](#wanted-and-police).
+   - Wanted clears **only** when the timer runs out or when your **home ship is destroyed** and you start over in a new one (you've lost the ship and its loot). Being knocked out aboard a miner doesn't clear it. (Paying a fine comes later.)
 7. Fly to the **trade station** (about 16,000 units from spawn), park near it, spacewalk to its airlock and go in. Sell to the trader for **credits**.
 8. **If you die** (ship destroyed, or killed on a spacewalk; being knocked out aboard an NPC ship is softer, see 6c):
-   - the ship is gone for good;
+   - the ship is gone for good (a spacewalk death loses it too), and with it your **Wanted** status;
    - of your cargo, plus the ship's fitted modules and fuel, **40% is destroyed** and the rest floats where you died as pickups. Each stack keeps `floor(count × 0.6)`; a single item (count 1) survives with a 60% chance. The same rule applies to a destroyed NPC's hold (`CargoLoss`);
    - you respawn in a fresh Fighter.
 
@@ -40,8 +42,11 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 | F | – | – | Leave the helm |
 | B | Build mode: left click places, R rotates, right click removes (with refund) | – | – |
 | Tab | Inventory (plus ship slots when aboard) | Inventory | Inventory (plus ship slots) |
+| Numpad 5 | **Admin, editor only:** fill your bag with Rock (up to 500, as much as fits) | Same | Same |
 
 `Inventory` (Tab), `BuildMode` (B) and `BuildRotate` (R) are new input actions. Until you restart the editor they work through the raw-key fallback.
+
+The **numpad 5** admin key (`PlayerPilot.GiveAdminRock`, raw key `KP_5`, not an input action) is a playtest shortcut to skip the stranded-start grind. It only works when `Game.IsEditor` is true, i.e. playing inside the s&box editor, not in a published game. The top-row 5 stays hotbar slot 5.
 
 ## What's where
 
@@ -60,7 +65,8 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 | Pickups | `Code/World/Pickup.cs` | Pulled in when you're close (on a spacewalk, or flying past). Interior pickups (`SpawnInterior`) lie on a ship's floor and are collected by walking over them |
 | Building | `Code/Building/BuildMode.cs`, `CraftingBench.cs` | Grid placement in ship space; placed pieces become walls |
 | Trading | `Code/Building/Trader.cs`, `Tools/setup_station.py` | The station is a static `Ship` with a walkable docking room |
-| Death | `PlayerPilot.Die()` | `CargoLoss` (40% destroyed), scatter the rest, lose the ship, respawn the starter Fighter |
+| Death | `PlayerPilot.Die()` | `CargoLoss` (40% destroyed), scatter the rest, lose the ship, clear Wanted, respawn the starter Fighter |
+| Wanted | `Code/Npc/Wanted.cs` (on the player pilot), `PatrolJob`, `MineJob` | Crimes reported from `Ship.ApplyDamage` / `CharacterBase.ApplyDamage` (which now carry the attacker); police pursuit; miners flee. HUD timer in `PlayerHud` and `FlightHud` |
 | NPC ships | `Code/Npc/`, `Code/Game/NpcSpawner.cs` | Jobs give the `AIPilot` flight orders; the spawner keeps the counts. Destroyed NPCs don't respawn in place: the spawner sends a replacement after `RefillDelay` |
 | HUD | `Code/UI/PlayerHud.razor` | Hotbar, health, inventory with drag and drop, ship slots, build, bench and trade windows, toasts, death screen |
 
@@ -78,18 +84,19 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 | `miner_cargo.cs` | A miner reaches an asteroid, stops and mines ~4 Rock/s into its hold; a full hold stays capped with the beam on; a destroyed miner drops 60%; the `CargoLoss` rule |
 | `character_base.cs` | The player is a `CharacterBase`; registry, damage inside vs on a spacewalk, the hit test |
 | `boarding.cs` | Board a mining miner from the rear; captain fights (helm locked, hold shut, ship on cruise control); kill it, collect its drops, Take All; knocked out aboard a second miner; leave a fight; derelict despawn and refill |
+| `wanted_police.cs` | Admin Rock key; a crime far from the station is unseen but the miner flees (not boardable) and later resumes; an NPC on foot near vs far; a crime near the station makes you Wanted (180 s), police pursue and fire on your ship; expiry sends them back to patrol; hitting police far away is a crime; knocked out keeps Wanted; home ship destroyed clears it |
 | `hand_weapons.cs` | Craft Pistol, Rifle and rounds; pistol hits an NPC dummy inside, a wall blocks it, ship damage can't reach it inside; it drops its gun and rounds; empty clicks; rifle on a spacewalk; a hull blocks the shot; ships never hurt |
 
 ## NPC jobs
 
 The first steps of [plan-npc-life-boarding.md](plan-npc-life-boarding.md) (M1 and M2), as built (2026-12-03).
 
-- **No aggro.** No NPC fires unless its pilot has been told to `Engage` a target, and nothing does that yet. Police will engage once the Wanted flag exists (M6).
+- **No aggro.** No NPC fires unless its pilot has been told to `Engage` a target, and only police do that, at a Wanted player ([Wanted and police](#wanted-and-police)).
 - **Population:** an `NpcSpawner` on the Game Manager holds a table of entries (name, prefab, count, spawn area). Today: **2 Police** spawned on the station's patrol ring, **2 Explorers** and **3 Miners** spawned on the sector rim.
 - **Losses:** a destroyed NPC ship is cleared after `WreckLifetime` (3 s) and a replacement arrives after `RefillDelay` (30 s).
-- **Police** (`prefabs/npcs/police.prefab`, `PatrolJob`): circle the nearest `PoliceStation` at its `PatrolRadius` (6,000), drifting in and out by `Jitter` (700) at 60% throttle. The marker sits on the trade station prefab with `PoliceRange` 15,000 (used by Wanted later).
+- **Police** (`prefabs/npcs/police.prefab`, `PatrolJob`): circle the nearest `PoliceStation` at its `PatrolRadius` (6,000), drifting in and out by `Jitter` (700) at 60% throttle. The marker sits on the trade station prefab with `PoliceRange` 15,000 (how far they see crimes).
 - **Explorers** (`prefabs/npcs/explorer.prefab`, `ExploreJob`): cruise at 80% throttle between far waypoints across the asteroid field's radius, passing the station on about a quarter of legs.
-- **Miners** (`prefabs/npcs/miner.prefab`, `MineJob`): Prospectors with a Mining Laser in fire group 1 and a 24-slot `ShipCargo`. Each claims the nearest asteroid no other miner has claimed (leaving rocks within 5,000 units of a player's ship alone), flies to a standoff point just outside the rock, `Hold`s there nose-on and keeps the beam on (about 4 Rock/s into the hold). A mined-out rock means on to the next. **A full hold is capped:** the miner stays put with the beam on and nothing is added. (Later the A-life "go and sell" step starts there. Fleeing when attacked comes with Wanted, M6.)
+- **Miners** (`prefabs/npcs/miner.prefab`, `MineJob`): Prospectors with a Mining Laser in fire group 1 and a 24-slot `ShipCargo`. Each claims the nearest asteroid no other miner has claimed (leaving rocks within 5,000 units of a player's ship alone), flies to a standoff point just outside the rock, `Hold`s there nose-on and keeps the beam on (about 4 Rock/s into the hold). A mined-out rock means on to the next. **A full hold is capped:** the miner stays put with the beam on and nothing is added. (Later the A-life "go and sell" step starts there.) Shot, it flees (below).
 - **Destroyed NPCs** spill their hold: 40% is destroyed, the rest floats out as pickups (same rule as your own death).
 - **Airlocks:** from outside, only your own ship, stations and a boardable miner (mining or derelict) let you in.
 
@@ -102,6 +109,17 @@ M5 of [plan-npc-life-boarding.md](plan-npc-life-boarding.md), as built (2026-12-
 - **Killed:** the ship turns derelict (AI and job off for good), the gun and rounds drop as interior pickups, and the hold opens.
 - **Knocked out** (`PlayerPilot.OnCharacterKilled` while aboard a ship that isn't yours and has a `ShipCargo`): inventory into that hold, overflow scattered outside its airlock, you wake at your ship's spawn point at full health, the captain heals and heads back. Anywhere else, normal death.
 - **Despawn:** `NpcSpawner` removes a derelict that nobody has been aboard or within `Boardable.WatchDistance` (9,000) of for `DerelictDespawnTime` (45 s); a new miner comes after `RefillDelay`.
+
+## Wanted and police
+
+M6 of [plan-npc-life-boarding.md](plan-npc-life-boarding.md), as built (2026-12-03).
+
+- **Who did it:** `Ship.ApplyDamage(amount, position, attacker)` and `CharacterBase.ApplyDamage(amount, attacker)` carry the attacker (the firing ship for ship weapons, projectiles, missiles and the mining laser; the shooter for hand weapons). Where damage lands, `Wanted.ReportDamage` traces it to a player (their character, the ship they fly, or their home ship).
+- **Crimes** (`Wanted.ReportCrime`): damage to a ship with an `AIPilot` (non-police) or to an `NpcCharacter` inside the nearest `PoliceStation`'s `PoliceRange` (15,000); damage to police (`PatrolJob`) anywhere. Your own ship and stations don't count. Each crime sets `WantedFor` to `Duration` (180 s). A toast says "WANTED - ..." when it starts and "No longer wanted" when it runs out.
+- **Clearing:** the timer, or `PlayerPilot.Die()` (your home ship destroyed, or a spacewalk death, which also loses it). Not a knock-out. No fines yet.
+- **Police** (`PatrolJob`): `Pursuit` while a Wanted player is within `PoliceRange` of their station (kept up to `GiveUpRangeScale` 1.3× that): `Chase` the ship you fly, or your home ship if you're on foot, and `Engage` it (bursts from the Pulse Lasers, [numbers](weapons.md#npc-fire)). Their guns can't reach you inside a ship, but they can destroy it, and a spacewalker near it can be hit. Back to `Patrol` when Wanted clears.
+- **Miners** (`MineJob`): any hit (from anyone but itself) → `Fleeing`: full speed 15,000 units away from the attacker, beam off, until 20 s after the last hit, then back to the claimed rock. Not boardable while fleeing.
+- **HUD:** red "WANTED m:ss" under the health bar on foot (`PlayerHud`) and in the ship panel while piloting (`FlightHud`).
 
 ## Known gaps and honest notes
 
