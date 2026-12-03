@@ -108,6 +108,13 @@ On possessing a ship the AI sets its loadout to infinite fuel and `RespawnAfterD
 - If either is inside `(Radius + other.Radius) × AvoidRadiusScale`, it pushes away using throttle and strafe. Player ships count for twice that distance (`PlayerSpaceScale`). Static ships (stations) only get `their Radius + ours × AvoidRadiusScale`, so a patrol can circle close to one.
 - This works in either flight mode, because throttle and strafe are always available.
 
+**Asteroids** (`AvoidRocks`, applied before `AvoidShips`, for every order):
+- Ships don't bounce off rocks: without this, an NPC that flies into one stays pinned against it at full throttle (explorers and police did, until 2026-12-03).
+- Every solid rock on the flight plane is a `Mineable` with a static sphere collider; the avoidance uses the sphere's world centre (the collider's `Center` is offset from the object) and radius.
+- It looks along our motion for `RockLookAhead` seconds (at least two ship radii). If that path crosses a rock's clearance circle (rock radius + our `Radius` + `RockClearance`), it strafes us sideways off the line (passing on the right if dead centre) and eases the throttle the closer the rock is, never below 15%, so the strafe can carry us round. Inside the circle, it pushes straight out.
+- **The rock we're firing at is exempt** (`FirePoint` within its radius): a miner's standoff point is outside the circle anyway, and it must never be pushed off it.
+- Stations are handled by `AvoidShips` (static ships get their hull radius plus ours).
+
 ### NPC jobs (`Code/Npc/`)
 
 - **`NpcJob`** (component on the NPC ship, host only): `Begin`, `Tick` (every physics tick while the ship is alive and its pilot is enabled), `End`. A job sets `IsDone` when its goal is met.

@@ -43,6 +43,10 @@ public class AIPilot : ShipPilot
 	/// <summary>How far ahead (seconds) to predict where ships are going.</summary>
 	[Property, Group( "Avoidance" )] public float LookAheadTime { get; set; } = 0.8f;
 	[Property, Group( "Avoidance" )] public float AvoidStrength { get; set; } = 2.5f;
+	/// <summary>Clear space (units) to keep between our hull and an asteroid's surface.</summary>
+	[Property, Group( "Avoidance" )] public float RockClearance { get; set; } = 350f;
+	/// <summary>How far ahead (seconds of travel) to look for asteroids in our path.</summary>
+	[Property, Group( "Avoidance" )] public float RockLookAhead { get; set; } = 1.5f;
 
 	// ── Combat: only while engaged. Intermittent bursts from fire group 1, a bit wobbly, softened damage.
 
@@ -173,6 +177,7 @@ public class AIPilot : ShipPilot
 			input.AimPoint = p;
 		}
 
+		input = AvoidRocks( ship, input );
 		return AvoidShips( ship, input );
 	}
 
@@ -301,6 +306,82 @@ public class AIPilot : ShipPilot
 			Throttle = MathF.Abs( error ) > 100f ? 0.3f : 1f,
 			AimPoint = point,
 		};
+	}
+
+	/// <summary>
+	/// Steer around asteroids (every solid rock on the flight plane is a <see cref="Mineable"/> with a
+	/// static sphere collider). Ships don't bounce off rocks, so without this an NPC flying into one stays
+	/// pinned against it at full throttle forever.
+	///
+	/// Looks along our motion for <see cref="RockLookAhead"/> seconds (at least our own length). A rock whose
+	/// clearance circle (its radius + ours + <see cref="RockClearance"/>) that path crosses pushes us sideways,
+	/// off the line, and eases the throttle the closer it is; one we're already inside pushes straight out.
+	/// The rock we're firing at (a miner's own asteroid) is left alone: its standoff point is outside the
+	/// circle anyway, and it must never be pushed off it.
+	/// </summary>
+	ShipInput AvoidRocks( Ship ship, ShipInput input )
+	{
+		var pos = ship.WorldPosition.WithZ( 0 );
+		var vel = ship.Velocity;
+		var heading = vel.Length > 50f ? vel.Normal : ship.Forward.WithZ( 0 ).Normal;
+		float reach = MathF.Max( vel.Length * RockLookAhead, ship.Radius * 2f );
+		var end = pos + heading * reach;
+
+		var push = Vector3.Zero;
+		float brake = 0f;
+
+		foreach ( var rock in Scene.GetAllComponents<Mineable>() )
+		{
+			if ( rock.IsDepleted ) continue;
+			var col = rock.GetComponent<SphereCollider>();
+			if ( !col.IsValid() || !col.Enabled ) continue;
+
+			var centre = rock.WorldTransform.PointToWorld( col.Center ).WithZ( 0 );
+			float rockR = col.Radius * rock.WorldScale.x;
+			if ( FirePoint is Vector3 fp && fp.WithZ( 0 ).Distance( centre ) < rockR + 200f ) continue;
+
+			float clear = rockR + ship.Radius + RockClearance;
+			var toRock = centre - pos;
+			if ( toRock.Length > reach + clear ) continue;   // nowhere near
+
+			float distNow = toRock.Length;
+			if ( distNow < clear )
+			{
+				// Inside the circle: straight out, harder the deeper we are.
+				var outDir = distNow > 1f ? -toRock / distNow : -heading;
+				float depth = 1f - distNow / clear;
+				push += outDir * (0.5f + depth);
+				if ( toRock.Dot( heading ) > 0f ) brake = MathF.Max( brake, depth );
+				continue;
+			}
+
+			// Closest approach of our path to the rock's centre.
+			float along = toRock.Dot( heading );
+			if ( along <= 0f || along > reach ) continue;   // behind us, or beyond the look-ahead
+			var closest = pos + heading * along;
+			var off = (closest - centre).WithZ( 0 );
+			float miss = off.Length;
+			if ( miss >= clear ) continue;
+
+			// Sideways, off the line: away from the rock's centre (dead centre: pass on our right).
+			var side = miss > 1f ? off / miss : new Vector3( -heading.y, heading.x, 0 ) * -1f;
+			float strength = (1f - miss / clear) * (1f - along / (reach + 1f) * 0.5f);
+			push += side * strength;
+			brake = MathF.Max( brake, strength * (1f - along / (reach + 1f)) );
+		}
+
+		if ( push.LengthSquared < 0.0001f && brake <= 0f ) return input;
+
+		push *= AvoidStrength;
+		float pushFwd = push.Dot( ship.Forward );
+		float pushRight = push.Dot( ship.Right );
+
+		input.Strafe = (input.Strafe + pushRight).Clamp( -1f, 1f );
+		input.Throttle = (input.Throttle + pushFwd).Clamp( -1f, 1f );
+		// Ease off when a rock is close ahead, but keep a little way on so the strafe can carry us round it.
+		if ( brake > 0f ) input.Throttle = MathF.Min( input.Throttle, MathF.Max( 0.15f, 1f - brake * 1.5f ) );
+		if ( brake > 0.2f ) input.Boost = false;
+		return input;
 	}
 
 	/// <summary>
