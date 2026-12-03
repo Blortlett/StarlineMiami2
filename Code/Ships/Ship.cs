@@ -34,8 +34,11 @@ public class Ship : Component
 	/// <summary>Never moves (stations): the physics body is static and there's no engine glow.</summary>
 	[Property, Group( "Identity" )] public bool IsStatic { get; set; }
 
-	/// <summary>Comes back after dying (NPCs). Player ships are lost for good - the player respawns instead.</summary>
-	public bool RespawnAfterDeath { get; set; } = true;
+	/// <summary>
+	/// Comes back in place after dying. Off by default: player ships are lost for good (the player respawns
+	/// instead) and NPC ships are replaced by the <see cref="NpcSpawner"/>.
+	/// </summary>
+	public bool RespawnAfterDeath { get; set; } = false;
 
 	/// <summary>Raised on the owner when the hull hits zero.</summary>
 	public event Action<Ship> Destroyed;
@@ -507,8 +510,7 @@ public class Ship : Component
 
 	protected virtual void UpdateWeapons( in ShipInput input, float dt )
 	{
-		// Ships that were disabled when they first started (e.g. NPCs held back by NpcArrival) can miss
-		// their guns; if we have none, look again now and then.
+		// Ships that were disabled when they first started can miss their guns; if we have none, look again now and then.
 		if ( _weapons.Count == 0 && _sinceWeaponScan > 1f )
 		{
 			_sinceWeaponScan = 0f;

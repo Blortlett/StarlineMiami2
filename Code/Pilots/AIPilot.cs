@@ -3,38 +3,35 @@ using System;
 namespace SpaceBox;
 
 /// <summary>
-/// Very simple AI so we can see ships being flown by something other than a keyboard.
-/// It produces exactly the same <see cref="ShipInput"/> a player would, so every ship stat and
-/// flight-model change applies to AI for free.
+/// Flies a ship for an NPC. It produces exactly the same <see cref="ShipInput"/> a player would, so every
+/// ship stat and flight-model change applies to AI for free.
 ///
-/// Every behaviour runs through <see cref="AvoidShips"/> last, which pushes the AI away from
-/// anything it's about to hit - with extra room around player ships so they never get bullied.
+/// The pilot has no opinions: it flies whatever <see cref="Order"/> it was last given (by an
+/// <see cref="NpcJob"/>), and only shoots while it has been told to <see cref="Engage"/> something.
+/// Every order runs through <see cref="AvoidShips"/> last, which pushes the AI away from anything it's
+/// about to hit - with extra room around player ships so they never get bullied.
 /// </summary>
 [Title( "AI Pilot" ), Category( "SpaceBox" ), Icon( "smart_toy" )]
 public class AIPilot : ShipPilot
 {
-	public enum Behaviour
+	public enum Order
 	{
-		/// <summary>Strafe mode: keep the nose on the target and circle it at a distance.</summary>
-		Orbit,
-		/// <summary>Drive mode: steer with turn input to tail the target at a distance.</summary>
+		/// <summary>Cruise control: brake to a stop and sit there.</summary>
+		Idle,
+		/// <summary>Drive to a point.</summary>
+		GoTo,
+		/// <summary>Stop at a point with the nose on a heading.</summary>
+		Hold,
+		/// <summary>Circle a point.</summary>
+		OrbitPoint,
+		/// <summary>Tail a ship.</summary>
 		Chase,
-		/// <summary>Drive mode: cruise between random points.</summary>
-		Wander,
 	}
 
-	[Property] public Behaviour Mode { get; set; } = Behaviour.Orbit;
+	/// <summary>Distance behind a chased ship to sit.</summary>
+	[Property] public float ChaseDistance { get; set; } = 2625f;
 
-	/// <summary>Who to follow. Empty = the local player's ship.</summary>
-	[Property] public Ship Target { get; set; }
-
-	[Property, ShowIf( nameof( Mode ), Behaviour.Orbit )] public float OrbitDistance { get; set; } = 2890f;
-	[Property, ShowIf( nameof( Mode ), Behaviour.Orbit )] public float OrbitDirection { get; set; } = 1f;
-	[Property, ShowIf( nameof( Mode ), Behaviour.Orbit ), Range( 0, 1 )] public float OrbitStrafe { get; set; } = 0.6f;
-	[Property, ShowIf( nameof( Mode ), Behaviour.Chase )] public float ChaseDistance { get; set; } = 2625f;
-	[Property, ShowIf( nameof( Mode ), Behaviour.Wander )] public float WanderRadius { get; set; } = 13125f;
-
-	/// <summary>Beyond this, Orbit/Chase AI hit the afterburner to catch up.</summary>
+	/// <summary>Beyond this, GoTo/Chase hit the afterburner to catch up.</summary>
 	[Property] public float BoostDistance { get; set; } = 6560f;
 
 	// ── Avoidance
@@ -47,10 +44,8 @@ public class AIPilot : ShipPilot
 	[Property, Group( "Avoidance" )] public float LookAheadTime { get; set; } = 0.8f;
 	[Property, Group( "Avoidance" )] public float AvoidStrength { get; set; } = 2.5f;
 
-	// ── Combat: "half aggro" - intermittent bursts from fire group 1, a bit wobbly, softened damage.
-	// Enough on-screen action to feel alive without trying to kill you.
+	// ── Combat: only while engaged. Intermittent bursts from fire group 1, a bit wobbly, softened damage.
 
-	[Property, Group( "Combat" )] public bool FireAtTarget { get; set; } = true;
 	[Property, Group( "Combat" )] public float FireRange { get; set; } = 6825f;
 	/// <summary>Only shoot when the target is within this many degrees of the nose.</summary>
 	[Property, Group( "Combat" )] public float FireCone { get; set; } = 15f;
@@ -59,16 +54,75 @@ public class AIPilot : ShipPilot
 	/// <summary>How far (units) the AI's aim wanders off the target.</summary>
 	[Property, Group( "Combat" )] public float AimError { get; set; } = 370f;
 	/// <summary>Multiplier on this AI's weapon damage.</summary>
-	[Property, Group( "Combat" ), Range( 0, 1 )] public float AggroDamageScale { get; set; } = 0.25f;
+	[Property, Group( "Combat" ), Range( 0, 1 )] public float EngageDamageScale { get; set; } = 0.25f;
 
-	public override float DamageScale => AggroDamageScale;
+	public override float DamageScale => EngageDamageScale;
+
+	// ── Current order (set through the methods below)
+
+	public Order CurrentOrder { get; private set; } = Order.Idle;
+	public Vector3 OrderPoint { get; private set; }
+	public float OrderYaw { get; private set; }
+	public float OrderRadius { get; private set; }
+	/// <summary>+1 = counter-clockwise orbit, -1 = clockwise.</summary>
+	public float OrderDirection { get; private set; } = 1f;
+	/// <summary>0..1 throttle cap for GoTo / OrbitPoint (cruising, not racing).</summary>
+	public float OrderSpeed { get; private set; } = 1f;
+	public Ship OrderShip { get; private set; }
+
+	/// <summary>What we're shooting at. Null = guns cold.</summary>
+	public Ship EngageTarget { get; private set; }
+
+	public void Idle() => SetOrder( Order.Idle );
+
+	public void GoTo( Vector3 point, float speed = 1f )
+	{
+		SetOrder( Order.GoTo );
+		OrderPoint = point.WithZ( 0 );
+		OrderSpeed = speed.Clamp( 0.1f, 1f );
+	}
+
+	public void Hold( Vector3 point, float facingYaw )
+	{
+		SetOrder( Order.Hold );
+		OrderPoint = point.WithZ( 0 );
+		OrderYaw = facingYaw;
+	}
+
+	public void OrbitPoint( Vector3 centre, float radius, float direction = 1f, float speed = 0.7f )
+	{
+		SetOrder( Order.OrbitPoint );
+		OrderPoint = centre.WithZ( 0 );
+		OrderRadius = MathF.Max( 100f, radius );
+		OrderDirection = direction >= 0f ? 1f : -1f;
+		OrderSpeed = speed.Clamp( 0.1f, 1f );
+	}
+
+	public void Chase( Ship ship )
+	{
+		SetOrder( Order.Chase );
+		OrderShip = ship;
+	}
+
+	/// <summary>Turn on burst fire at <paramref name="target"/> (null turns it off).</summary>
+	public void Engage( Ship target ) => EngageTarget = target;
+	public void Disengage() => EngageTarget = null;
+
+	/// <summary>Within <paramref name="tolerance"/> of the GoTo / Hold point.</summary>
+	public bool Arrived( float tolerance = 1000f ) =>
+		Ship.IsValid() && Ship.WorldPosition.WithZ( 0 ).Distance( OrderPoint ) < tolerance;
+
+	void SetOrder( Order order )
+	{
+		CurrentOrder = order;
+		if ( order != Order.Chase ) OrderShip = null;
+		// Hold aims the nose at a heading while thrusters hold position: strafe mode. Everything else drives.
+		if ( Ship.IsValid() ) Ship.Mode = order == Order.Hold ? FlightMode.Strafe : FlightMode.Drive;
+	}
 
 	TimeUntil _burstEnds;
 	TimeUntil _nextBurst = 2f;
-	float _wobbleSeed = Random.Shared.Float( 0f, 100f );
-
-	Vector3 _wanderPoint;
-	TimeSince _sinceWanderPick = 999f;
+	readonly float _wobbleSeed = Random.Shared.Float( 0f, 100f );
 
 	/// <summary>
 	/// An AI always flies the ship it sits on. If that ship has no pilot (e.g. it was disabled before the
@@ -83,24 +137,29 @@ public class AIPilot : ShipPilot
 	protected override void OnPossessed( Ship ship )
 	{
 		if ( !ship.IsValid() ) return;
-		ship.Mode = Mode == Behaviour.Orbit ? FlightMode.Strafe : FlightMode.Drive;
+		ship.Mode = CurrentOrder == Order.Hold ? FlightMode.Strafe : FlightMode.Drive;
 		ship.FlightAssist = true;
+		// NPCs don't carry fuel, and they're gone for good when destroyed (the spawner replaces them).
+		if ( ship.GetComponent<ShipLoadout>() is ShipLoadout loadout ) loadout.InfiniteFuel = true;
+		ship.RespawnAfterDeath = false;
 	}
 
 	public override ShipInput BuildInput( Ship ship )
 	{
-		var target = Target.IsValid() ? Target : PlayerPilot.Local?.CurrentShip;
+		if ( OrderShip.IsValid() && OrderShip.IsDead ) OrderShip = null;
+		if ( EngageTarget.IsValid() && EngageTarget.IsDead ) EngageTarget = null;
 
-		if ( target.IsValid() && target.IsDead ) target = null;
+		var input = CurrentOrder switch
+		{
+			Order.GoTo => FlyTo( ship, OrderPoint, OrderSpeed ),
+			Order.Hold => HoldAt( ship, OrderPoint, OrderYaw ),
+			Order.OrbitPoint => Circle( ship ),
+			Order.Chase when OrderShip.IsValid() && OrderShip != ship => ChaseShip( ship, OrderShip ),
+			_ => Brake( ship ),
+		};
 
-		ShipInput input;
-		if ( Mode == Behaviour.Wander || !target.IsValid() || target == ship )
-			input = Wander( ship );
-		else
-			input = Mode == Behaviour.Orbit ? Orbit( ship, target ) : Chase( ship, target );
-
-		if ( target.IsValid() && target != ship )
-			Shoot( ship, target, ref input );
+		if ( EngageTarget.IsValid() && EngageTarget != ship )
+			Shoot( ship, EngageTarget, ref input );
 
 		return AvoidShips( ship, input );
 	}
@@ -108,8 +167,6 @@ public class AIPilot : ShipPilot
 	/// <summary>Bursts of fire group 1 when the target is roughly in front and in range.</summary>
 	void Shoot( Ship ship, Ship target, ref ShipInput input )
 	{
-		if ( !FireAtTarget ) return;
-
 		var to = (target.WorldPosition - ship.WorldPosition).WithZ( 0 );
 		float dist = to.Length;
 		float yawTo = MathF.Atan2( to.y, to.x ).RadianToDegree();
@@ -135,26 +192,59 @@ public class AIPilot : ShipPilot
 		}
 	}
 
-	ShipInput Orbit( Ship ship, Ship target )
+	/// <summary>Idle: retro thrust against our motion until we're stopped.</summary>
+	static ShipInput Brake( Ship ship )
 	{
-		var to = (target.WorldPosition - ship.WorldPosition).WithZ( 0 );
-		float dist = to.Length;
-		var dir = dist > 1f ? to / dist : ship.Forward;
+		float vF = ship.Velocity.Dot( ship.Forward );
+		return new ShipInput { Throttle = MathF.Abs( vF ) < 20f ? 0f : (-vF / 300f).Clamp( -1f, 1f ) };
+	}
 
-		// PD on distance: error pulls in/out, closing speed damps it so we don't overshoot into them.
-		float closing = (ship.Velocity - target.Velocity).Dot( dir );
-		float throttle = (dist - OrbitDistance) / 1050f - closing / 1310f;
+	/// <summary>GoTo: steer at the point, slowing down for the last stretch so we stop near it.</summary>
+	ShipInput FlyTo( Ship ship, Vector3 point, float speed )
+	{
+		var input = SteerTowards( ship, point );
+		float dist = ship.WorldPosition.WithZ( 0 ).Distance( point );
+
+		// Wanted speed falls off near the point; throttle is a P controller on forward speed.
+		float wanted = MathF.Min( ship.MaxSpeed * speed, dist * 0.8f );
+		float vF = ship.Velocity.Dot( ship.Forward );
+		input.Throttle = MathF.Min( input.Throttle, ((wanted - vF) / 600f).Clamp( -1f, 1f ) );
+		input.Boost = speed >= 1f && dist > BoostDistance && MathF.Abs( input.Turn ) < 0.3f;
+		return input;
+	}
+
+	/// <summary>Hold: strafe-mode position hold - nose on the heading, thrusters pull us onto the point.</summary>
+	static ShipInput HoldAt( Ship ship, Vector3 point, float yaw )
+	{
+		var to = (point - ship.WorldPosition).WithZ( 0 );
+		var v = ship.Velocity;
+
+		// PD per ship axis: distance error pulls, velocity damps.
+		float throttle = to.Dot( ship.Forward ) / 400f - v.Dot( ship.Forward ) / 500f;
+		float strafe = to.Dot( ship.Right ) / 400f - v.Dot( ship.Right ) / 500f;
 
 		return new ShipInput
 		{
-			AimPoint = target.WorldPosition,
+			AimPoint = ship.WorldPosition + Rotation.FromYaw( yaw ).Forward * 2000f,
 			Throttle = throttle.Clamp( -1f, 1f ),
-			Strafe = OrbitDirection.Clamp( -1f, 1f ) * OrbitStrafe,
-			Boost = dist > BoostDistance,
+			Strafe = strafe.Clamp( -1f, 1f ),
 		};
 	}
 
-	ShipInput Chase( Ship ship, Ship target )
+	/// <summary>OrbitPoint: chase a carrot a little ahead of us on the circle.</summary>
+	ShipInput Circle( Ship ship )
+	{
+		var from = (ship.WorldPosition - OrderPoint).WithZ( 0 );
+		float angle = from.LengthSquared > 1f ? MathF.Atan2( from.y, from.x ) : 0f;
+
+		// Lead by ~a fifth of the circle, or by enough arc to give a sane turn on small circles.
+		float lead = MathF.Max( 0.35f, 1500f / OrderRadius ) * OrderDirection;
+		var carrot = OrderPoint + new Vector3( MathF.Cos( angle + lead ), MathF.Sin( angle + lead ), 0 ) * OrderRadius;
+
+		return FlyTo( ship, carrot, OrderSpeed ) with { Boost = false };
+	}
+
+	ShipInput ChaseShip( Ship ship, Ship target )
 	{
 		// Tail a point behind the target rather than the target itself.
 		var targetDir = target.Velocity.Length > 260f ? target.Velocity.Normal : target.Forward;
@@ -177,20 +267,9 @@ public class AIPilot : ShipPilot
 
 		input.Throttle = MathF.Min( input.Throttle, throttle ).Clamp( -1f, 1f );
 		input.Boost = dist > BoostDistance && MathF.Abs( input.Turn ) < 0.3f;
-		return input;
-	}
 
-	ShipInput Wander( Ship ship )
-	{
-		if ( _sinceWanderPick > 15f || ship.WorldPosition.WithZ( 0 ).Distance( _wanderPoint ) < 1310f )
-		{
-			var r = Random.Shared;
-			_wanderPoint = new Vector3( r.Float( -1f, 1f ), r.Float( -1f, 1f ), 0 ) * WanderRadius;
-			_sinceWanderPick = 0f;
-		}
-
-		var input = SteerTowards( ship, _wanderPoint );
-		input.Throttle *= 0.7f;
+		// While chasing, the nose is what we'd shoot along: point the guns' gimbal at the target itself.
+		input.AimPoint = target.WorldPosition;
 		return input;
 	}
 
@@ -224,9 +303,12 @@ public class AIPilot : ShipPilot
 
 		foreach ( var other in Scene.GetAllComponents<Ship>() )
 		{
-			if ( other == ship ) continue;
+			if ( other == ship || other.IsDead ) continue;
 
-			float radius = (ship.Radius + other.Radius) * AvoidRadiusScale;
+			// Stations are huge: a bubble scaled from their radius would push patrols miles out. Just clear the hull.
+			float radius = other.IsStatic
+				? other.Radius + ship.Radius * AvoidRadiusScale
+				: (ship.Radius + other.Radius) * AvoidRadiusScale;
 			if ( other.Pilot is PlayerPilot ) radius *= PlayerSpaceScale;
 
 			var otherPos = other.WorldPosition.WithZ( 0 );
@@ -249,7 +331,7 @@ public class AIPilot : ShipPilot
 		float pushFwd = push.Dot( ship.Forward );
 		float pushRight = push.Dot( ship.Right );
 
-		// Avoidance overrides the behaviour along whichever axis it needs.
+		// Avoidance overrides the order along whichever axis it needs.
 		input.Throttle = (input.Throttle + pushFwd).Clamp( -1f, 1f );
 		input.Strafe = (input.Strafe + pushRight).Clamp( -1f, 1f );
 		if ( pushFwd < 0f ) input.Boost = false;

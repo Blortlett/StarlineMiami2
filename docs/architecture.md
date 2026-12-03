@@ -12,11 +12,13 @@ Code/
   Player/PlayerCharacter.cs On-foot body inside a ship (see walking.md)
   Interior/                ShipInterior, InteriorBox, Interactable, Helm (see walking.md)
   Input/InputActions.cs    Action-with-raw-key-fallback helpers
-  Pilots/AIPilot.cs        Orbit / Chase / Wander AI with avoidance
+  Pilots/AIPilot.cs        Flies flight orders (GoTo, Hold, OrbitPoint, Chase, Idle) with avoidance; fires only when engaged
+  Npc/                     NpcJob + NpcRoutine, PatrolJob (police), ExploreJob, PoliceStation marker
   Camera/ShipCamera.cs     Top-down camera: flying (world-aligned) and on-foot (ship-aligned) modes
   Weapons/                 Weapon base, PulseLaser, GatlingCannon, HeavyMissileLauncher,
                            Projectile, Missile, Effects (see weapons.md)
   Game/SpaceGameManager.cs Spawns a player per connection
+  Game/NpcSpawner.cs       Keeps NPC counts per job prefab, refills losses
   Game/AsteroidField.cs    Procedural asteroids (solid on the plane, decorative below)
   Game/Starfield.cs        Wrapping parallax stars / dust
   Game/Backdrop.cs         Nebula plane that follows the camera
@@ -78,29 +80,40 @@ A disabled pilot component means hands off: the ship gets no input from it.
   - *Walkable:* spawns your `HomeShip` and a `PlayerCharacter` on foot inside it. `TakeHelm(helm)` possesses the ship and hides the character; `LeaveHelm()` (F) releases it and stands the character at the helm's stand point.
   - Number keys call `SwapHomeShip(i)`: a new home ship in the same spot with the same momentum; the character moves aboard, staying at the helm if you were flying.
   - *Flight sandbox:* starts flying; number keys call `SwapToShip(i)`.
-- **`CurrentShip`:** the ship you're flying, or your home ship when on foot. The camera, HUD, AI targeting and hit shake all use this.
+- **`CurrentShip`:** the ship you're flying, or your home ship when on foot. The camera, HUD and hit shake use this.
 - **Every frame:** reads the toggles (C, Space, number keys) and projects the mouse onto the flight plane to get the aim point (`MouseOnPlane`).
 - **Every physics tick:** `BuildInput` reads the movement keys and maps A/D to strafe or turn depending on the current mode.
 - **`SwapToShip(index)`:** spawns the chosen prefab where the current ship is, copies over its mode, assist setting and momentum, possesses it, and destroys the old ship.
 
 ### AIPilot (`AIPilot.cs`)
 
-Each behaviour produces a `ShipInput`, and then avoidance adjusts it.
+The pilot has no opinions of its own: it flies the **flight order** it was last given, and an `NpcJob` decides which. Each order produces a `ShipInput`, and then avoidance adjusts it.
 
-| Behaviour | Mode | What it does |
+| Order | Mode | What it does |
 |---|---|---|
-| Orbit | Strafe | Keeps its nose on the target and circles at `OrbitDistance`. Throttle is a PD controller on distance (error minus closing speed) so it doesn't overshoot |
-| Chase | Drive | Steers to a point `ChaseDistance` behind the target and matches speed with it. Never accelerates toward the target when inside 60% of that distance |
-| Wander | Drive | Cruises between random points within `WanderRadius` |
+| `Idle()` | Drive | Retro thrust until stopped (the default) |
+| `GoTo(point, speed)` | Drive | Steers at the point; throttle is a P controller on forward speed that falls off near the point. Boosts when far and at full speed. `Arrived(tolerance)` tells the job when it's there |
+| `Hold(point, yaw)` | Strafe | Nose to a heading; PD on position along the ship's axes holds it on the point |
+| `OrbitPoint(centre, r, dir, speed)` | Drive | `GoTo` a carrot point a little ahead on the circle |
+| `Chase(ship)` | Drive | Steers to a point `ChaseDistance` behind the target and matches speed with it. Never accelerates toward the target when inside 60% of that distance |
+
+**Combat is a separate switch:** `Engage(target)` turns on burst fire at that ship and `Disengage()` turns it off (see [weapons.md](weapons.md#npc-fire)). Nothing engages anything until the Wanted flag exists, so no NPC fires.
+
+On possessing a ship the AI sets its loadout to infinite fuel and `RespawnAfterDeath = false` (that's also the `Ship` default now): destroyed NPCs are replaced by the spawner, not respawned in place.
 
 **Avoidance** (`AvoidShips`):
-- For every other ship, compares positions both now and `LookAheadTime` seconds ahead.
-- If either is inside `(Radius + other.Radius) × AvoidRadiusScale`, it pushes away using throttle and strafe. Player ships count for twice that distance (`PlayerSpaceScale`).
+- For every other live ship, compares positions both now and `LookAheadTime` seconds ahead.
+- If either is inside `(Radius + other.Radius) × AvoidRadiusScale`, it pushes away using throttle and strafe. Player ships count for twice that distance (`PlayerSpaceScale`). Static ships (stations) only get `their Radius + ours × AvoidRadiusScale`, so a patrol can circle close to one.
 - This works in either flight mode, because throttle and strafe are always available.
 
-Measured in play mode (10 s, player sitting still and then circling): zero contacts, and the closest an AI got was about 525 units between hulls.
+### NPC jobs (`Code/Npc/`)
 
-If `Target` is empty, the AI targets the local player's ship.
+- **`NpcJob`** (component on the NPC ship, host only): `Begin`, `Tick` (every physics tick while the ship is alive and its pilot is enabled), `End`. A job sets `IsDone` when its goal is met.
+- **Chaining:** an `NpcRoutine` on the same ship runs its `Jobs` in order, starting the next when the current one is done and looping. Without a routine, a job is its own routine and restarts itself when done. Today every NPC has one job and no routine.
+- **`PatrolJob`:** `OrbitPoint` around the nearest `PoliceStation` at `PatrolRadius` ± `Jitter`. Has a `State` (`Patrol`, `Pursuit`) for the Wanted pass; only `Patrol` is used now.
+- **`ExploreJob`:** each leg is a `GoTo` to a far waypoint (or past a station); arriving, or `LegTimeout`, finishes the leg.
+- **`PoliceStation`:** a marker with `PatrolRadius` and `PoliceRange`, on the trade station prefab.
+- **`NpcSpawner`** (Game Manager): `Entries` of name → prefab → count → spawn area (`Station` ring or `SectorEdge`). Spawns them all on start, then watches for losses: a dead ship's wreck is destroyed after `WreckLifetime`, and a replacement spawns after `RefillDelay`.
 
 ### ShipCamera (`ShipCamera.cs`)
 
@@ -125,7 +138,7 @@ The code is written for multiplayer but **hasn't been tested with more than one 
 - **Local only:** the background (`AsteroidField`, `Starfield`, `Backdrop`) is generated on each client from a seed and is never networked.
 
 Likely work for the multiplayer pass:
-- AI ships should probably be owned by the host.
+- NPC ships are spawned and simulated by the host (`NpcSpawner` and jobs skip proxies); this is untested with clients.
 - Asteroids that can be pushed around currently drift apart between clients.
 - Ship swapping needs testing on a client.
 

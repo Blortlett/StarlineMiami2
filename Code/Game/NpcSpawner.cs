@@ -1,0 +1,139 @@
+using System;
+
+namespace SpaceBox;
+
+/// <summary>
+/// Keeps the sector populated with NPC ships doing jobs. Each <see cref="Entry"/> is a job's prefab and how
+/// many of it should be alive; losses are replaced after <see cref="RefillDelay"/>. Destroyed NPC ships
+/// don't respawn in place - the wreck is cleared and a fresh ship arrives from the edge of the sector
+/// (police: near their station). Put it on the Game Manager. Host only.
+/// </summary>
+[Title( "NPC Spawner" ), Category( "SpaceBox" ), Icon( "groups" )]
+public class NpcSpawner : Component
+{
+	public enum SpawnArea
+	{
+		/// <summary>A random point on the rim of the sector.</summary>
+		SectorEdge,
+		/// <summary>On the patrol ring of a <see cref="PoliceStation"/>.</summary>
+		Station,
+	}
+
+	public class Entry
+	{
+		/// <summary>Label for the inspector and logs, e.g. "Police".</summary>
+		[Property] public string Name { get; set; } = "NPC";
+		/// <summary>Ship prefab with an <see cref="AIPilot"/> and an <see cref="NpcJob"/>.</summary>
+		[Property] public GameObject Prefab { get; set; }
+		/// <summary>How many should be alive at once.</summary>
+		[Property] public int Count { get; set; } = 1;
+		[Property] public SpawnArea Area { get; set; } = SpawnArea.SectorEdge;
+
+		public override string ToString() => $"{Name} x{Count}";
+	}
+
+	[Property] public List<Entry> Entries { get; set; } = new();
+
+	/// <summary>Seconds between losing a ship and its replacement arriving.</summary>
+	[Property] public float RefillDelay { get; set; } = 30f;
+
+	/// <summary>Radius of the sector rim for edge spawns. 0 = the asteroid field's radius.</summary>
+	[Property] public float SectorRadius { get; set; } = 0f;
+
+	/// <summary>Seconds a destroyed NPC's wreck stays (invisible) before it's removed.</summary>
+	[Property] public float WreckLifetime { get; set; } = 3f;
+
+	readonly Dictionary<Entry, List<Ship>> _alive = new();
+	readonly Dictionary<Entry, List<TimeUntil>> _refills = new();
+	readonly List<(Ship ship, TimeUntil removeAt)> _wrecks = new();
+
+	/// <summary>Live (not destroyed) ships spawned for an entry.</summary>
+	public IReadOnlyList<Ship> AliveFor( Entry e ) => _alive.TryGetValue( e, out var l ) ? l : Array.Empty<Ship>();
+
+	protected override void OnStart()
+	{
+		if ( IsProxy ) return;
+		foreach ( var e in Entries )
+			for ( int i = 0; i < e.Count; i++ ) Spawn( e );
+	}
+
+	protected override void OnFixedUpdate()
+	{
+		if ( IsProxy ) return;
+
+		foreach ( var e in Entries )
+		{
+			var alive = For( _alive, e );
+			var refills = For( _refills, e );
+
+			// Losses: a destroyed or deleted ship starts a refill timer.
+			for ( int i = alive.Count - 1; i >= 0; i-- )
+			{
+				var s = alive[i];
+				if ( s.IsValid() && !s.IsDead ) continue;
+				alive.RemoveAt( i );
+				if ( s.IsValid() ) _wrecks.Add( (s, WreckLifetime) );
+				refills.Add( RefillDelay );
+			}
+
+			// The count went up (inspector/test): fill straight away. Down: let natural losses bring it down.
+			while ( alive.Count + refills.Count < e.Count ) refills.Add( 0f );
+
+			for ( int i = refills.Count - 1; i >= 0; i-- )
+			{
+				if ( refills[i] > 0f ) continue;
+				refills.RemoveAt( i );
+				if ( alive.Count < e.Count ) Spawn( e );
+			}
+		}
+
+		for ( int i = _wrecks.Count - 1; i >= 0; i-- )
+		{
+			if ( _wrecks[i].removeAt > 0f ) continue;
+			if ( _wrecks[i].ship.IsValid() ) _wrecks[i].ship.GameObject.Destroy();
+			_wrecks.RemoveAt( i );
+		}
+	}
+
+	static List<T> For<T>( Dictionary<Entry, List<T>> d, Entry e )
+	{
+		if ( !d.TryGetValue( e, out var l ) ) d[e] = l = new List<T>();
+		return l;
+	}
+
+	/// <summary>Spawn one ship for an entry now. Returns it, or null if the prefab is missing.</summary>
+	public Ship Spawn( Entry e )
+	{
+		if ( !e.Prefab.IsValid() ) { Log.Warning( $"NpcSpawner: {e.Name} has no prefab" ); return null; }
+
+		var (pos, yaw) = PickSpawn( e );
+		var go = e.Prefab.Clone( new Transform( pos, Rotation.FromYaw( yaw ) ) );
+		go.Name = $"{e.Name} {For( _alive, e ).Count + 1}";
+
+		var ship = go.GetComponent<Ship>();
+		if ( !ship.IsValid() ) { Log.Warning( $"NpcSpawner: {e.Name} prefab has no Ship" ); go.Destroy(); return null; }
+		ship.RespawnAfterDeath = false;
+		if ( go.GetComponent<ShipLoadout>() is ShipLoadout loadout ) loadout.InfiniteFuel = true;
+
+		if ( Networking.IsActive ) go.NetworkSpawn();
+		For( _alive, e ).Add( ship );
+		return ship;
+	}
+
+	(Vector3 pos, float yaw) PickSpawn( Entry e )
+	{
+		var r = Random.Shared;
+		float angle = r.Float( 0f, 360f );
+
+		if ( e.Area == SpawnArea.Station && Scene.GetAllComponents<PoliceStation>().OrderBy( _ => r.Next() ).FirstOrDefault() is PoliceStation st )
+		{
+			var p = st.WorldPosition.WithZ( 0 ) + Rotation.FromYaw( angle ).Forward * st.PatrolRadius;
+			return (p, angle + 90f);   // already heading round the ring
+		}
+
+		float radius = SectorRadius > 0f ? SectorRadius
+			: Scene.GetAllComponents<AsteroidField>().FirstOrDefault() is AsteroidField f ? f.Radius : 30000f;
+		var edge = Rotation.FromYaw( angle ).Forward * radius;
+		return (edge, angle + 180f);   // facing into the sector
+	}
+}

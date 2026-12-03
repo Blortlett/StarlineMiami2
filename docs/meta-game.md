@@ -10,7 +10,7 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 4. Back inside (E at the airlock), press **B** and place a **Smeltery** (5 Rock). E opens it: turn Rock into **Fuel** (1 Rock each) and **Metal** (2 Rock each).
 5. Open the inventory (**Tab**) and drag Fuel into the ship's **FUEL** slot. Take the **helm** (E at the nose) and fly.
 6. Build a **Crafting Station** (5 Metal), craft a **Mining Laser** (5 Metal), and drag it into a **Fire 1** slot. Mine from the ship at about 5× the hand rate. Weapons and ammo cost much more.
-6b. **NPC ships arrive 30 s after you first power up** (take the helm with fuel in the tank). Until then you have the sector to yourself. They appear about 9,000 units away and fly in. Set by `NpcArrival` on the Game Manager (`Delay`, `ArrivalDistance`).
+6b. **The sector has NPC ships doing jobs**, and none of them shoot you: **police** (blue Heavy Fighters) circle the trade station, and unarmed **explorers** (Interceptors) cruise across the sector. Their airlocks are locked. See [NPC jobs](#npc-jobs).
 7. Fly to the **trade station** (about 16,000 units from spawn), park near it, spacewalk to its airlock and go in. Sell to the trader for **credits**.
 8. **If you die** (ship destroyed, or killed on a spacewalk):
    - the ship is gone for good;
@@ -48,7 +48,8 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 | Pickups | `Code/World/Pickup.cs` | Pulled in when you're close (on a spacewalk, or flying past) |
 | Building | `Code/Building/BuildMode.cs`, `CraftingBench.cs` | Grid placement in ship space; placed pieces become walls |
 | Trading | `Code/Building/Trader.cs`, `Tools/setup_station.py` | The station is a static `Ship` with a walkable docking room |
-| Death | `PlayerPilot.Die()` | Scatter, lose the ship, respawn the starter Fighter. NPC ships still respawn |
+| Death | `PlayerPilot.Die()` | Scatter, lose the ship, respawn the starter Fighter |
+| NPC ships | `Code/Npc/`, `Code/Game/NpcSpawner.cs` | Jobs give the `AIPilot` flight orders; the spawner keeps the counts. Destroyed NPCs don't respawn in place: the spawner sends a replacement after `RefillDelay` |
 | HUD | `Code/UI/PlayerHud.razor` | Hotbar, health, inventory with drag and drop, ship slots, build, bench and trade windows, toasts, death screen |
 
 ## Tests (`Tools/tests/`, run in play mode via `sbox-cli run_csharp`)
@@ -60,8 +61,19 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 | `build_craft.cs` | Placement rules, smelting, crafting, declines (too expensive), remove with refund |
 | `ship_equipment.cs` | Stranded with no thrust → refuel → fly; mining laser 13 Rock in 3 s (about 5× the hand miner); ammo use |
 | `death_respawn.cs` | Both ways to die: ship lost, cargo scattered, respawn with only the starter kit |
-| `npc_arrival.cs` | NPCs hidden until power-up (helm + fuel), then arrive after the delay |
+| `npc_jobs.cs` | 2 police and 2 explorers; nobody fires in 20 s near the station; police stay on their ring; explorers travel; a destroyed explorer is replaced; NPC airlocks are locked from outside |
 | `trade_station.cs` | Park, board, sell (50 CR), leave (tethered to your own ship), return |
+
+## NPC jobs
+
+The first step of [plan-npc-life-boarding.md](plan-npc-life-boarding.md) (M1), as built (2026-12-03).
+
+- **No aggro.** No NPC fires unless its pilot has been told to `Engage` a target, and nothing does that yet. Police will engage once the Wanted flag exists (M6).
+- **Population:** an `NpcSpawner` on the Game Manager holds a table of entries (name, prefab, count, spawn area). Today: **2 Police** spawned on the station's patrol ring and **2 Explorers** spawned on the sector rim. Miners come in M2.
+- **Losses:** a destroyed NPC ship is cleared after `WreckLifetime` (3 s) and a replacement arrives after `RefillDelay` (30 s).
+- **Police** (`prefabs/npcs/police.prefab`, `PatrolJob`): circle the nearest `PoliceStation` at its `PatrolRadius` (6,000), drifting in and out by `Jitter` (700) at 60% throttle. The marker sits on the trade station prefab with `PoliceRange` 15,000 (used by Wanted later).
+- **Explorers** (`prefabs/npcs/explorer.prefab`, `ExploreJob`): cruise at 80% throttle between far waypoints across the asteroid field's radius, passing the station on about a quarter of legs.
+- **Airlocks:** from outside, only your own ship and stations let you in.
 
 ## Known gaps and honest notes
 

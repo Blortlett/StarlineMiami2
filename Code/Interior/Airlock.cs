@@ -32,7 +32,20 @@ public class Airlock : Interactable
 	public override string GetPrompt( PlayerCharacter character ) => character?.IsEva == true ? "Enter ship" : "Spacewalk";
 
 	public override bool CanInteract( PlayerCharacter character ) =>
-		base.CanInteract( character ) && Ship.IsValid() && !Ship.IsDead;
+		base.CanInteract( character ) && Ship.IsValid() && !Ship.IsDead
+		&& (character?.IsEva != true || CanEnterFromOutside( character ));
+
+	/// <summary>
+	/// From outside, only your own ship and stations let you in. Other ships' airlocks are locked
+	/// (boardable NPC ships come later through a Boardable check here).
+	/// </summary>
+	public bool CanEnterFromOutside( PlayerCharacter character )
+	{
+		var ship = Ship;
+		if ( !ship.IsValid() ) return false;
+		if ( ship.IsStatic ) return true;   // stations
+		return character?.Player.IsValid() == true && character.Player.HomeShip == ship;
+	}
 
 	public override void Interact( PlayerCharacter character )
 	{

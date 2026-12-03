@@ -7,17 +7,22 @@
 | Sun | DirectionalLight | Angled from above for shading; a dark blue ambient sky colour |
 | Camera | CameraComponent, ShipCamera, Bloom | FOV 40, ZFar ~118000 (far enough for the backdrop); on-foot mode added (see [walking.md](walking.md)) |
 | HUD | ScreenPanel, FlightHud | |
-| Game Manager | SpaceGameManager | Spawns `prefabs/player.prefab`. `Mode`: **WalkableShip** (default: on foot in your home ship) or **FlightSandbox** (always flying, 1–6 swap ships) |
+| Game Manager | SpaceGameManager, NpcSpawner | Spawns `prefabs/player.prefab`. `Mode`: **WalkableShip** (default: on foot in your home ship) or **FlightSandbox** (always flying, 1–6 swap ships). The spawner keeps 2 Police (`prefabs/npcs/police.prefab`, on the station's patrol ring) and 2 Explorers (`prefabs/npcs/explorer.prefab`, from the sector rim) alive, refilling losses after 30 s |
 | Asteroid Field | AsteroidField | 90 solid rocks on the flight plane plus 260 decorative ones below; seed 1337, radius ~31500, keeps ~3150 units clear around the spawn point |
-| Wingman (AI Orbit) | Ship, AIPilot | Fighter_04 model, circles the player. All three AI ships carry 2× red Pulse Laser hardpoints |
-| Hunter (AI Chase) | Ship, AIPilot | Fighter_Heavy_04 model, tails the player |
-| Drifter (AI Wander) | Ship, AIPilot | Fighter_02 model, cruises around |
+| Trade Station | (prefab `prefabs/stations/trade_station.prefab`) | At 16000, 4000. Carries a `PoliceStation` marker (`PatrolRadius` 6000, `PoliceRange` 15000) |
 | Backdrop (Nebula) | ModelRenderer, Backdrop | Dev plane scaled ×1312 at z −52500 with `nebula_01.vmat`, dimmed by its tint |
 | Stars | Starfield | 700 points, z −36700 to −6560, size 21–58 |
 | Space Dust | Starfield | 300 faint points, z −2360 to −315, size 10–24 |
 | Set Dressing | (49 model children) | Capital ships, stations and wreckage under the plane |
 
-The player's ship and character aren't in the scene: they're spawned at runtime from the player prefab.
+The player's ship and character aren't in the scene: they're spawned at runtime from the player prefab. NPC ships aren't either: the `NpcSpawner` spawns them.
+
+### NPC prefabs (`prefabs/npcs/`)
+
+| Prefab | Based on | Adds |
+|---|---|---|
+| `police.prefab` | Heavy Fighter (a copy, so later Heavy Fighter edits don't flow through) | Blue tint and engine glow, 2× Pulse Laser in fire group 1, secondaries empty, `AIPilot`, `PatrolJob`, infinite fuel |
+| `explorer.prefab` | Interceptor (a copy) | No weapons, `AIPilot`, `ExploreJob`, infinite fuel |
 
 ## Background layers, from far to near
 

@@ -39,7 +39,8 @@ Each ship has at most two weapon *types*. Lasers and gatlings can be paired with
 | 4 | Heavy Fighter | 2× Pulse Laser | 2× Gatling Cannon |
 | 5 | Bomber | Pulse Laser | Heavy Missile |
 | 6 | Prospector | Pulse Laser | Gatling Cannon |
-| – | AI ships (Wingman, Hunter, Drifter) | 2× Pulse Laser (red) | – |
+| – | Police (NPC Heavy Fighter, blue) | 2× Pulse Laser | – |
+| – | Explorer (NPC Interceptor) | – | – |
 
 Loadouts live on the prefabs, as child objects named `Hardpoint N (...)` placed at each muzzle. To change one:
 - **In the editor:** add, remove or move hardpoints and their weapon components.
@@ -49,27 +50,20 @@ Loadouts live on the prefabs, as child objects named `Hardpoint N (...)` placed 
 python Tools/mount_loadouts.py
 ```
 
-## NPC "half aggro"
+## NPC fire
 
-`AIPilot` (Combat group) fires **only fire group 1**, in short bursts, and only when you're within `FireRange` (6825) and within `FireCone` (15°) of its nose:
+NPCs never shoot on their own. `AIPilot` only fires while it has been told to **`Engage(target)`**, and only police will be told to, once the player is Wanted (planned for M6, see [plan-npc-life-boarding.md](plan-npc-life-boarding.md)). Until then nothing in the sector fires at you. Explorers are unarmed.
+
+While engaged, `AIPilot` (Combat group) fires **only fire group 1**, in short bursts, and only when the target is within `FireRange` (6825) and within `FireCone` (15°) of its nose:
 
 | Setting | Default | Effect |
 |---|---|---|
 | `BurstLength` | 0.4–1.0 s | How long each burst lasts |
 | `BurstPause` | 2–5 s | Rest between bursts |
-| `AimError` | 370 | Its aim point wobbles around you by this much, so some shots miss |
-| `AggroDamageScale` | 0.25 | Multiplies its damage: a laser hit does about 1.75 instead of 7 |
-| `FireAtTarget` | on | Turn off for peaceful NPCs |
+| `AimError` | 370 | Its aim point wobbles around the target by this much, so some shots miss |
+| `EngageDamageScale` | 0.25 | Multiplies its damage: a laser hit does about 1.75 instead of 7 |
 
-Measured with you sitting still for 15 s, at the earlier 0.35 damage scale (now 0.25):
-
-| NPC | Share of time firing |
-|---|---|
-| Wingman (orbits facing you) | 18% |
-| Hunter (tails you, so rarely facing you) | 3% |
-| Drifter (wanders) | 0% |
-
-In total they fired 29 shots and took 36 off your shield. Your hull was untouched, because the shield regenerates between bursts.
+NPC weapons need no ammo.
 
 ## Damage, death and respawn
 

@@ -5,13 +5,14 @@ SpaceBox is a 2.5D top-down spaceship game for s&box. The long-term plan is mini
 | Doc | What's in it |
 |---|---|
 | [flight-model.md](flight-model.md) | Controls, flight modes, flight assist, the physics behind them, and the six ship types with their stats |
-| [weapons.md](weapons.md) | Weapons, default loadouts, NPC "half aggro" fire, damage, death and respawn, and how it's built |
+| [weapons.md](weapons.md) | Weapons, default loadouts, NPC fire (only when engaged), damage, death and respawn, and how it's built |
 | [architecture.md](architecture.md) | The code: `Ship`, pilots (player and AI), camera, HUD, multiplayer prep, how to add a new ship type |
 | [scene-and-content.md](scene-and-content.md) | What's in `space.scene`, the background layers, the AI test ships, and how art gets from the Synty pack into the game |
 | [walking.md](walking.md) | Walking inside ships: on-foot controls, the helm, cruise control, how it works, and how to make a ship walkable |
 | [plan-walkable-ships.md](plan-walkable-ships.md) | The walkable-ships plan: real world scale, size classes, phases and status |
 | [meta-game.md](meta-game.md) | **The game loop as built:** inventory, spacewalks and mining, building and crafting, ship slots and fuel, death, trading, and their tests |
 | [plan-meta-game.md](plan-meta-game.md) | The meta-game plan and decisions |
+| [plan-npc-life-boarding.md](plan-npc-life-boarding.md) | NPC jobs, on-foot guns and boarding: decisions and milestones M1–M7 (M1 built) |
 | [workflow.md](workflow.md) | Working with the s&box editor through `sbox-cli`, the art import script, git setup, known issues |
 
 ## Status (2026-12-03)
@@ -21,7 +22,7 @@ SpaceBox is a 2.5D top-down spaceship game for s&box. The long-term plan is mini
 - **Six walkable ships** at 2× real size with grey-box interiors. You start in the **Fighter**; the others aren't obtainable yet.
 - **On foot:** walk inside your ship, take the helm (E) and leave it (F); cruise control stops an unflown ship.
 - **Weapons:** pulse lasers, gatling cannons, homing heavy missiles and the mining laser, as craftable modules you fit into your ship's slots. Gatlings and missiles use ammo.
-- **NPCs:** orbit, chase or wander, keep their distance, and fire short "half aggro" bursts at you.
+- **NPCs:** have jobs and don't shoot you: police circle the trade station, explorers roam the sector, and an `NpcSpawner` keeps the counts and replaces losses. Miners, boarding and Wanted are next ([plan](plan-npc-life-boarding.md)).
 - **Meta game:** stranded start with no fuel, spacewalks with a tether, hand and ship mining, build mode with a Smeltery and Crafting Station, inventory and hotbar, death with scattered cargo, and a trade station with a trader and credits. See [meta-game.md](meta-game.md).
 - **World:** real scale (matching the s&box citizen), mineable asteroids with a starter cluster, nebula, stars, dust and set dressing.
 
