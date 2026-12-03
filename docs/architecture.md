@@ -13,7 +13,7 @@ Code/
   Interior/                ShipInterior, InteriorBox, Interactable, Helm (see walking.md)
   Input/InputActions.cs    Action-with-raw-key-fallback helpers
   Pilots/AIPilot.cs        Flies flight orders (GoTo, Hold, OrbitPoint, Chase, Idle) with avoidance; fires only when engaged
-  Npc/                     NpcJob + NpcRoutine, PatrolJob (police), ExploreJob, PoliceStation marker
+  Npc/                     NpcJob + NpcRoutine, PatrolJob (police), ExploreJob, MineJob, PoliceStation marker
   Camera/ShipCamera.cs     Top-down camera: flying (world-aligned) and on-foot (ship-aligned) modes
   Weapons/                 Weapon base, PulseLaser, GatlingCannon, HeavyMissileLauncher,
                            Projectile, Missile, Effects (see weapons.md)
@@ -97,7 +97,9 @@ The pilot has no opinions of its own: it flies the **flight order** it was last 
 | `OrbitPoint(centre, r, dir, speed)` | Drive | `GoTo` a carrot point a little ahead on the circle |
 | `Chase(ship)` | Drive | Steers to a point `ChaseDistance` behind the target and matches speed with it. Never accelerates toward the target when inside 60% of that distance |
 
-**Combat is a separate switch:** `Engage(target)` turns on burst fire at that ship and `Disengage()` turns it off (see [weapons.md](weapons.md#npc-fire)). Nothing engages anything until the Wanted flag exists, so no NPC fires.
+**Combat is a separate switch:** `Engage(target)` turns on burst fire at that ship and `Disengage()` turns it off (see [weapons.md](weapons.md#npc-fire)). Nothing engages anything until the Wanted flag exists, so no NPC fires at anyone.
+
+**Mining is another:** `FireAt(point)` holds fire group 1 down aimed at a point (no bursts, no target) and `HoldFire()` lets go. `MineJob` uses it to keep a miner's beam on its asteroid. `Engage` wins if both are set.
 
 On possessing a ship the AI sets its loadout to infinite fuel and `RespawnAfterDeath = false` (that's also the `Ship` default now): destroyed NPCs are replaced by the spawner, not respawned in place.
 
@@ -112,6 +114,7 @@ On possessing a ship the AI sets its loadout to infinite fuel and `RespawnAfterD
 - **Chaining:** an `NpcRoutine` on the same ship runs its `Jobs` in order, starting the next when the current one is done and looping. Without a routine, a job is its own routine and restarts itself when done. Today every NPC has one job and no routine.
 - **`PatrolJob`:** `OrbitPoint` around the nearest `PoliceStation` at `PatrolRadius` ± `Jitter`. Has a `State` (`Patrol`, `Pursuit`) for the Wanted pass; only `Patrol` is used now.
 - **`ExploreJob`:** each leg is a `GoTo` to a far waypoint (or past a station); arriving, or `LegTimeout`, finishes the leg.
+- **`MineJob`:** `States` `Searching` → `Travelling` (`GoTo` the standoff point: rock radius + laser muzzle offset + `StandoffGap` out from the rock, on our side) → `Mining` (`Hold` nose-on + `FireAt` the rock). Claims the nearest undepleted `Mineable` that no other `MineJob` has as its `Target`, skipping rocks within `PlayerClearance` of a player's home ship. Re-searches when the rock is depleted or after `TravelTimeout`. A full `ShipCargo` changes nothing (`HoldFull` is exposed for the A-life step later).
 - **`PoliceStation`:** a marker with `PatrolRadius` and `PoliceRange`, on the trade station prefab.
 - **`NpcSpawner`** (Game Manager): `Entries` of name → prefab → count → spawn area (`Station` ring or `SectorEdge`). Spawns them all on start, then watches for losses: a dead ship's wreck is destroyed after `WreckLifetime`, and a replacement spawns after `RefillDelay`.
 

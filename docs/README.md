@@ -22,8 +22,8 @@ SpaceBox is a 2.5D top-down spaceship game for s&box. The long-term plan is mini
 - **Six walkable ships** at 2× real size with grey-box interiors. You start in the **Fighter**; the others aren't obtainable yet.
 - **On foot:** walk inside your ship, take the helm (E) and leave it (F); cruise control stops an unflown ship.
 - **Weapons:** pulse lasers, gatling cannons, homing heavy missiles and the mining laser, as craftable modules you fit into your ship's slots. Gatlings and missiles use ammo.
-- **NPCs:** have jobs and don't shoot you: police circle the trade station, explorers roam the sector, and an `NpcSpawner` keeps the counts and replaces losses. Miners, boarding and Wanted are next ([plan](plan-npc-life-boarding.md)).
-- **Meta game:** stranded start with no fuel, spacewalks with a tether, hand and ship mining, build mode with a Smeltery and Crafting Station, inventory and hotbar, death with scattered cargo, and a trade station with a trader and credits. See [meta-game.md](meta-game.md).
+- **NPCs:** have jobs and don't shoot you: police circle the trade station, explorers roam the sector, miners mine asteroids into their cargo holds, and an `NpcSpawner` keeps the counts and replaces losses. A destroyed miner (or you) loses 40% of its cargo; the rest floats out. Boarding and Wanted are next ([plan](plan-npc-life-boarding.md)).
+- **Meta game:** stranded start with no fuel, spacewalks with a tether, hand and ship mining, build mode with a Smeltery and Crafting Station, inventory and hotbar, death with 60% of your cargo scattered, and a trade station with a trader and credits. See [meta-game.md](meta-game.md).
 - **World:** real scale (matching the s&box citizen), mineable asteroids with a starter cluster, nebula, stars, dust and set dressing.
 
 **Not done yet**

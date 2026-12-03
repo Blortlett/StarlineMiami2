@@ -7,6 +7,9 @@ namespace SpaceBox;
 /// many of it should be alive; losses are replaced after <see cref="RefillDelay"/>. Destroyed NPC ships
 /// don't respawn in place - the wreck is cleared and a fresh ship arrives from the edge of the sector
 /// (police: near their station). Put it on the Game Manager. Host only.
+///
+/// In space.scene: 2 police (<see cref="PatrolJob"/>), 2 explorers (<see cref="ExploreJob"/>) and
+/// 3 miners (<see cref="MineJob"/>, prefabs/npcs/miner.prefab), the miners arriving from the sector edge.
 /// </summary>
 [Title( "NPC Spawner" ), Category( "SpaceBox" ), Icon( "groups" )]
 public class NpcSpawner : Component

@@ -24,7 +24,7 @@ The feel we're after is Forager: squeeze everything out of the resources around 
 |---|---|
 | Starter ship | **Fighter**, always: at first spawn and after every death. No other ships are available until buying exists (not this pass) |
 | Owning ships | One ship per player for now. Buying a ship will *replace* the old one (buying is out of scope this pass) |
-| Death | The ship is **completely lost**. Cargo (the player inventory) **scatters as pickups** where you died. You respawn in a fresh starter Fighter with the starter kit |
+| Death | The ship is **completely lost**. Cargo (the player inventory) **scatters as pickups** where you died. You respawn in a fresh starter Fighter with the starter kit. **Changed by [plan-npc-life-boarding.md](plan-npc-life-boarding.md#decisions) (M2, built):** 40% of what you carried, fitted and fuelled is destroyed; 60% scatters |
 | Insurance | **Later:** buy your destroyed ship back cheaply. Noted, not built |
 | Saving | Server-side concern, not built now. All game state is designed as plain, serialisable data from day one (see [Architecture](#architecture)) |
 | Start state | Spawn on foot in the Fighter, **out of fuel**. Asteroids are guaranteed near the spawn |

@@ -219,8 +219,9 @@ public class PlayerPilot : ShipPilot
 	TimeUntil _respawnAt;
 
 	/// <summary>
-	/// Player death (ship destroyed, or killed on a spacewalk). The ship is lost for good; everything you
-	/// carried - and everything fitted to the ship - scatters as pickups where you died. You respawn in a
+	/// Player death (ship destroyed, or killed on a spacewalk). The ship is lost for good; of everything you
+	/// carried - and everything fitted to the ship - 40% is destroyed and the rest scatters as pickups
+	/// where you died (<see cref="CargoLoss"/>). You respawn in a
 	/// fresh starter ship with the starter kit after <see cref="RespawnDelay"/>.
 	/// Later: ship insurance to buy the lost ship back.
 	/// </summary>
@@ -236,7 +237,7 @@ public class PlayerPilot : ShipPilot
 
 		var items = Inventory?.Clear() ?? new List<ItemStack>();
 		if ( ship.IsValid() && ship.GetComponent<ShipLoadout>() is ShipLoadout loadout ) items.AddRange( loadout.AllItems() );
-		Scatter( at, items );
+		CargoLoss.Scatter( Scene, at, CargoLoss.Apply( items ) );
 
 		if ( Ship.IsValid() ) Release();
 		if ( ship.IsValid() && !ship.IsDead ) Effects.Explosion( Scene, ship.WorldPosition, ship.Radius * 2.5f );
@@ -246,7 +247,7 @@ public class PlayerPilot : ShipPilot
 		ship?.GameObject.Destroy();
 		HomeShip = null;
 		if ( Inventory is not null ) Inventory.IsOpen = false;
-		Toast.Warn( "You died - your ship is lost and your cargo is scattered" );
+		Toast.Warn( "You died - your ship is lost and some of your cargo is scattered" );
 	}
 
 	void Respawn()
@@ -254,17 +255,6 @@ public class PlayerPilot : ShipPilot
 		IsDead = false;
 		Inventory?.GiveStarterKit();
 		SpawnHomeShip( Math.Clamp( StartingShip - 1, 0, ShipPrefabs.Count - 1 ) );
-	}
-
-	/// <summary>Throw items out as floating pickups around a point.</summary>
-	void Scatter( Vector3 at, List<ItemStack> items )
-	{
-		foreach ( var s in items )
-		{
-			if ( s?.Item is null || s.Count <= 0 ) continue;
-			var dir = Rotation.FromYaw( Game.Random.Float( 0f, 360f ) ).Forward;
-			Pickup.Spawn( Scene, at + dir * Game.Random.Float( 40f, 220f ), s.Item, s.Count, dir * Game.Random.Float( 150f, 450f ) );
-		}
 	}
 
 	/// <summary>Character takes the helm: the pilot possesses the ship and the character is put away.</summary>

@@ -73,6 +73,9 @@ public class AIPilot : ShipPilot
 	/// <summary>What we're shooting at. Null = guns cold.</summary>
 	public Ship EngageTarget { get; private set; }
 
+	/// <summary>A point fire group 1 is held on (a miner's beam on its asteroid). Null = off.</summary>
+	public Vector3? FirePoint { get; private set; }
+
 	public void Idle() => SetOrder( Order.Idle );
 
 	public void GoTo( Vector3 point, float speed = 1f )
@@ -107,6 +110,10 @@ public class AIPilot : ShipPilot
 	/// <summary>Turn on burst fire at <paramref name="target"/> (null turns it off).</summary>
 	public void Engage( Ship target ) => EngageTarget = target;
 	public void Disengage() => EngageTarget = null;
+
+	/// <summary>Hold fire group 1 down, aimed at <paramref name="point"/> (mining). Not combat: no bursts, no target.</summary>
+	public void FireAt( Vector3 point ) => FirePoint = point;
+	public void HoldFire() => FirePoint = null;
 
 	/// <summary>Within <paramref name="tolerance"/> of the GoTo / Hold point.</summary>
 	public bool Arrived( float tolerance = 1000f ) =>
@@ -160,6 +167,11 @@ public class AIPilot : ShipPilot
 
 		if ( EngageTarget.IsValid() && EngageTarget != ship )
 			Shoot( ship, EngageTarget, ref input );
+		else if ( FirePoint is Vector3 p )
+		{
+			input.FirePrimary = true;
+			input.AimPoint = p;
+		}
 
 		return AvoidShips( ship, input );
 	}

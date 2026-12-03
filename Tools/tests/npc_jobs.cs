@@ -10,7 +10,8 @@ System.Collections.Generic.List<SpaceBox.NpcJob> Jobs<T>() where T : SpaceBox.Np
 int Alive<T>() where T : SpaceBox.NpcJob => Jobs<T>().Count( j => !j.GetComponent<SpaceBox.Ship>().IsDead );
 
 r["counts at start"] = new { Police = Alive<SpaceBox.PatrolJob>(), Explorers = Alive<SpaceBox.ExploreJob>() };
-r["only police are armed"] = scene.GetAllComponents<SpaceBox.AIPilot>().All( a => a.Ship.Weapons.Count == 0 || a.GetComponent<SpaceBox.PatrolJob>() is not null );
+// (M2: miners carry a Mining Laser - a tool, not a gun - and fire it at rocks, so they're left out of the fire checks.)
+r["only police are armed"] = scene.GetAllComponents<SpaceBox.AIPilot>().All( a => a.Ship.Weapons.All( w => w is SpaceBox.MiningLaser ) || a.GetComponent<SpaceBox.PatrolJob>() is not null );
 r["nobody engaged"] = scene.GetAllComponents<SpaceBox.AIPilot>().All( a => a.EngageTarget is null );
 
 // Fly the player near the station and sit there for 20 s with fuel: nobody may fire.
@@ -28,7 +29,8 @@ while ( Time.Now - t0 < 20f )
 {
 	foreach ( var a in scene.GetAllComponents<SpaceBox.AIPilot>() )
 	{
-		anyFired |= a.Ship?.LastInput.FirePrimary == true || a.Ship?.LastInput.FireSecondary == true;
+		if ( a.GetComponent<SpaceBox.MineJob>() is null )
+			anyFired |= a.Ship?.LastInput.FirePrimary == true || a.Ship?.LastInput.FireSecondary == true;
 		orders.Add( $"{a.GameObject.Name}: {a.CurrentOrder}" );
 	}
 	foreach ( var p in scene.GetAllComponents<SpaceBox.PatrolJob>() )

@@ -10,11 +10,11 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 4. Back inside (E at the airlock), press **B** and place a **Smeltery** (5 Rock). E opens it: turn Rock into **Fuel** (1 Rock each) and **Metal** (2 Rock each).
 5. Open the inventory (**Tab**) and drag Fuel into the ship's **FUEL** slot. Take the **helm** (E at the nose) and fly.
 6. Build a **Crafting Station** (5 Metal), craft a **Mining Laser** (5 Metal), and drag it into a **Fire 1** slot. Mine from the ship at about 5× the hand rate. Weapons and ammo cost much more.
-6b. **The sector has NPC ships doing jobs**, and none of them shoot you: **police** (blue Heavy Fighters) circle the trade station, and unarmed **explorers** (Interceptors) cruise across the sector. Their airlocks are locked. See [NPC jobs](#npc-jobs).
+6b. **The sector has NPC ships doing jobs**, and none of them shoot you: **police** (blue Heavy Fighters) circle the trade station, unarmed **explorers** (Interceptors) cruise across the sector, and **miners** (Prospectors) park at asteroids and mine them into their holds. Their airlocks are locked. Blowing up a miner spills 60% of its hold as pickups. See [NPC jobs](#npc-jobs). See [NPC jobs](#npc-jobs).
 7. Fly to the **trade station** (about 16,000 units from spawn), park near it, spacewalk to its airlock and go in. Sell to the trader for **credits**.
 8. **If you die** (ship destroyed, or killed on a spacewalk):
    - the ship is gone for good;
-   - your cargo, plus the ship's fitted modules and fuel, float where you died as pickups;
+   - of your cargo, plus the ship's fitted modules and fuel, **40% is destroyed** and the rest floats where you died as pickups. Each stack keeps `floor(count × 0.6)`; a single item (count 1) survives with a 60% chance. The same rule applies to a destroyed NPC's hold (`CargoLoss`);
    - you respawn in a fresh Fighter.
 
    Running out of fuel isn't death: it just means hand-mining your way back, which is the punishment.
@@ -40,15 +40,16 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 | Piece | File | Notes |
 |---|---|---|
 | Items and recipes | `Code/Items/` (`ItemDefinition`, `RecipeDefinition`), assets in `Assets/items`, `Assets/recipes` | Data assets you can edit in the editor. `Tools/setup_items.py` writes the starting balance |
-| Inventory | `Code/Items/Inventory.cs` (`PlayerInventory`) | 6 hotbar + 24 bag slots. All changes go through its methods (`Add`, `Remove`, `Exchange`, `Move`...) |
+| Inventory | `Code/Items/Inventory.cs` (`ItemContainer`, `PlayerInventory`) | `ItemContainer` is the shared slot storage (`Add`, `Remove`, `Exchange`, `Move`, `TakeAllInto`...). `PlayerInventory` adds 6 hotbar + 24 bag slots, the starter kit and credits |
+| Ship cargo | `Code/Items/ShipCargo.cs`, `Code/Items/CargoLoss.cs` | A ship's hold (an `ItemContainer`, 24 slots on the miner). On `Ship.Destroyed` it applies `CargoLoss` and scatters the rest |
 | Ship slots and fuel | `Code/Ships/ShipLoadout.cs` (`ShipLoadout`, `Hardpoint`) | Each hardpoint is a slot; equipping spawns the item's weapon. Fuel burns while piloted |
-| Mining Laser | `Code/Weapons/MiningLaser.cs` | Continuous synced beam; Rock goes to `Ship.OwnerInventory` |
+| Mining Laser | `Code/Weapons/MiningLaser.cs` | Continuous synced beam; Rock goes to `Ship.OwnerInventory`, or to the ship's `ShipCargo` on an NPC ship |
 | Spacewalk, health, hand miner | `Code/Player/PlayerCharacter.cs`, `Code/Interior/Airlock.cs` | Tether to your own ship; projectiles and missiles hit spacewalkers |
 | Asteroids | `Code/World/Mineable.cs`, `Code/Game/AsteroidField.cs` | Static; deplete; respawn. A starter cluster is guaranteed near the spawn |
 | Pickups | `Code/World/Pickup.cs` | Pulled in when you're close (on a spacewalk, or flying past) |
 | Building | `Code/Building/BuildMode.cs`, `CraftingBench.cs` | Grid placement in ship space; placed pieces become walls |
 | Trading | `Code/Building/Trader.cs`, `Tools/setup_station.py` | The station is a static `Ship` with a walkable docking room |
-| Death | `PlayerPilot.Die()` | Scatter, lose the ship, respawn the starter Fighter |
+| Death | `PlayerPilot.Die()` | `CargoLoss` (40% destroyed), scatter the rest, lose the ship, respawn the starter Fighter |
 | NPC ships | `Code/Npc/`, `Code/Game/NpcSpawner.cs` | Jobs give the `AIPilot` flight orders; the spawner keeps the counts. Destroyed NPCs don't respawn in place: the spawner sends a replacement after `RefillDelay` |
 | HUD | `Code/UI/PlayerHud.razor` | Hotbar, health, inventory with drag and drop, ship slots, build, bench and trade windows, toasts, death screen |
 
@@ -60,19 +61,22 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 | `spacewalk_mining.cs` | Airlock out and in, tether limit, hand miner yield, a bolt hurting a spacewalker, pickup collection |
 | `build_craft.cs` | Placement rules, smelting, crafting, declines (too expensive), remove with refund |
 | `ship_equipment.cs` | Stranded with no thrust → refuel → fly; mining laser 13 Rock in 3 s (about 5× the hand miner); ammo use |
-| `death_respawn.cs` | Both ways to die: ship lost, cargo scattered, respawn with only the starter kit |
+| `death_respawn.cs` | Both ways to die: ship lost, 60% of each stack scattered (singles 0 or 1), respawn with only the starter kit |
 | `npc_jobs.cs` | 2 police and 2 explorers; nobody fires in 20 s near the station; police stay on their ring; explorers travel; a destroyed explorer is replaced; NPC airlocks are locked from outside |
 | `trade_station.cs` | Park, board, sell (50 CR), leave (tethered to your own ship), return |
+| `miner_cargo.cs` | A miner reaches an asteroid, stops and mines ~4 Rock/s into its hold; a full hold stays capped with the beam on; a destroyed miner drops 60%; the `CargoLoss` rule |
 
 ## NPC jobs
 
-The first step of [plan-npc-life-boarding.md](plan-npc-life-boarding.md) (M1), as built (2026-12-03).
+The first steps of [plan-npc-life-boarding.md](plan-npc-life-boarding.md) (M1 and M2), as built (2026-12-03).
 
 - **No aggro.** No NPC fires unless its pilot has been told to `Engage` a target, and nothing does that yet. Police will engage once the Wanted flag exists (M6).
-- **Population:** an `NpcSpawner` on the Game Manager holds a table of entries (name, prefab, count, spawn area). Today: **2 Police** spawned on the station's patrol ring and **2 Explorers** spawned on the sector rim. Miners come in M2.
+- **Population:** an `NpcSpawner` on the Game Manager holds a table of entries (name, prefab, count, spawn area). Today: **2 Police** spawned on the station's patrol ring, **2 Explorers** and **3 Miners** spawned on the sector rim.
 - **Losses:** a destroyed NPC ship is cleared after `WreckLifetime` (3 s) and a replacement arrives after `RefillDelay` (30 s).
 - **Police** (`prefabs/npcs/police.prefab`, `PatrolJob`): circle the nearest `PoliceStation` at its `PatrolRadius` (6,000), drifting in and out by `Jitter` (700) at 60% throttle. The marker sits on the trade station prefab with `PoliceRange` 15,000 (used by Wanted later).
 - **Explorers** (`prefabs/npcs/explorer.prefab`, `ExploreJob`): cruise at 80% throttle between far waypoints across the asteroid field's radius, passing the station on about a quarter of legs.
+- **Miners** (`prefabs/npcs/miner.prefab`, `MineJob`): Prospectors with a Mining Laser in fire group 1 and a 24-slot `ShipCargo`. Each claims the nearest asteroid no other miner has claimed (leaving rocks within 5,000 units of a player's ship alone), flies to a standoff point just outside the rock, `Hold`s there nose-on and keeps the beam on (about 4 Rock/s into the hold). A mined-out rock means on to the next. **A full hold is capped:** the miner stays put with the beam on and nothing is added. (Later the A-life "go and sell" step starts there. Fleeing when attacked comes with Wanted, M6.)
+- **Destroyed NPCs** spill their hold: 40% is destroyed, the rest floats out as pickups (same rule as your own death).
 - **Airlocks:** from outside, only your own ship and stations let you in.
 
 ## Known gaps and honest notes

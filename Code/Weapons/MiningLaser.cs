@@ -4,8 +4,9 @@ namespace SpaceBox;
 
 /// <summary>
 /// Ship-mounted mining beam: hold the trigger to project a continuous beam (with a little gimbal toward
-/// the aim point). Asteroids it touches yield Rock straight into the ship owner's inventory, far faster
-/// than the Hand Miner. Ships it touches take light damage. The beam state is synced so everyone sees it.
+/// the aim point). Asteroids it touches yield Rock straight into the ship owner's inventory (or, on an
+/// NPC ship, its <see cref="ShipCargo"/>), far faster than the Hand Miner. Ships it touches take light
+/// damage. The beam state is synced so everyone sees it.
 /// </summary>
 [Title( "Mining Laser" ), Category( "SpaceBox/Weapons" ), Icon( "flare" )]
 public class MiningLaser : Weapon
@@ -23,7 +24,9 @@ public class MiningLaser : Weapon
 	[Sync] public Vector3 BeamEnd { get; set; }
 
 	GameObject _beam;
-	TimeSince _sinceInvFullToast = 999f;
+
+	/// <summary>Where mined Rock goes: the owning player's inventory, otherwise this ship's <see cref="ShipCargo"/>.</summary>
+	public ItemContainer Destination => (ItemContainer)Ship?.OwnerInventory ?? Ship?.GetComponent<ShipCargo>();
 
 	public MiningLaser()
 	{
@@ -47,9 +50,8 @@ public class MiningLaser : Weapon
 
 		if ( tr.GameObject?.GetComponentInParent<Mineable>() is Mineable rock )
 		{
-			var inv = Ship.OwnerInventory;
-			if ( !rock.Mine( MineRate * dt, inv ) && inv is not null && !inv.CanAdd( Items.Rock, 1 ) && _sinceInvFullToast > 2f )
-				_sinceInvFullToast = 0f;
+			// A player's ship mines into their inventory; an NPC ship into its own hold.
+			rock.Mine( MineRate * dt, Destination );
 		}
 		else if ( tr.GameObject?.GetComponentInParent<Ship>() is Ship target && target != Ship )
 		{

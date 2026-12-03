@@ -337,6 +337,15 @@
               },
               "Count": 2,
               "Area": "SectorEdge"
+            },
+            {
+              "Name": "Miner",
+              "Prefab": {
+                "_type": "gameobject",
+                "prefab": "prefabs/npcs/miner.prefab"
+              },
+              "Count": 3,
+              "Area": "SectorEdge"
             }
           ],
           "OnComponentDestroy": null,
