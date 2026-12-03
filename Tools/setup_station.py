@@ -6,7 +6,8 @@ size, ~33,300 units across, with a walkable grey-box interior and four ship dock
     hub (12-sided)       a cross-shaped plaza with a room in each quadrant, every room opening onto the plaza:
                            Shipyard (-X,+Y)   Missions (+X,+Y)
                            Trader   (-X,-Y)   Bar & Casino (+X,-Y)
-    4 spokes             a corridor down each, hub to dock (~10,850 long)
+    4 spokes             a wide corridor down each (2,600 across, filling the spoke), hub to dock (~10,850 long)
+    4 ring halls         curved halls between neighbouring docks, through the ring (the future housing section)
     4 spoke ends         ship docks in the ring: open to space on the outside, 3 marked pads (each fits the biggest
                          player ship) and a walkway along the hub side; a dock airlock; Dock 1 (-X) faces the spawn
 
@@ -42,7 +43,7 @@ RAIL = 40                   # the dock's open edge: a low rail walkers can't cro
 A = 2450                    # hub inner apothem (12-gon, flats facing the spokes)
 P = 500                     # plaza arm half-width
 DOOR0, DOOR1 = 800, 1100    # room doorways: this far from the middle, along each plaza wall
-C = 300                     # corridor half-width
+C = 1300                    # corridor half-width: the spoke corridors fill the spoke tube (half-width 1,425)
 U0, U1, W = 13300, 16050, 4120      # dock (spoke frame): hub-side wall, open edge, half-width (its outer corners stay inside the ring)
 DOCK_ZONE_OUT = 17200       # the dock zone reaches past the ring's outer face, so the roof hides as you fly in
 PAD_DEPTH, PAD_W = 2000, 2500       # 3 pads; the biggest player ship (Bomber) is ~1,730 x 2,370
@@ -55,6 +56,13 @@ ROOMS = {   # quadrant (sign x, sign y): (key, label, tint)
 }
 DOCKS = {180: "Dock 1", 90: "Dock 2", 0: "Dock 3", 270: "Dock 4"}
 PAD_TINT = "0.22,0.28,0.36,1"
+
+# The ring between the docks (future housing): a curved hall from R_IN to R_OUT. R_IN is picked so the inner arc meets the
+# dock's end wall just past its hub-side wall (sqrt(R_IN^2 - W^2) > U0); R_OUT stays inside the ring's outer face.
+R_IN, R_OUT = 14000, 16400
+RING_STEP = 2.0             # degrees per wall segment
+RING_TINT = "0.24,0.22,0.20,1"
+RING_NAMES = {45: "Ring NE", 135: "Ring NW", 225: "Ring SW", 315: "Ring SE"}   # by the angle of the section's middle
 
 
 def g(n): return str(uuid.uuid5(uuid.NAMESPACE_URL, "spacebox/station/" + n))
@@ -115,9 +123,11 @@ kids = []
 side = 2 * A * math.tan(math.radians(15))
 for theta in range(0, 360, 30):
     if theta in DOCKS:
-        part = side / 2 + T * 0.6 - C
+        # The corridor is wider than the hub's flat: this wall runs past the flat's corners out to the corridor walls,
+        # leaving a doorway as wide as the plaza arm.
+        part = C + T - P
         for tag, s in (("A", 1), ("B", -1)):
-            kids.append(sbox(f"Hub Wall {theta} {tag}", "Wall", theta, A + T / 2, s * (C + part / 2), T, part))
+            kids.append(sbox(f"Hub Wall {theta} {tag}", "Wall", theta, A + T / 2, s * (P + part / 2), T, part))
     else:
         kids.append(sbox(f"Hub Wall {theta}", "Wall", theta, A + T / 2, 0, T, side + T * 1.2))
 for i, theta in enumerate(range(0, 180, 30)):   # six bands through the middle cover the 12-gon exactly
@@ -151,8 +161,15 @@ for theta, dock in DOCKS.items():
     kids += [
         sbox(f"{dock} Wall Inner L", "Wall", theta, U0 - T / 2, C + part / 2, T, part),
         sbox(f"{dock} Wall Inner R", "Wall", theta, U0 - T / 2, -C - part / 2, T, part),
-        sbox(f"{dock} Wall End L", "Wall", theta, (U0 + U1) / 2, W + T / 2, U1 - U0 + 2 * T, T),
-        sbox(f"{dock} Wall End R", "Wall", theta, (U0 + U1) / 2, -W - T / 2, U1 - U0 + 2 * T, T),
+    ]
+    # End walls, open where the ring hall comes in (between where its inner and outer arcs cross the end wall's line).
+    ri, ro = math.sqrt(R_IN ** 2 - W ** 2), math.sqrt(R_OUT ** 2 - W ** 2)
+    for tag, sv in (("L", 1), ("R", -1)):
+        kids += [
+            sbox(f"{dock} Wall End {tag} 1", "Wall", theta, (U0 - T + ri) / 2, sv * (W + T / 2), ri - U0 + T, T),
+            sbox(f"{dock} Wall End {tag} 2", "Wall", theta, (ro + U1 + T) / 2, sv * (W + T / 2), U1 + T - ro, T),
+        ]
+    kids += [
         sbox(f"{dock} Rail", "Wall", theta, U1 + T / 2, 0, T, 2 * W, sz=RAIL),
         sbox(f"{dock} Floor", "Floor", theta, (U0 + U1) / 2, 0, U1 - U0, 2 * W),
     ]
@@ -180,6 +197,29 @@ for theta, dock in DOCKS.items():
         go(f"{dock} Outer Door", pos=local(U1 + 100, 0)),   # over the mouth, within tether reach of a ship parked outside
         go(f"{dock} Entry", pos=local(U0 + 200, 0)),
     ], pos=f"{zx:.1f},{zy:.1f},0", rot=yaw_rot(theta)))
+
+# ── Ring halls between the docks: inner and outer curved walls (straight segments) and a floor, open at both ends onto
+# the neighbouring docks. One open hall for now; the housing goes in later.
+def arc_points(r, a0, a1):
+    n = max(1, round((a1 - a0) / RING_STEP))
+    return [polar(a0 + (a1 - a0) * i / n, r, 0) for i in range(n + 1)]
+
+
+for mid, name in RING_NAMES.items():
+    for r, tag in ((R_IN, "Inner"), (R_OUT, "Outer")):
+        half = 45 - math.degrees(math.asin(W / r))      # each end on the neighbouring dock's end-wall line
+        pts = arc_points(r, mid - half, mid + half)
+        for i in range(len(pts) - 1):
+            kids.append(seg(f"{name} Wall {tag} {i}", *pts[i], *pts[i + 1]))
+    half = 45 - math.degrees(math.asin(W / R_OUT))
+    n = max(1, round(2 * half / RING_STEP))
+    chord = 2 * R_OUT * math.sin(math.radians(half / n)) + 40
+    for i in range(n):
+        a = mid - half + (i + 0.5) * 2 * half / n
+        x, y = polar(a, (R_IN + R_OUT) / 2, 0)
+        kids.append(ibox(f"{name} Floor {i}", "Floor", x, y, a, R_OUT - R_IN, chord, color=RING_TINT, z=FLOOR - 5 - (i % 2) * 0.3))
+    lx, ly = polar(mid, (R_IN + R_OUT) / 2, 0)
+    kids.append(label(name, "HOUSING", lx, ly, 1.4))
 
 # ── Trader: behind a counter in the trader room's far corner, facing the middle.
 tq = 225

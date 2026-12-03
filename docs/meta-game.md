@@ -94,13 +94,13 @@ Station_01 (the 4-spoke wheel) at **1.5× real size**: ~33,300 across (ring band
 ![Walkable layout, hull hidden](images/station-layout.png)
 
 - **Hub:** a 12-sided room (apothem 2,450) with a cross-shaped plaza and a room in each quadrant, each opening onto the plaza: Shipyard (-X,+Y), Missions (+X,+Y), Trader (-X,-Y), Bar & Casino (+X,-Y).
-- **Spokes:** a 600-wide corridor down each, hub to dock, ~10,850 long (~45 s walking).
+- **Spokes:** a 2,600-wide corridor down each (nearly the spoke tube's full width), hub to dock, ~10,850 long (~45 s walking). It opens into the hub through a doorway as wide as the plaza arm (1,000).
+- **Ring halls** (the future housing section): a curved hall through the ring between each pair of neighbouring docks, from radius 14,000 to 16,400 (2,400 wide), open at both ends onto the docks' sides. One open hall each for now, labelled HOUSING; apartments and a hallway come next.
 - **Docks** (one per spoke end: Dock 1 at -X facing the spawn, Dock 2 +Y, Dock 3 +X, Dock 4 -Y): 8,240 wide × 2,750 deep, open to space on the outside (a low rail stops walkers, ships fly over it). Three marked pads, each 2,500 × 2,000 (the Bomber, the biggest player ship, is ~1,730 × 2,370), and a walkway along the hub side.
   - A `DockZone` marks each dock. While you're over one (flying in, parked or walking), the station's hull is hidden for your camera so you can see under the roof.
   - Your ship's airlock with its door inside a dock steps you straight onto the dock (**Disembark**); the dock's airlock takes you straight back aboard your ship if it's parked in that dock (**Board your ship**). Parked outside, you can still spacewalk to a dock's **outer door** and **Enter station**.
 - **Floor** at z -400, ships hover over it at z 0. Each room has a tinted floor (`InteriorBox.GreyboxColor`) and a floor label (`TextRenderer`).
 - **Hull collider:** a hub cylinder, spoke boxes, dock back walls and 72 ring segments that leave a gap at each dock mouth, so ships fly into the docks but not through the ring. `Ship.FootprintOverride` (16,630) gives `Ship.Radius` for AI avoidance and keep-outs.
-- **Ring walkways:** not built. Dock to dock round the ring (~23,400) is longer than through the hub (~21,000), so they add walking without a shortcut.
 - **Keep-outs:** the asteroid field skips anything within a station's footprint + 2,000, and the NPC spawner re-rolls rim spawns that land inside one (+1,500).
 
 ## NPC jobs
