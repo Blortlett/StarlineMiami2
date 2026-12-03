@@ -7,7 +7,8 @@ size, ~33,300 units across, with a walkable grey-box interior and four ship dock
                            Shipyard (-X,+Y)   Missions (+X,+Y)
                            Trader   (-X,-Y)   Bar & Casino (+X,-Y)
     4 spokes             a wide corridor down each (2,600 across, filling the spoke), hub to dock (~10,850 long)
-    4 ring halls         curved halls between neighbouring docks, through the ring (the future housing section)
+    4 ring halls         curved housing blocks between neighbouring docks: a road down the middle, a row of houses on
+                         each side cut into 3 blocks by cross alleys; houses of a few rooms, 1-2 doors onto the road
     4 spoke ends         ship docks in the ring: open to space on the outside, 3 marked pads (each fits the biggest
                          player ship) and a walkway along the hub side; a dock airlock; Dock 1 (-X) faces the spawn
 
@@ -19,7 +20,7 @@ Station-local axes: +X forward, +Y left; angles are yaw, counter-clockwise from 
 
 Usage (editor open):  python Tools/setup_station.py
 """
-import json, math, os, subprocess, sys, uuid
+import json, math, os, random, subprocess, sys, uuid
 
 ENGINE = os.environ.get("FACEPUNCH_ENGINE", r"C:\Program Files (x86)\Steam\steamapps\common\sbox")
 CLI = os.path.join(ENGINE, "bin", "managed", "sbox-cli.exe")
@@ -61,8 +62,22 @@ PAD_TINT = "0.22,0.28,0.36,1"
 # dock's end wall just past its hub-side wall (sqrt(R_IN^2 - W^2) > U0); R_OUT stays inside the ring's outer face.
 R_IN, R_OUT = 14000, 16400
 RING_STEP = 2.0             # degrees per wall segment
-RING_TINT = "0.24,0.22,0.20,1"
+RING_TINT = "0.10,0.10,0.11,1"     # the road and alleys: dark
 RING_NAMES = {45: "Ring NE", 135: "Ring NW", 225: "Ring SW", 315: "Ring SE"}   # by the angle of the section's middle
+
+# Housing in the ring halls (a slum / city block): across the hall, a row of houses against the inner wall, a road down
+# the middle and a row against the outer wall; two cross alleys cut each row into three blocks. Each block is a run of
+# houses (party walls between them, no doors), each house a few rooms that only open onto each other, with 1 (sometimes 2)
+# doors onto the road and, at a block's end, sometimes a side door onto the alley. Generated from a fixed seed per hall.
+ROAD_IN, ROAD_OUT = 14850, 15550    # the road: inner row R_IN..ROAD_IN, outer row ROAD_OUT..R_OUT (850 deep each)
+ENTRY = 1.6                 # degrees of open floor where a hall meets each dock, before the first block
+ALLEY = 600                 # cross alley width (at the road's middle)
+HOUSE_W = (950, 1500)       # house width along the hall (at its road-side wall)
+ROOM_MIN = 360              # smallest room side
+DOOR = 140                  # doorway width (characters have radius 16)
+WALL_STEP = 2.0             # degrees per straight piece of a curved wall
+HOUSE_TINTS = ["0.45,0.30,0.20,1", "0.22,0.38,0.30,1", "0.40,0.24,0.36,1", "0.24,0.30,0.48,1", "0.48,0.42,0.18,1",
+               "0.42,0.20,0.18,1", "0.30,0.40,0.42,1"]
 
 
 def g(n): return str(uuid.uuid5(uuid.NAMESPACE_URL, "spacebox/station/" + n))
@@ -205,6 +220,120 @@ def arc_points(r, a0, a1):
     return [polar(a0 + (a1 - a0) * i / n, r, 0) for i in range(n + 1)]
 
 
+class Walls:
+    """Curved-world wall builder: arc walls (constant radius) and radial walls (constant angle), with door gaps."""
+
+    def __init__(self, prefix):
+        self.prefix, self.n, self.out = prefix, 0, []
+
+    def _seg(self, x0, y0, x1, y1):
+        self.n += 1
+        self.out.append(seg(f"{self.prefix} W{self.n}", x0, y0, x1, y1))
+
+    @staticmethod
+    def _solid(lo, hi, gaps):
+        """Solid stretches of [lo, hi] left after cutting out the gaps ((centre, half-width) in the same units)."""
+        cuts = sorted((c - h, c + h) for c, h in gaps)
+        parts, at = [], lo
+        for a, b in cuts:
+            if a > at: parts.append((at, min(a, hi)))
+            at = max(at, b)
+        if at < hi: parts.append((at, hi))
+        return [(a, b) for a, b in parts if b - a > 1e-6]
+
+    def arc(self, r, a0, a1, doors=()):
+        """Wall at radius r from angle a0 to a1 (degrees); doors = angles of doorway centres."""
+        half = math.degrees(DOOR / 2 / r)
+        for b0, b1 in self._solid(a0, a1, [(d, half) for d in doors]):
+            n = max(1, math.ceil((b1 - b0) / WALL_STEP))
+            pts = [polar(b0 + (b1 - b0) * i / n, r, 0) for i in range(n + 1)]
+            for i in range(n): self._seg(*pts[i], *pts[i + 1])
+
+    def radial(self, a, r0, r1, doors=()):
+        """Wall at angle a from radius r0 to r1; doors = radii of doorway centres."""
+        for b0, b1 in self._solid(r0, r1, [(d, DOOR / 2) for d in doors]):
+            self._seg(*polar(a, b0, 0), *polar(a, b1, 0))
+
+
+def housing(name, mid, rng):
+    """The houses, road walls and alleys of one ring hall centred on angle `mid`."""
+    w = Walls(f"{name} House")
+    floors = []
+    lo = mid - (45 - math.degrees(math.asin(W / R_IN))) + ENTRY     # blocks fit inside the inner arc's span
+    hi = mid + (45 - math.degrees(math.asin(W / R_IN))) - ENTRY
+    alley = math.degrees(ALLEY / ((ROAD_IN + ROAD_OUT) / 2))
+    block = (hi - lo - 2 * alley) / 3
+    house_no = 0
+    prev_tint = None
+
+    def split(a0, a1, r0, r1, doors, levels, tint):
+        """Split a house rectangle into rooms with a door in every new wall. doors: ('a', angle) on arc walls and
+        ('r', radius) on radial walls, which a new wall must keep clear of."""
+        rm = (r0 + r1) / 2
+        width = math.radians(a1 - a0) * rm
+        depth = r1 - r0
+        clear = DOOR / 2 + 70
+        for attempt in range(16 if levels > 0 else 0):
+            radial_first = (width >= depth) != (attempt % 2 == 1)    # the long way first, then alternate
+            if radial_first and width >= 2 * ROOM_MIN:      # a radial wall across the house
+                at = rng.uniform(a0 + math.degrees(ROOM_MIN / rm), a1 - math.degrees(ROOM_MIN / rm))
+                if any(k == 'a' and abs(math.radians(at - p)) * rm < clear for k, p in doors): continue
+                d = rng.uniform(r0 + DOOR / 2 + 50, r1 - DOOR / 2 - 50)
+                w.radial(at, r0, r1, [d])
+                split(a0, at, r0, r1, [x for x in doors if x[0] == 'r' or x[1] < at] + [('r', d)], levels - 1, tint)
+                split(at, a1, r0, r1, [x for x in doors if x[0] == 'r' or x[1] > at] + [('r', d)], levels - 1, tint)
+                return
+            if not radial_first and depth >= 2 * ROOM_MIN:  # an arc wall along the house
+                at = rng.uniform(r0 + ROOM_MIN, r1 - ROOM_MIN)
+                if any(k == 'r' and abs(at - p) < clear for k, p in doors): continue
+                half = math.degrees((DOOR / 2 + 50) / at)
+                d = rng.uniform(a0 + half, a1 - half)
+                w.arc(at, a0, a1, [d])
+                split(a0, a1, r0, at, [x for x in doors if x[0] == 'a' or x[1] < at] + [('a', d)], levels - 1, tint)
+                split(a0, a1, at, r1, [x for x in doors if x[0] == 'a' or x[1] > at] + [('a', d)], levels - 1, tint)
+                return
+        # A room: a tinted floor tile (a box on the chord: the curve's bulge over a room is a few units).
+        x, y = polar((a0 + a1) / 2, rm, 0)
+        floors.append(ibox(f"{name} Room {len(floors)}", "Floor", x, y, (a0 + a1) / 2, depth - T,
+                           2 * rm * math.sin(math.radians(a1 - a0) / 2) - T, color=tint, z=FLOOR - 3))
+
+    for row, (r0, r1, road) in enumerate(((R_IN, ROAD_IN, ROAD_IN), (ROAD_OUT, R_OUT, ROAD_OUT))):
+        for b in range(3):
+            b0 = lo + b * (block + alley)
+            b1 = b0 + block
+            # Cut the block into houses of random width.
+            cuts, at = [b0], b0
+            while True:
+                step = math.degrees(rng.uniform(*HOUSE_W) / road)
+                if b1 - (at + step) < math.degrees(HOUSE_W[0] / road): break
+                at += step; cuts.append(at)
+            cuts.append(b1)
+            road_doors, end_doors = [], {}
+            for i in range(len(cuts) - 1):
+                a0, a1 = cuts[i], cuts[i + 1]
+                house_no += 1
+                tint = rng.choice([t for t in HOUSE_TINTS if t != prev_tint])    # neighbours never share a colour
+                prev_tint = tint
+                margin = math.degrees((DOOR / 2 + 60) / road)
+                front = [rng.uniform(a0 + margin, a1 - margin)]
+                if math.radians(a1 - a0) * road > 1250 and rng.random() < 0.3:   # a wide house may get a second front door
+                    other = rng.uniform(a0 + margin, a1 - margin)
+                    if abs(math.radians(other - front[0])) * road > 400: front.append(other)
+                road_doors += front
+                doors = [('a', f) for f in front]
+                # A house at a block's end may also open onto the alley (or the entry space by the dock).
+                for edge, first in ((a0, i == 0), (a1, i == len(cuts) - 2)):
+                    if first and rng.random() < 0.5:
+                        d = rng.uniform(r0 + DOOR / 2 + 50, r1 - DOOR / 2 - 50)
+                        end_doors[edge] = d; doors.append(('r', d))
+                split(a0, a1, r0, r1, doors, rng.choice((1, 2, 2)), tint)
+                if 0 < i: w.radial(a0, r0, r1)       # party wall
+            w.arc(road, b0, b1, road_doors)          # the block's road-side wall
+            for edge in (b0, b1):                    # block ends
+                w.radial(edge, r0, r1, [end_doors[edge]] if edge in end_doors else [])
+    return w.out + floors
+
+
 for mid, name in RING_NAMES.items():
     for r, tag in ((R_IN, "Inner"), (R_OUT, "Outer")):
         half = 45 - math.degrees(math.asin(W / r))      # each end on the neighbouring dock's end-wall line
@@ -220,6 +349,7 @@ for mid, name in RING_NAMES.items():
         kids.append(ibox(f"{name} Floor {i}", "Floor", x, y, a, R_OUT - R_IN, chord, color=RING_TINT, z=FLOOR - 5 - (i % 2) * 0.3))
     lx, ly = polar(mid, (R_IN + R_OUT) / 2, 0)
     kids.append(label(name, "HOUSING", lx, ly, 1.4))
+    kids += housing(name, mid, random.Random(name))
 
 # ── Trader: behind a counter in the trader room's far corner, facing the middle.
 tq = 225
