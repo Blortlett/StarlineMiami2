@@ -9,7 +9,8 @@ Code/
   Pilots/ShipPilot.cs      Abstract "something that flies a ship"
   Pilots/PlayerPilot.cs    Keyboard/mouse pilot; walkable mode (home ship, helm) or flight sandbox
   Pilots/ScriptedPilot.cs  Pilot driven from code (automated tests)
-  Player/PlayerCharacter.cs On-foot body inside a ship (see walking.md)
+  Characters/CharacterBase.cs Shared person: citizen body, interior walking, health, hit test, registry
+  Player/PlayerCharacter.cs The player's body (CharacterBase + input, hotbar, spacewalks, building; see walking.md)
   Interior/                ShipInterior, InteriorBox, Interactable, Helm (see walking.md)
   Input/InputActions.cs    Action-with-raw-key-fallback helpers
   Pilots/AIPilot.cs        Flies flight orders (GoTo, Hold, OrbitPoint, Chase, Idle) with avoidance; fires only when engaged
@@ -84,6 +85,18 @@ A disabled pilot component means hands off: the ship gets no input from it.
 - **Every frame:** reads the toggles (C, Space, number keys) and projects the mouse onto the flight plane to get the aim point (`MouseOnPlane`).
 - **Every physics tick:** `BuildInput` reads the movement keys and maps A/D to strafe or turn depending on the current mode.
 - **`SwapToShip(index)`:** spawns the chosen prefab where the current ship is, copies over its mode, assist setting and momentum, possesses it, and destroys the old ship.
+
+### Characters (`CharacterBase.cs`, `PlayerCharacter.cs`)
+
+- **`CharacterBase`** (abstract component) is what every person shares, player or NPC:
+  - the citizen body (`CreateBody`) and its `CitizenAnimationHelper` (`Animate`, fed by the virtual `WorldVelocity`);
+  - `Ship` / `Interior`, `PlaceAt(marker)` and `WalkLocal(wish, dt)`: no-momentum walking in ship-local space, walls from `ShipInterior.ResolveCircle`;
+  - `Health` (`[Sync]`), `MaxHealth`, `HealthRegen` (`RegenHealth`, 5 s after the last hit);
+  - `ApplyDamage(amount, attacker = null)` (`[Rpc.Owner]`). Subclasses decide with `CanBeDamaged(attacker)` and react in `OnDamaged` / `OnKilled`;
+  - `SegmentHits(from, to, extra)`: the flattened point-to-segment test projectiles use;
+  - `CharacterBase.All`, every enabled character, and `CharacterBase.Spacewalkers`, the ones with `IsEva` set. `Projectile` and `Missile` test `Spacewalkers`, so ship weapons still only reach people outside.
+- **`PlayerCharacter`** adds input (WASD, mouse aim, hotbar keys), spacewalks and the tether, the hand miner, focus/interact, the bench and trader windows and build mode. Its damage rule: **only on a spacewalk** (`CanBeDamaged => IsEva`); a hit shakes the camera, and death calls `PlayerPilot.OnCharacterKilled`.
+- **Next** ([plan](plan-npc-life-boarding.md#characters)): `NpcCharacter` (the boarding captain) derives from `CharacterBase` too, and hand weapons (`FireHandWeapon`) live in the base.
 
 ### AIPilot (`AIPilot.cs`)
 

@@ -1,0 +1,154 @@
+using System;
+using Sandbox.Citizen;
+
+namespace SpaceBox;
+
+/// <summary>
+/// What every person in the game shares, player or NPC:
+///  - a citizen body animated by <see cref="CitizenAnimationHelper"/>;
+///  - the <see cref="Ship"/> / <see cref="Interior"/> it's in, and walking in that ship's local space
+///    (walls from <see cref="ShipInterior.ResolveCircle"/>, no momentum);
+///  - health with regen, <see cref="ApplyDamage"/> and the projectile hit test <see cref="SegmentHits"/>;
+///  - a registry of every live character, <see cref="All"/>, that weapons check for hits.
+/// <see cref="PlayerCharacter"/> adds input, the hotbar, spacewalks and building on top.
+/// </summary>
+public abstract class CharacterBase : Component
+{
+	/// <summary>Every enabled character in the scene (players and, later, NPCs).</summary>
+	public static readonly List<CharacterBase> All = new();
+
+	/// <summary>Characters on a spacewalk: the only ones ship weapons (projectiles, missiles) can hit.</summary>
+	public static IEnumerable<CharacterBase> Spacewalkers => All.Where( c => c.IsValid() && c.IsEva );
+
+	[Property, Group( "Movement" )] public float MaxSpeed { get; set; } = 240f;
+	/// <summary>Units/s² when pushing. High = snappy start.</summary>
+	[Property, Group( "Movement" )] public float Acceleration { get; set; } = 2600f;
+	/// <summary>Units/s² when letting go. Higher still, so you stop dead.</summary>
+	[Property, Group( "Movement" )] public float Deceleration { get; set; } = 4000f;
+	[Property, Group( "Movement" )] public float Radius { get; set; } = 16f;
+
+	[Property, Group( "Health" )] public float MaxHealth { get; set; } = 100f;
+	/// <summary>Health per second, starting 5 s after the last hit.</summary>
+	[Property, Group( "Health" )] public float HealthRegen { get; set; } = 2f;
+	[Sync] public float Health { get; set; } = 100f;
+
+	/// <summary>The ship you're inside (or, for the player on a spacewalk, tethered to).</summary>
+	public Ship Ship { get; protected set; }
+	public ShipInterior Interior { get; protected set; }
+
+	/// <summary>Outside a ship, floating free in world space. Only the player can spacewalk so far.</summary>
+	public bool IsEva { get; protected set; }
+
+	/// <summary>Velocity relative to the ship, in ship-local XY (inside).</summary>
+	public Vector2 LocalVelocity { get; protected set; }
+
+	/// <summary>World-space velocity, for animation. Inside: the walk velocity turned by the ship (not the ship's own motion).</summary>
+	public virtual Vector3 WorldVelocity => Ship.IsValid() ? Ship.WorldRotation * new Vector3( LocalVelocity.x, LocalVelocity.y, 0 ) : Vector3.Zero;
+
+	protected GameObject Body { get; private set; }
+	protected CitizenAnimationHelper Anim { get; private set; }
+	protected TimeSince SinceDamaged { get; set; } = 999f;
+
+	protected override void OnEnabled()
+	{
+		if ( !All.Contains( this ) ) All.Add( this );
+	}
+
+	protected override void OnDisabled()
+	{
+		All.Remove( this );
+	}
+
+	/// <summary>The default s&box citizen as a child "Body", animated by the citizen helper.</summary>
+	protected void CreateBody()
+	{
+		Body = new GameObject( GameObject, true, "Body" );
+		var renderer = Body.Components.Create<SkinnedModelRenderer>();
+		renderer.Model = Model.Load( "models/citizen/citizen.vmdl" );
+		Anim = Body.Components.Create<CitizenAnimationHelper>();
+		Anim.Target = renderer;
+	}
+
+	/// <summary>Stand at a marker (a child somewhere under the ship), facing its forward.</summary>
+	public void PlaceAt( GameObject marker )
+	{
+		var rel = Interior.ToShipLocal( marker );
+		LocalPosition = rel.Position.WithZ( Interior.FloorHeight );
+		LocalRotation = Rotation.FromYaw( rel.Rotation.Yaw() );
+		LocalVelocity = Vector2.Zero;
+	}
+
+	// ───────────────────────────── Walking ─────────────────────────────
+
+	/// <summary>One step of walking inside the ship. <paramref name="wishLocal"/> is ship-local XY, length 0..1.
+	/// No momentum: snaps toward the wish velocity, faster when stopping; walls stop you dead.</summary>
+	protected void WalkLocal( Vector2 wishLocal, float dt )
+	{
+		var wish = wishLocal * MaxSpeed;
+
+		float rate = wish.LengthSquared > 1f ? Acceleration : Deceleration;
+		var vel = LocalVelocity;
+		var delta = wish - vel;
+		float step = rate * dt;
+		vel = delta.Length <= step ? wish : vel + delta.Normal * step;
+
+		var from = new Vector2( LocalPosition.x, LocalPosition.y );
+		var to = Interior.ResolveCircle( from + vel * dt, Radius );
+
+		// Whatever the walls removed is velocity we no longer have (no sliding off into them next frame).
+		LocalVelocity = dt > 0f ? (to - from) / dt : Vector2.Zero;
+		LocalPosition = new Vector3( to.x, to.y, Interior.FloorHeight );
+	}
+
+	/// <summary>Feed the citizen animator this frame's movement and facing.</summary>
+	protected void Animate()
+	{
+		if ( !Anim.IsValid() ) return;
+
+		// Inside: movement relative to the ship (so standing still on a flying ship looks still).
+		var vel = WorldVelocity;
+		Anim.WithVelocity( vel );
+		Anim.WithWishVelocity( vel );
+		Anim.IsGrounded = !IsEva;
+		Anim.WithLook( WorldRotation.Forward, 1f, 0.75f, 0.5f );
+	}
+
+	// ───────────────────────────── Health ─────────────────────────────
+
+	/// <summary>Regen after 5 s without damage. Call once a frame from the owner.</summary>
+	protected void RegenHealth()
+	{
+		if ( Health > 0f && SinceDamaged > 5f ) Health = MathF.Min( MaxHealth, Health + HealthRegen * Time.Delta );
+	}
+
+	/// <summary>Damage from anywhere; applied by the owner. <paramref name="attacker"/> is the shooter's ship or
+	/// character (null if unknown). Whether it lands is up to <see cref="CanBeDamaged"/>.</summary>
+	[Rpc.Owner]
+	public void ApplyDamage( float amount, GameObject attacker = null )
+	{
+		if ( Health <= 0f || !CanBeDamaged( attacker ) ) return;
+		Health = MathF.Max( 0f, Health - amount );
+		SinceDamaged = 0f;
+		OnDamaged( amount, attacker );
+		if ( Health <= 0f ) OnKilled( attacker );
+	}
+
+	/// <summary>The damage rule. Default: always.</summary>
+	protected virtual bool CanBeDamaged( GameObject attacker ) => true;
+
+	/// <summary>Damage landed (owner side).</summary>
+	protected virtual void OnDamaged( float amount, GameObject attacker ) { }
+
+	/// <summary>Health hit zero (owner side).</summary>
+	protected virtual void OnKilled( GameObject attacker ) { }
+
+	/// <summary>Does the segment from→to (flattened to the play plane) pass within reach of this character?
+	/// World space; used for projectile hits on spacewalkers.</summary>
+	public bool SegmentHits( Vector3 from, Vector3 to, float extraRadius = 0f )
+	{
+		var p = WorldPosition.WithZ( 0 ); var a = from.WithZ( 0 ); var b = to.WithZ( 0 );
+		var ab = b - a;
+		float t = ab.LengthSquared > 0.001f ? Math.Clamp( Vector3.Dot( p - a, ab ) / ab.LengthSquared, 0f, 1f ) : 0f;
+		return (a + ab * t).Distance( p ) <= Radius + 8f + extraRadius;
+	}
+}

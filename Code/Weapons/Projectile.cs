@@ -74,8 +74,8 @@ public class Projectile : Component
 		var from = WorldPosition;
 		var to = from + Velocity * dt;
 
-		// Spacewalking players aren't physics objects; check them directly.
-		foreach ( var pc in PlayerCharacter.Spacewalkers )
+		// Spacewalking characters aren't physics objects; check them directly.
+		foreach ( var pc in CharacterBase.Spacewalkers )
 		{
 			if ( !pc.IsValid() || !pc.SegmentHits( from, to, Config.Width * 0.5f ) ) continue;
 			OnHitCharacter( pc );
@@ -118,7 +118,7 @@ public class Projectile : Component
 		GameObject.Destroy();
 	}
 
-	protected virtual void OnHitCharacter( PlayerCharacter pc )
+	protected virtual void OnHitCharacter( CharacterBase pc )
 	{
 		Effects.Impact( Scene, pc.WorldPosition, Config.Color, Config.Width * 4f );
 		if ( Config.Authoritative ) pc.ApplyDamage( Config.Damage );

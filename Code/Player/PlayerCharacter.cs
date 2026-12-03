@@ -1,5 +1,4 @@
 using System;
-using Sandbox.Citizen;
 
 namespace SpaceBox;
 
@@ -10,22 +9,13 @@ namespace SpaceBox;
 ///  - Spacewalk (EVA), out through an <see cref="Airlock"/>: free in world space with a little jetpack drift,
 ///    tethered to your ship, able to use the Hand Miner on asteroids, and able to be shot.
 /// Created by <see cref="PlayerPilot"/>; hidden while its player is at the helm.
+/// The body, interior walking, health and the hit test live in <see cref="CharacterBase"/>.
 /// </summary>
 [Title( "Player Character" ), Category( "SpaceBox" ), Icon( "directions_walk" )]
-public class PlayerCharacter : Component
+public class PlayerCharacter : CharacterBase
 {
 	/// <summary>The character controlled by this machine.</summary>
 	public static PlayerCharacter Local { get; private set; }
-
-	/// <summary>Everyone currently on a spacewalk (projectiles check these for hits).</summary>
-	public static readonly List<PlayerCharacter> Spacewalkers = new();
-
-	[Property, Group( "Movement" )] public float MaxSpeed { get; set; } = 240f;
-	/// <summary>Units/s² when pushing. High = snappy start.</summary>
-	[Property, Group( "Movement" )] public float Acceleration { get; set; } = 2600f;
-	/// <summary>Units/s² when letting go. Higher still, so you stop dead.</summary>
-	[Property, Group( "Movement" )] public float Deceleration { get; set; } = 4000f;
-	[Property, Group( "Movement" )] public float Radius { get; set; } = 16f;
 
 	[Property, Group( "Spacewalk" )] public float EvaMaxSpeed { get; set; } = 420f;
 	[Property, Group( "Spacewalk" )] public float EvaAcceleration { get; set; } = 900f;
@@ -38,19 +28,9 @@ public class PlayerCharacter : Component
 	/// <summary>Rock per second.</summary>
 	[Property, Group( "Hand Miner" )] public float MinerRate { get; set; } = 0.85f;
 
-	[Property, Group( "Health" )] public float MaxHealth { get; set; } = 100f;
-	[Property, Group( "Health" )] public float HealthRegen { get; set; } = 2f;
-	[Sync] public float Health { get; set; } = 100f;
-
 	public PlayerPilot Player { get; private set; }
-	/// <summary>The ship you're inside (or tethered to, on a spacewalk).</summary>
-	public Ship Ship { get; private set; }
-	public ShipInterior Interior { get; private set; }
 
 	public bool IsOnFoot { get; private set; } = true;
-
-	/// <summary>Outside the ship on a spacewalk (tethered to your ship).</summary>
-	public bool IsEva { get; private set; }
 
 	/// <summary>The interactable the HUD should prompt for (nearest usable one in range).</summary>
 	public Interactable Focus { get; private set; }
@@ -75,19 +55,16 @@ public class PlayerCharacter : Component
 	public Vector3? ScriptedAim { get; set; }
 	public bool ScriptedUse { get; set; }
 
-	/// <summary>Velocity relative to the ship, in ship-local XY (inside).</summary>
-	public Vector2 LocalVelocity { get; private set; }
 	/// <summary>World velocity (spacewalk).</summary>
 	public Vector3 EvaVelocity { get; private set; }
 
+	public override Vector3 WorldVelocity => IsEva ? EvaVelocity : base.WorldVelocity;
+
 	static readonly string[] HotbarActions = { "Slot1", "Slot2", "Slot3", "Slot4", "Slot5", "Slot6" };
 
-	GameObject _body;
-	CitizenAnimationHelper _anim;
 	GameObject _tether, _beam;
 	/// <summary>Your own ship's airlock: the tether is always anchored here.</summary>
 	Airlock _airlock;
-	TimeSince _sinceDamaged = 999f;
 
 	public static PlayerCharacter Create( PlayerPilot player, ShipInterior interior )
 	{
@@ -100,12 +77,7 @@ public class PlayerCharacter : Component
 		c.Ship = ship;
 		c.Interior = interior;
 
-		// Body: default s&box citizen, animated by the citizen helper.
-		c._body = new GameObject( go, true, "Body" );
-		var renderer = c._body.Components.Create<SkinnedModelRenderer>();
-		renderer.Model = Model.Load( "models/citizen/citizen.vmdl" );
-		c._anim = c._body.Components.Create<CitizenAnimationHelper>();
-		c._anim.Target = renderer;
+		c.CreateBody();
 
 		go.Components.Create<BuildMode>();
 
@@ -126,7 +98,6 @@ public class PlayerCharacter : Component
 
 	protected override void OnDestroy()
 	{
-		Spacewalkers.Remove( this );
 		_tether?.Destroy();
 		_beam?.Destroy();
 		if ( Local == this )
@@ -136,15 +107,6 @@ public class PlayerCharacter : Component
 		}
 	}
 
-	/// <summary>Stand at a marker (a child somewhere under the ship), facing its forward.</summary>
-	public void PlaceAt( GameObject marker )
-	{
-		var rel = Interior.ToShipLocal( marker );
-		LocalPosition = rel.Position.WithZ( Interior.FloorHeight );
-		LocalRotation = Rotation.FromYaw( rel.Rotation.Yaw() );
-		LocalVelocity = Vector2.Zero;
-	}
-
 	/// <summary>On foot = visible and walking; off = at the helm (hidden, frozen).</summary>
 	public void SetOnFoot( bool onFoot )
 	{
@@ -152,7 +114,7 @@ public class PlayerCharacter : Component
 		if ( !onFoot ) { OpenBench = null; if ( Build?.IsActive == true ) Build.Toggle(); }
 		LocalVelocity = Vector2.Zero;
 		Focus = null;
-		if ( _body.IsValid() ) _body.Enabled = onFoot;
+		if ( Body.IsValid() ) Body.Enabled = onFoot;
 		if ( !IsProxy ) Interior?.SetLocalViewInside( onFoot && !IsEva );
 	}
 
@@ -182,7 +144,6 @@ public class PlayerCharacter : Component
 		WorldRotation = Rotation.LookAt( (outside - leaving.WorldPosition).WithZ( 0 ) );
 		EvaVelocity = Vector3.Zero;
 		IsEva = true;
-		if ( !Spacewalkers.Contains( this ) ) Spacewalkers.Add( this );
 	}
 
 	/// <summary>In through an airlock (your ship or a station), standing at it inside.</summary>
@@ -192,7 +153,6 @@ public class PlayerCharacter : Component
 		var interior = airlock.Ship?.GetComponentInChildren<ShipInterior>();
 		if ( !interior.IsValid() ) return;
 		IsEva = false;
-		Spacewalkers.Remove( this );
 		Ship = airlock.Ship; Interior = interior;
 		GameObject.SetParent( Ship.GameObject, false );
 		PlaceAt( airlock.GameObject );
@@ -202,25 +162,15 @@ public class PlayerCharacter : Component
 
 	// ───────────────────────────── Health ─────────────────────────────
 
-	/// <summary>Damage from anywhere; applied by the owner. Only possible on a spacewalk.</summary>
-	[Rpc.Owner]
-	public void ApplyDamage( float amount )
+	/// <summary>The player can only be hurt on a spacewalk (ship weapons can't reach you inside).</summary>
+	protected override bool CanBeDamaged( GameObject attacker ) => IsEva;
+
+	protected override void OnDamaged( float amount, GameObject attacker )
 	{
-		if ( !IsEva || Health <= 0f ) return;
-		Health = MathF.Max( 0f, Health - amount );
-		_sinceDamaged = 0f;
 		Scene.Camera?.AddShake( amplitude: 4f, frequency: 30f, duration: 0.15f );
-		if ( Health <= 0f ) Player?.OnCharacterKilled();
 	}
 
-	/// <summary>Distance from a point to a segment, for projectile hits on spacewalkers.</summary>
-	public bool SegmentHits( Vector3 from, Vector3 to, float extraRadius = 0f )
-	{
-		var p = WorldPosition.WithZ( 0 ); var a = from.WithZ( 0 ); var b = to.WithZ( 0 );
-		var ab = b - a;
-		float t = ab.LengthSquared > 0.001f ? Math.Clamp( Vector3.Dot( p - a, ab ) / ab.LengthSquared, 0f, 1f ) : 0f;
-		return (a + ab * t).Distance( p ) <= Radius + 8f + extraRadius;
-	}
+	protected override void OnKilled( GameObject attacker ) => Player?.OnCharacterKilled();
 
 	// ───────────────────────────── Update ─────────────────────────────
 
@@ -228,12 +178,12 @@ public class PlayerCharacter : Component
 	{
 		if ( IsProxy || !Ship.IsValid() || !Interior.IsValid() ) return;
 
-		if ( _body.IsValid() ) _body.Enabled = IsOnFoot && (IsEva || !Ship.IsDead);
+		if ( Body.IsValid() ) Body.Enabled = IsOnFoot && (IsEva || !Ship.IsDead);
 
 		// Top-down view into the ship while walking inside (idempotent).
 		Interior.SetLocalViewInside( IsOnFoot && !IsEva && !Ship.IsDead );
 
-		if ( Health > 0f && _sinceDamaged > 5f ) Health = MathF.Min( MaxHealth, Health + HealthRegen * Time.Delta );
+		RegenHealth();
 
 		if ( !IsOnFoot || (!IsEva && Ship.IsDead) ) return;
 
@@ -281,21 +231,7 @@ public class PlayerCharacter : Component
 	void Move( float dt )
 	{
 		var wishLocal3 = Ship.WorldRotation.Inverse * WishWorld();
-		var wish = new Vector2( wishLocal3.x, wishLocal3.y ) * MaxSpeed;
-
-		// No momentum: snap toward the wish velocity, faster when stopping.
-		float rate = wish.LengthSquared > 1f ? Acceleration : Deceleration;
-		var vel = LocalVelocity;
-		var delta = wish - vel;
-		float step = rate * dt;
-		vel = delta.Length <= step ? wish : vel + delta.Normal * step;
-
-		var from = new Vector2( LocalPosition.x, LocalPosition.y );
-		var to = Interior.ResolveCircle( from + vel * dt, Radius );
-
-		// Whatever the walls removed is velocity we no longer have (no sliding off into them next frame).
-		LocalVelocity = dt > 0f ? (to - from) / dt : Vector2.Zero;
-		LocalPosition = new Vector3( to.x, to.y, Interior.FloorHeight );
+		WalkLocal( new Vector2( wishLocal3.x, wishLocal3.y ), dt );
 	}
 
 	void EvaMove( float dt )
@@ -440,17 +376,5 @@ public class PlayerCharacter : Component
 		}
 
 		if ( _beam.IsValid() ) _beam.Enabled = false;
-	}
-
-	void Animate()
-	{
-		if ( !_anim.IsValid() ) return;
-
-		// Inside: movement relative to the ship (so standing still on a flying ship looks still).
-		var vel = IsEva ? EvaVelocity : Ship.WorldRotation * new Vector3( LocalVelocity.x, LocalVelocity.y, 0 );
-		_anim.WithVelocity( vel );
-		_anim.WithWishVelocity( vel );
-		_anim.IsGrounded = !IsEva;
-		_anim.WithLook( WorldRotation.Forward, 1f, 0.75f, 0.5f );
 	}
 }

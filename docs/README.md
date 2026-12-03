@@ -12,7 +12,7 @@ SpaceBox is a 2.5D top-down spaceship game for s&box. The long-term plan is mini
 | [plan-walkable-ships.md](plan-walkable-ships.md) | The walkable-ships plan: real world scale, size classes, phases and status |
 | [meta-game.md](meta-game.md) | **The game loop as built:** inventory, spacewalks and mining, building and crafting, ship slots and fuel, death, trading, and their tests |
 | [plan-meta-game.md](plan-meta-game.md) | The meta-game plan and decisions |
-| [plan-npc-life-boarding.md](plan-npc-life-boarding.md) | NPC jobs, on-foot guns and boarding: decisions and milestones M1–M7 (M1 built) |
+| [plan-npc-life-boarding.md](plan-npc-life-boarding.md) | NPC jobs, on-foot guns and boarding: decisions and milestones M1–M7 (M1–M3 built) |
 | [workflow.md](workflow.md) | Working with the s&box editor through `sbox-cli`, the art import script, git setup, known issues |
 
 ## Status (2026-12-03)

@@ -22,7 +22,8 @@ In the default game mode you spawn **on foot inside your own ship**. **Every pla
 | Piece | File | Job |
 |---|---|---|
 | `PlayerPilot` | `Code/Pilots/PlayerPilot.cs` | In walkable mode, spawns your **home ship** and your character. `TakeHelm` / `LeaveHelm` switch between walking and flying. `CurrentShip` is the ship you're flying, or your home ship when on foot |
-| `PlayerCharacter` | `Code/Player/PlayerCharacter.cs` | The on-foot body: a citizen model parented to the ship, moving in the ship's local space. Fast acceleration, faster deceleration, no momentum. Picks the nearest `Interactable` in range as its `Focus` |
+| `CharacterBase` | `Code/Characters/CharacterBase.cs` | What any person shares: a citizen model parented to the ship, walking in the ship's local space (`WalkLocal`: fast acceleration, faster deceleration, no momentum, walls via `ResolveCircle`), health and the hit test. The base for the player now and NPC crew later ([architecture](architecture.md#characters-characterbasecs-playercharactercs)) |
+| `PlayerCharacter` | `Code/Player/PlayerCharacter.cs` | Your body, a `CharacterBase`: turns WASD into a walk wish, faces the mouse, and picks the nearest `Interactable` in range as its `Focus`. Also spacewalks, the hand miner and build mode |
 | `ShipInterior` | `Code/Interior/ShipInterior.cs` | Sits on an `Interior` child of a walkable ship. Collects the walls, handles the character's wall collision, draws the grey-box, and hides the hull for your camera while you're on foot |
 | `InteriorBox` | `Code/Interior/InteriorBox.cs` | A wall or floor panel with a size and an editor gizmo. **Not a collider**: walls never affect the ship's physics |
 | `Interactable` / `Helm` | `Code/Interior/` | Things you can press E on. The helm hands the ship to your pilot and has a `StandPoint` you return to when you leave |
