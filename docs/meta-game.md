@@ -10,7 +10,8 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 4. Back inside (E at the airlock), press **B** and place a **Smeltery** (5 Rock). E opens it: turn Rock into **Fuel** (1 Rock each) and **Metal** (2 Rock each).
 5. Open the inventory (**Tab**) and drag Fuel into the ship's **FUEL** slot. Take the **helm** (E at the nose) and fly.
 6. Build a **Crafting Station** (5 Metal), craft a **Mining Laser** (5 Metal), and drag it into a **Fire 1** slot. Mine from the ship at about 5× the hand rate. Weapons and ammo cost much more.
-6b. **The sector has NPC ships doing jobs**, and none of them shoot you: **police** (blue Heavy Fighters) circle the trade station, unarmed **explorers** (Interceptors) cruise across the sector, and **miners** (Prospectors) park at asteroids and mine them into their holds. Their airlocks are locked. Blowing up a miner spills 60% of its hold as pickups. See [NPC jobs](#npc-jobs). See [NPC jobs](#npc-jobs).
+   The Crafting Station also makes **hand weapons**: a **Pistol** (8 Metal), a **Rifle** (20 Metal) and **Small Rounds** (2 Metal → 30). Drag a gun into the hotbar, select it and left click to shoot, inside ships and on spacewalks ([details](weapons.md#hand-weapons-on-foot)). Boarding NPC ships with them comes next ([plan](plan-npc-life-boarding.md)).
+6b. **The sector has NPC ships doing jobs**, and none of them shoot you: **police** (blue Heavy Fighters) circle the trade station, unarmed **explorers** (Interceptors) cruise across the sector, and **miners** (Prospectors) park at asteroids and mine them into their holds. Their airlocks are locked. Blowing up a miner spills 60% of its hold as pickups. See [NPC jobs](#npc-jobs).
 7. Fly to the **trade station** (about 16,000 units from spawn), park near it, spacewalk to its airlock and go in. Sell to the trader for **credits**.
 8. **If you die** (ship destroyed, or killed on a spacewalk):
    - the ship is gone for good;
@@ -25,7 +26,7 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 |---|---|---|---|
 | WASD | Walk | Jetpack (drifts) | Fly |
 | Mouse | Face the cursor (locked while the inventory is open) | Face the cursor | Aim |
-| Left click | Use the held hotbar item (Hand Miner works outside) | Same | Fire 1 |
+| Left click | Use the held hotbar item: a gun fires (Pistol per click, Rifle while held); the Hand Miner works outside | Same | Fire 1 |
 | Right click | – | – | Fire 2 |
 | 1–6 | Hotbar slot | Hotbar slot | – |
 | E | Helm, airlock, Smeltery, Crafting Station, trader | Airlock (yours or the station's) | – |
@@ -45,8 +46,10 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 | Ship slots and fuel | `Code/Ships/ShipLoadout.cs` (`ShipLoadout`, `Hardpoint`) | Each hardpoint is a slot; equipping spawns the item's weapon. Fuel burns while piloted |
 | Mining Laser | `Code/Weapons/MiningLaser.cs` | Continuous synced beam; Rock goes to `Ship.OwnerInventory`, or to the ship's `ShipCargo` on an NPC ship |
 | Spacewalk, health, hand miner | `Code/Player/PlayerCharacter.cs`, `Code/Interior/Airlock.cs` | Tether to your own ship; projectiles and missiles hit spacewalkers |
+| Hand weapons | `Code/Weapons/HandWeapon.cs`, `CharacterBase.FireHandWeapon`, `ShipInterior.ClipSegment` | Pistol, Rifle, Small Rounds. Hitscan; walls block inside, asteroids and hulls outside; characters only |
+| NPC characters | `Code/Characters/NpcCharacter.cs` | A body with 60 health that drops its pistol and rounds when killed. No brain yet (M5) |
 | Asteroids | `Code/World/Mineable.cs`, `Code/Game/AsteroidField.cs` | Static; deplete; respawn. A starter cluster is guaranteed near the spawn |
-| Pickups | `Code/World/Pickup.cs` | Pulled in when you're close (on a spacewalk, or flying past) |
+| Pickups | `Code/World/Pickup.cs` | Pulled in when you're close (on a spacewalk, or flying past). Interior pickups (`SpawnInterior`) lie on a ship's floor and are collected by walking over them |
 | Building | `Code/Building/BuildMode.cs`, `CraftingBench.cs` | Grid placement in ship space; placed pieces become walls |
 | Trading | `Code/Building/Trader.cs`, `Tools/setup_station.py` | The station is a static `Ship` with a walkable docking room |
 | Death | `PlayerPilot.Die()` | `CargoLoss` (40% destroyed), scatter the rest, lose the ship, respawn the starter Fighter |
@@ -65,6 +68,8 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 | `npc_jobs.cs` | 2 police and 2 explorers; nobody fires in 20 s near the station; police stay on their ring; explorers travel; a destroyed explorer is replaced; NPC airlocks are locked from outside |
 | `trade_station.cs` | Park, board, sell (50 CR), leave (tethered to your own ship), return |
 | `miner_cargo.cs` | A miner reaches an asteroid, stops and mines ~4 Rock/s into its hold; a full hold stays capped with the beam on; a destroyed miner drops 60%; the `CargoLoss` rule |
+| `character_base.cs` | The player is a `CharacterBase`; registry, damage inside vs on a spacewalk, the hit test |
+| `hand_weapons.cs` | Craft Pistol, Rifle and rounds; pistol hits an NPC dummy inside, a wall blocks it, ship damage can't reach it inside; it drops its gun and rounds; empty clicks; rifle on a spacewalk; a hull blocks the shot; ships never hurt |
 
 ## NPC jobs
 

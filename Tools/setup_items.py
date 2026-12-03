@@ -23,6 +23,16 @@ ITEMS = {
     "pulse_laser": ("Pulse Laser", "ShipModule", 1, "PLS", "0.3,0.75,1,1", 80, "PulseLaser", None, "Accurate energy bolts. No ammo needed."),
     "gatling_cannon": ("Gatling Cannon", "ShipModule", 1, "GAT", "1,0.66,0.3,1", 90, "GatlingCannon", "items/gatling_rounds.item", "Spins up to a stream of tracers. Uses Gatling Rounds."),
     "heavy_missile_launcher": ("Heavy Missile Launcher", "ShipModule", 1, "HML", "0.95,0.42,0.3,1", 120, "HeavyMissileLauncher", "items/heavy_missile.item", "Homing missiles with splash damage. Uses Heavy Missiles."),
+    "small_rounds": ("Small Rounds", "Ammo", 100, "SR", "0.85,0.78,0.55,1", 1, None, None, "Ammo for the Pistol and Rifle. One per shot."),
+    "pistol": ("Pistol", "HandWeapon", 1, "PST", "0.75,0.8,0.9,1", 15, None, "items/small_rounds.item", "Semi-automatic sidearm. Click to fire, on foot inside ships or on a spacewalk. Uses Small Rounds."),
+    "rifle": ("Rifle", "HandWeapon", 1, "RFL", "0.55,0.7,0.95,1", 35, None, "items/small_rounds.item", "Automatic rifle. Hold to fire; longer reach, wider spread. Uses Small Rounds."),
+}
+
+# Hand weapon stats (Hand Weapon group on ItemDefinition).
+# key: (Damage, FireInterval s, Automatic, Range, Spread degrees either side, TracerColor)
+HAND_WEAPONS = {
+    "pistol": (15, 0.35, False, 900, 1.5, "1,0.85,0.45,1"),
+    "rifle": (10, 0.1, True, 1300, 3.0, "1,0.7,0.35,1"),
 }
 
 # Listed in the order they appear at their station (SortOrder = position in this dict).
@@ -38,6 +48,9 @@ RECIPES = {
     "craft_gatling_rounds": ("Gatling Rounds", "CraftingStation", {"metal": 3}, "gatling_rounds", 50, None, None, None),
     "craft_heavy_missile_launcher": ("Heavy Missile Launcher", "CraftingStation", {"metal": 40, "fuel": 10}, "heavy_missile_launcher", 1, None, None, None),
     "craft_heavy_missiles": ("Heavy Missiles", "CraftingStation", {"metal": 3, "fuel": 2}, "heavy_missile", 2, None, None, None),
+    "craft_pistol": ("Pistol", "CraftingStation", {"metal": 8}, "pistol", 1, None, None, None),
+    "craft_rifle": ("Rifle", "CraftingStation", {"metal": 20}, "rifle", 1, None, None, None),
+    "craft_small_rounds": ("Small Rounds", "CraftingStation", {"metal": 2}, "small_rounds", 30, None, None, None),
 }
 
 
@@ -56,17 +69,24 @@ def upsert(path, ext, data):
     print(path)
 
 
-only = sys.argv[1:]  # optional: "items" or "recipes"
+only = sys.argv[1:]  # optional: "items" or "recipes", and/or item/recipe keys to limit to
+keys = [a for a in only if a not in ("items", "recipes")]
+only = [a for a in only if a in ("items", "recipes")]
 if not only or "items" in only:
     for key, (name, kind, stack, short, color, price, wtype, ammo, desc) in ITEMS.items():
+        if keys and key not in keys: continue
         d = {"DisplayName": name, "Description": desc, "Kind": kind, "MaxStack": stack, "ShortName": short,
              "IconColor": color, "SellPrice": price}
         if wtype: d["WeaponType"] = wtype
         if ammo: d["AmmoItem"] = ammo
+        if key in HAND_WEAPONS:
+            dmg, interval, auto, rng, spread, tracer = HAND_WEAPONS[key]
+            d.update({"Damage": dmg, "FireInterval": interval, "Automatic": auto, "Range": rng, "Spread": spread, "TracerColor": tracer})
         upsert(f"items/{key}.item", "item", d)
 
 if not only or "recipes" in only:
     for order, (key, (name, station, inputs, out, n, prefab, footprint, desc)) in enumerate(RECIPES.items()):
+        if keys and key not in keys: continue
         d = {"DisplayName": name, "Station": station, "Description": desc, "SortOrder": order,
              "Inputs": [{"Item": f"items/{i}.item", "Count": c} for i, c in inputs.items()]}
         if out: d["Output"] = f"items/{out}.item"; d["OutputCount"] = n

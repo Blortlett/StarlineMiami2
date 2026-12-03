@@ -7,6 +7,8 @@ public enum ItemKind
 	Tool,
 	/// <summary>Equips into a ship weapon slot (weapons, mining laser; later shields, thrusters...).</summary>
 	ShipModule,
+	/// <summary>A gun used on foot (Pistol, Rifle): hold it in the hotbar and left click. See <see cref="HandWeapon"/>.</summary>
+	HandWeapon,
 }
 
 /// <summary>
@@ -28,8 +30,23 @@ public class ItemDefinition : GameResource
 	/// <summary>Ship modules: the <see cref="Weapon"/> component type to mount on the hardpoint (e.g. "PulseLaser").</summary>
 	[Property, Group( "Ship Module" )] public string WeaponType { get; set; }
 
-	/// <summary>Weapons that use ammo: the item consumed per shot, drawn from the pilot's inventory.</summary>
-	[Property, Group( "Ship Module" )] public ItemDefinition AmmoItem { get; set; }
+	/// <summary>Weapons that use ammo (ship modules and hand weapons): the item consumed per shot,
+	/// drawn from the pilot's / shooter's inventory.</summary>
+	[Property, Group( "Ammo" )] public ItemDefinition AmmoItem { get; set; }
+
+	/// <summary>Hand weapons: damage per hit on a character.</summary>
+	[Property, Group( "Hand Weapon" )] public float Damage { get; set; } = 10f;
+	/// <summary>Hand weapons: seconds between shots.</summary>
+	[Property, Group( "Hand Weapon" )] public float FireInterval { get; set; } = 0.3f;
+	/// <summary>Hand weapons: keeps firing while the button is held (else one shot per click).</summary>
+	[Property, Group( "Hand Weapon" )] public bool Automatic { get; set; }
+	/// <summary>Hand weapons: how far a shot reaches (units).</summary>
+	[Property, Group( "Hand Weapon" )] public float Range { get; set; } = 900f;
+	/// <summary>Hand weapons: random aim error either side, in degrees.</summary>
+	[Property, Group( "Hand Weapon" )] public float Spread { get; set; } = 1f;
+	[Property, Group( "Hand Weapon" )] public Color TracerColor { get; set; } = new Color( 1f, 0.85f, 0.45f );
+
+	public bool IsHandWeapon => Kind == ItemKind.HandWeapon;
 
 	/// <summary>Credits a trader pays for one.</summary>
 	[Property, Group( "Trade" )] public int SellPrice { get; set; } = 1;
@@ -53,4 +70,7 @@ public static class Items
 	public static ItemDefinition Fuel => Get( "items/fuel.item" );
 	public static ItemDefinition Metal => Get( "items/metal.item" );
 	public static ItemDefinition HandMiner => Get( "items/hand_miner.item" );
+	public static ItemDefinition Pistol => Get( "items/pistol.item" );
+	public static ItemDefinition Rifle => Get( "items/rifle.item" );
+	public static ItemDefinition SmallRounds => Get( "items/small_rounds.item" );
 }

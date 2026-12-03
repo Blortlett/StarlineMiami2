@@ -9,7 +9,8 @@ Code/
   Pilots/ShipPilot.cs      Abstract "something that flies a ship"
   Pilots/PlayerPilot.cs    Keyboard/mouse pilot; walkable mode (home ship, helm) or flight sandbox
   Pilots/ScriptedPilot.cs  Pilot driven from code (automated tests)
-  Characters/CharacterBase.cs Shared person: citizen body, interior walking, health, hit test, registry
+  Characters/CharacterBase.cs Shared person: citizen body, interior walking, health, hit test, registry, hand-weapon firing
+  Characters/NpcCharacter.cs An NPC body: health, death, drops its gun and rounds (no brain yet)
   Player/PlayerCharacter.cs The player's body (CharacterBase + input, hotbar, spacewalks, building; see walking.md)
   Interior/                ShipInterior, InteriorBox, Interactable, Helm (see walking.md)
   Input/InputActions.cs    Action-with-raw-key-fallback helpers
@@ -17,7 +18,7 @@ Code/
   Npc/                     NpcJob + NpcRoutine, PatrolJob (police), ExploreJob, MineJob, PoliceStation marker
   Camera/ShipCamera.cs     Top-down camera: flying (world-aligned) and on-foot (ship-aligned) modes
   Weapons/                 Weapon base, PulseLaser, GatlingCannon, HeavyMissileLauncher,
-                           Projectile, Missile, Effects (see weapons.md)
+                           Projectile, Missile, Effects, HandWeapon (on-foot guns) (see weapons.md)
   Game/SpaceGameManager.cs Spawns a player per connection
   Game/NpcSpawner.cs       Keeps NPC counts per job prefab, refills losses
   Game/AsteroidField.cs    Procedural asteroids (solid on the plane, decorative below)
@@ -86,7 +87,7 @@ A disabled pilot component means hands off: the ship gets no input from it.
 - **Every physics tick:** `BuildInput` reads the movement keys and maps A/D to strafe or turn depending on the current mode.
 - **`SwapToShip(index)`:** spawns the chosen prefab where the current ship is, copies over its mode, assist setting and momentum, possesses it, and destroys the old ship.
 
-### Characters (`CharacterBase.cs`, `PlayerCharacter.cs`)
+### Characters (`CharacterBase.cs`, `PlayerCharacter.cs`, `NpcCharacter.cs`)
 
 - **`CharacterBase`** (abstract component) is what every person shares, player or NPC:
   - the citizen body (`CreateBody`) and its `CitizenAnimationHelper` (`Animate`, fed by the virtual `WorldVelocity`);
@@ -94,9 +95,11 @@ A disabled pilot component means hands off: the ship gets no input from it.
   - `Health` (`[Sync]`), `MaxHealth`, `HealthRegen` (`RegenHealth`, 5 s after the last hit);
   - `ApplyDamage(amount, attacker = null)` (`[Rpc.Owner]`). Subclasses decide with `CanBeDamaged(attacker)` and react in `OnDamaged` / `OnKilled`;
   - `SegmentHits(from, to, extra)`: the flattened point-to-segment test projectiles use;
-  - `CharacterBase.All`, every enabled character, and `CharacterBase.Spacewalkers`, the ones with `IsEva` set. `Projectile` and `Missile` test `Spacewalkers`, so ship weapons still only reach people outside.
-- **`PlayerCharacter`** adds input (WASD, mouse aim, hotbar keys), spacewalks and the tether, the hand miner, focus/interact, the bench and trader windows and build mode. Its damage rule: **only on a spacewalk** (`CanBeDamaged => IsEva`); a hit shakes the camera, and death calls `PlayerPilot.OnCharacterKilled`.
-- **Next** ([plan](plan-npc-life-boarding.md#characters)): `NpcCharacter` (the boarding captain) derives from `CharacterBase` too, and hand weapons (`FireHandWeapon`) live in the base.
+  - `CharacterBase.All`, every enabled character, and `CharacterBase.Spacewalkers`, the ones with `IsEva` set that `CanBeShot`. `Projectile` and `Missile` test `Spacewalkers`, so ship weapons still only reach people outside;
+  - the damage rule (`CanBeDamaged`): on a spacewalk anything lands; inside a ship only damage whose attacker is a character aboard the same ship (a hand-weapon shot);
+  - hand weapons: `FireHandWeapon(aim)` checks `HeldWeapon`, the fire interval and ammo (`TakeRound`), counts `ShotsFired` and calls `HandWeapon.Fire` ([weapons.md](weapons.md#hand-weapons-on-foot)).
+- **`PlayerCharacter`** adds input (WASD, mouse aim, hotbar keys), spacewalks and the tether, the hand miner, focus/interact, the bench and trader windows and build mode. It uses the base damage rule; a hit shakes the camera, and death calls `PlayerPilot.OnCharacterKilled`. Its `HeldWeapon` is the selected hotbar item when it's a gun, rounds come from the inventory, and it can't be shot while seated at the helm.
+- **`NpcCharacter`** is an NPC body (M4): `Spawn(interior, localPos)` inside a ship or `SpawnInSpace(scene, pos)` as a spacewalker; 60 health; carries a pistol and 12 rounds and drops them on death (interior pickups inside a ship). No brain yet: the boarding captain's states come in M5 ([plan](plan-npc-life-boarding.md#characters)). Test hook: `PlaceBehindWallFrom(character)`.
 
 ### AIPilot (`AIPilot.cs`)
 

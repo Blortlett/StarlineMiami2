@@ -88,6 +88,11 @@
 						var r = new SlotRef( SlotKind.Inventory, i );
 						<div class="slot @(Inv.ActiveHotbar == i ? "active" : "") @SlotClass( r )" onmousedown=@(() => SlotDown( r )) onmouseup=@(() => SlotUp( r )) onmouseover=@(() => Over = r) onmouseout=@(() => { if ( Over == r ) Over = null; })>
 							@if ( Inv.Slots[r.Index] is ItemStack st && Held != r ) { <ItemIcon Item=@st.Item Count=@st.Count /> }
+							@if ( Inv.ActiveHotbar == i && Inv.Slots[r.Index]?.Item is ItemDefinition gun && gun.IsHandWeapon && gun.AmmoItem is not null && Held != r )
+							{
+								var rounds = Inv.Count( gun.AmmoItem );
+								<div class="rounds @(rounds == 0 ? "empty" : "")">@rounds</div>
+							}
 						</div>
 					}
 				</div>

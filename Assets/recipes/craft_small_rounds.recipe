@@ -1,0 +1,1 @@
+{"DisplayName": "Small Rounds", "Station": "CraftingStation", "Description": null, "SortOrder": 12, "Inputs": [{"Item": "items/metal.item", "Count": 2}], "Output": "items/small_rounds.item", "OutputCount": 30}

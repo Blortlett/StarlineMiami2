@@ -15,6 +15,7 @@ PlayerHud {
 }
 
 .slot {
+	position: relative; /* anchors the held gun's .rounds label */
 	width: 56px;
 	height: 56px;
 	background-color: rgba(255, 255, 255, 0.07);
@@ -172,6 +173,11 @@ ItemIcon {
 .drag-icon, .drag-icon *, .tooltip, .tooltip * { pointer-events: none; }
 
 .slot.held { opacity: 0.45; border-style: dashed; }
+/* Rounds left for the held gun (hotbar). */
+.slot .rounds {
+	position: absolute; left: 3px; top: 1px; font-size: 11px; font-weight: 800; color: #ffe6a0; text-shadow: 0 1px 2px black;
+	&.empty { color: #ff5a4a; }
+}
 
 .catcher {
 	position: absolute;

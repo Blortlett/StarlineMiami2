@@ -78,6 +78,28 @@ public static class Effects
 		cam.AddShake( amplitude: amplitude * k, frequency: 30f, duration: 0.35f );
 	}
 
+	/// <summary>A thin streak from <paramref name="from"/> to <paramref name="to"/> (world space) that fades in a
+	/// blink: hand-weapon shots. With a <paramref name="parent"/> (the ship, for shots inside) it moves with it.</summary>
+	public static void Tracer( Scene scene, Vector3 from, Vector3 to, Color color, float width = 3f, float duration = 0.09f, GameObject parent = null )
+	{
+		var dir = to - from;
+		float len = dir.Length;
+		if ( len < 1f ) return;
+
+		var go = new GameObject( true, "Tracer" );
+		go.NetworkMode = NetworkMode.Never;
+		go.Flags |= GameObjectFlags.NotSaved | GameObjectFlags.NoInterpolation;
+		if ( parent.IsValid() ) go.SetParent( parent, false );
+		go.WorldPosition = (from + to) * 0.5f;
+		go.WorldRotation = Rotation.LookAt( dir / len );
+
+		var glow = CreateGlow( go, color * 2f, new Vector3( len, width, width ) );
+		var fx = go.Components.Create<FadeEffect>();
+		fx.Glow = glow.GetComponent<ModelRenderer>();
+		fx.Color = color * 2f;
+		fx.Duration = duration;
+	}
+
 	public static void Flash( Scene scene, Vector3 position, Color color, float size, float duration, float lightRadius )
 	{
 		var go = new GameObject( true, "Flash" );
@@ -127,5 +149,24 @@ public class FlashEffect : Component
 			Glow.Tint = (Color * fade).WithAlpha( 1f );
 		}
 		if ( Light.IsValid() ) Light.LightColor = (_lightColor * fade).WithAlpha( 1f );
+	}
+}
+
+/// <summary>Fades a glow out without growing it, then deletes itself (tracers).</summary>
+public class FadeEffect : Component
+{
+	public ModelRenderer Glow;
+	public Color Color;
+	public float Duration = 0.1f;
+
+	TimeSince _age;
+
+	protected override void OnStart() => _age = 0f;
+
+	protected override void OnUpdate()
+	{
+		float t = _age / MathF.Max( 0.01f, Duration );
+		if ( t >= 1f ) { GameObject.Destroy(); return; }
+		if ( Glow.IsValid() ) Glow.Tint = (Color * (1f - t)).WithAlpha( 1f );
 	}
 }

@@ -1,0 +1,200 @@
+using System;
+
+namespace SpaceBox;
+
+/// <summary>
+/// An NPC on foot: a citizen body with health that can be shot, dies, and drops its gun and rounds.
+/// M4 is the body only - no brain, it stands where it's put. M5 adds the captain's states (at the helm, fighting,
+/// returning) on top of this.
+///
+/// Inside a ship it's a child of the ship (like the player) and lives in ship-local space; it can only be hurt by
+/// hand weapons fired aboard that ship (<see cref="CharacterBase.CanBeDamaged"/>). Placed in space
+/// (<see cref="SpawnInSpace"/>) it's a "spacewalker": everything can hit it.
+/// Simulated by the host.
+/// </summary>
+[Title( "NPC Character" ), Category( "SpaceBox" ), Icon( "person" )]
+public class NpcCharacter : CharacterBase
+{
+	/// <summary>The gun it carries (and drops). Default: a Pistol.</summary>
+	[Property, Group( "Gear" )] public ItemDefinition Weapon { get; set; }
+
+	/// <summary>Rounds carried for it (and dropped).</summary>
+	[Property, Group( "Gear" )] public int Rounds { get; set; } = 12;
+
+	[Property, Group( "Look" )] public Color Tint { get; set; } = new Color( 1f, 0.62f, 0.5f );
+
+	/// <summary>Seconds the body lies there after death before it's removed.</summary>
+	[Property, Group( "Health" )] public float CorpseTime { get; set; } = 4f;
+
+	public const float DefaultMaxHealth = 60f;
+
+	public bool IsDead { get; private set; }
+
+	public override ItemDefinition HeldWeapon => Weapon;
+
+	public override bool CanBeShot => !IsDead && Health > 0f;
+
+	TimeSince _sinceDeath;
+
+	// ───────────────────────────── Spawning ─────────────────────────────
+
+	/// <summary>An NPC standing inside a ship at a ship-local point (pushed out of walls).</summary>
+	public static NpcCharacter Spawn( ShipInterior interior, Vector3 localPosition )
+	{
+		var ship = interior.Ship;
+		var c = Create( ship.GameObject );
+		c.Ship = ship;
+		c.Interior = interior;
+		var p = interior.ResolveCircle( new Vector2( localPosition.x, localPosition.y ), c.Radius );
+		c.LocalPosition = new Vector3( p.x, p.y, interior.FloorHeight );
+		return c;
+	}
+
+	/// <summary>An NPC floating free in space at a world point (a spacewalker: anything can hit it).</summary>
+	public static NpcCharacter SpawnInSpace( Scene scene, Vector3 worldPosition )
+	{
+		var c = Create( null );
+		c.IsEva = true;
+		c.WorldPosition = worldPosition;
+		return c;
+	}
+
+	static NpcCharacter Create( GameObject parent )
+	{
+		var go = parent.IsValid() ? new GameObject( parent, true, "NPC Character" ) : new GameObject( true, "NPC Character" );
+		go.Flags |= GameObjectFlags.NoInterpolation;
+		var c = go.Components.Create<NpcCharacter>();
+		c.Weapon ??= Items.Pistol;
+		c.MaxHealth = DefaultMaxHealth;
+		c.Health = c.MaxHealth;
+		c.CreateBody();
+		if ( c.Body?.GetComponent<SkinnedModelRenderer>() is SkinnedModelRenderer r ) r.Tint = c.Tint;
+		if ( Networking.IsActive && Networking.IsHost ) go.NetworkSpawn();
+		return c;
+	}
+
+	// ───────────────────────────── Update ─────────────────────────────
+
+	protected override void OnUpdate()
+	{
+		if ( IsProxy ) return;
+
+		if ( IsDead )
+		{
+			if ( _sinceDeath > CorpseTime ) GameObject.Destroy();
+			return;
+		}
+
+		RegenHealth();
+		if ( !IsEva && Interior.IsValid() ) LocalPosition = LocalPosition.WithZ( Interior.FloorHeight );
+		Animate();
+	}
+
+	// ───────────────────────────── Death ─────────────────────────────
+
+	protected override void OnKilled( GameObject attacker )
+	{
+		IsDead = true;
+		_sinceDeath = 0f;
+
+		// The body falls over (no ragdoll yet).
+		if ( Body.IsValid() ) Body.LocalRotation = Rotation.FromPitch( -90f );
+		DropGear();
+	}
+
+	/// <summary>The gun and its rounds: on the floor inside a ship (interior pickups, parented to it), else floating in space.</summary>
+	void DropGear()
+	{
+		var drops = new List<ItemStack>();
+		if ( Weapon is not null ) drops.Add( new ItemStack( Weapon, 1 ) );
+		if ( Weapon?.AmmoItem is not null && Rounds > 0 ) drops.Add( new ItemStack( Weapon.AmmoItem, Rounds ) );
+		Rounds = 0;
+
+		for ( int i = 0; i < drops.Count; i++ )
+		{
+			float ang = i * 2.4f;
+			var off = new Vector3( MathF.Cos( ang ), MathF.Sin( ang ), 0 ) * 26f;
+			if ( !IsEva && Ship.IsValid() )
+			{
+				var p = Interior.IsValid() ? Interior.ResolveCircle( new Vector2( LocalPosition.x + off.x, LocalPosition.y + off.y ), 12f ) : new Vector2( LocalPosition.x + off.x, LocalPosition.y + off.y );
+				Pickup.SpawnInterior( Ship, new Vector3( p.x, p.y, 0 ), drops[i].Item, drops[i].Count );
+			}
+			else Pickup.Spawn( Scene, WorldPosition + off, drops[i].Item, drops[i].Count, off.Normal * 60f );
+		}
+	}
+
+	// ───────────────────────────── Ammo ─────────────────────────────
+
+	protected override bool TakeRound( ItemDefinition ammo )
+	{
+		if ( Rounds <= 0 ) return false;
+		Rounds--;
+		return true;
+	}
+
+	public override int RoundsLeft( ItemDefinition ammo ) => Rounds;
+
+	// ───────────────────────────── Test hooks ─────────────────────────────
+
+	/// <summary>Test hook: move to a free spot in this ship with an interior wall between it and
+	/// <paramref name="from"/> (who must be aboard the same ship). Prefers a spot on the walkable floor; small interiors
+	/// (the Fighter is one open room) have none, so it falls back to a spot just past a wall, outside the floor.
+	/// Returns false if neither was found.</summary>
+	public bool PlaceBehindWallFrom( CharacterBase from )
+	{
+		if ( IsEva || !Interior.IsValid() || from?.Ship != Ship ) return false;
+		var floors = FloorRects();
+		var spot = FindBehindWall( from, floors ) ?? FindBehindWall( from, null );
+		if ( spot is not Vector2 b ) { Log.Warning( "PlaceBehindWallFrom: no spot behind a wall found" ); return false; }
+		LocalPosition = new Vector3( b.x, b.y, Interior.FloorHeight );
+		return true;
+	}
+
+	Vector2? FindBehindWall( CharacterBase from, List<Rect2> floors )
+	{
+		var me = new Vector2( from.LocalPosition.x, from.LocalPosition.y );
+
+		Vector2? best = null; float bestD = float.MaxValue;
+		foreach ( var w in Interior.Walls )
+		{
+			var dir = (w.Center - me).Normal;
+			for ( float e = 20f; e <= 220f; e += 20f )
+			{
+				// Just past the wall's far face along the line from the shooter through its centre.
+				float halfAlong = MathF.Abs( Vector2.Dot( dir, w.AxisX ) ) * w.HalfX + MathF.Abs( Vector2.Dot( dir, w.AxisY ) ) * w.HalfY;
+				var p = w.Center + dir * (halfAlong + e);
+				float d = (p - me).Length;
+				if ( d < 100f || d > 800f || d >= bestD ) continue;
+				if ( (Interior.ResolveCircle( p, Radius ) - p).Length > 0.5f ) continue;       // inside or touching a wall
+				if ( floors is not null && !floors.Any( f => f.Contains( p ) ) ) continue;    // off the walkable floor
+				if ( !Interior.ClipSegment( me, p ).Hit ) continue;                          // no wall between
+				best = p; bestD = d;
+			}
+		}
+
+		return best;
+	}
+
+	readonly record struct Rect2( Vector2 Center, Vector2 AxisX, Vector2 AxisY, float HalfX, float HalfY )
+	{
+		public bool Contains( Vector2 p )
+		{
+			var d = p - Center;
+			return MathF.Abs( Vector2.Dot( d, AxisX ) ) <= HalfX && MathF.Abs( Vector2.Dot( d, AxisY ) ) <= HalfY;
+		}
+	}
+
+	List<Rect2> FloorRects()
+	{
+		var list = new List<Rect2>();
+		foreach ( var box in Interior.GetComponentsInChildren<InteriorBox>() )
+		{
+			if ( box.Kind != InteriorBox.BoxKind.Floor ) continue;
+			var rel = Interior.ToShipLocal( box.GameObject );
+			var size = box.Size * rel.Scale;
+			var ax = new Vector2( rel.Rotation.Forward.x, rel.Rotation.Forward.y ).Normal;
+			list.Add( new Rect2( new Vector2( rel.Position.x, rel.Position.y ), ax, new Vector2( -ax.y, ax.x ), size.x * 0.5f, size.y * 0.5f ) );
+		}
+		return list;
+	}
+}

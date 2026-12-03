@@ -1,0 +1,1 @@
+{"DisplayName": "Rifle", "Description": "Automatic rifle. Hold to fire; longer reach, wider spread. Uses Small Rounds.", "Kind": "HandWeapon", "MaxStack": 1, "ShortName": "RFL", "IconColor": "0.55,0.7,0.95,1", "SellPrice": 35, "AmmoItem": "items/small_rounds.item", "Damage": 10, "FireInterval": 0.1, "Automatic": true, "Range": 1300, "Spread": 3.0, "TracerColor": "1,0.7,0.35,1"}

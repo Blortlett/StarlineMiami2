@@ -65,6 +65,27 @@ While engaged, `AIPilot` (Combat group) fires **only fire group 1**, in short bu
 
 NPC weapons need no ammo.
 
+## Hand weapons (on foot)
+
+Guns you carry, used on foot inside ships and on spacewalks. They're **items** (`ItemKind.HandWeapon`), so a new gun is just a new `.item` asset; the stats live in its **Hand Weapon** group.
+
+| Item | Damage | Fire interval | Mode | Range | Spread (either side) | Recipe (Crafting Station) |
+|---|---|---|---|---|---|---|
+| Pistol | 15 | 0.35 s | Semi-auto (one shot per click) | 900 | 1.5° | 8 Metal |
+| Rifle | 10 | 0.1 s | Automatic (hold) | 1,300 | 3° | 20 Metal |
+| Small Rounds (ammo, stack 100) | – | – | One per shot | – | – | 2 Metal → 30 |
+
+- **Using one:** put the gun in a hotbar slot, select it (1–6) and left click. The hotbar shows the rounds left on the held gun's slot (red at 0). With no rounds it clicks empty (a small shake and a "*click*" toast).
+- **The shot** (`HandWeapon.Fire`, called from `CharacterBase.FireHandWeapon(aim)`, which handles the rate and ammo):
+  - hitscan toward the aim point with random spread, out to the gun's range, flattened to the play plane;
+  - **inside a ship**: worked out in ship-local 2D. Interior walls aren't colliders ([why](walking.md#why-walls-are-local-space-maths-not-physics)), so `ShipInterior.ClipSegment` stops the shot at the first wall rectangle; then the nearest character aboard the same ship in the line is hit;
+  - **outside** (spacewalk): a `Scene.Trace`, so asteroids and hulls block the shot; then the nearest spacewalker in the line is hit;
+  - a short tracer (`Effects.Tracer`; parented to the ship inside, so it rides along) and a small flash where it lands.
+- **Bolts hit characters only.** Hand weapons never damage ships or asteroids.
+- **Who can be hurt where** (`CharacterBase.CanBeDamaged`): on a spacewalk, anything hurts you (ship weapons too). Inside a ship, only a hand weapon fired by a character aboard **that same ship** (the attacker passed to `ApplyDamage` is the shooter). Ship weapons still can't reach anyone inside.
+- **NPC characters** (`NpcCharacter`, 60 health) carry a pistol and 12 rounds and drop both as pickups when killed: inside a ship they lie on the floor (parented to the ship) and you collect them by walking over them. In M4 they have no brain and just stand there; the boarding captain (M5) builds on them.
+- **Multiplayer:** firing is one method (`FireHandWeapon`) so it can become a host RPC; tracers are local. Untested with more than one player.
+
 ## Damage, death and respawn
 
 - `Ship.ApplyDamage(amount, position)` is the entry point. It's an `[Rpc.Owner]` call, so any client can call it and the ship's owner applies it.
@@ -85,7 +106,8 @@ Weapon (abstract)                 FireGroup, FireInterval, Damage, GimbalAngle, 
  └─ HeavyMissileLauncher          + homing/blast settings, lock-on
 Projectile (local-only component) straight flight, sweep-trace hits, impact flash
  └─ Missile                       steering, proximity fuse, splash explosion
-Effects (static)                  CreateGlow / Impact / Explosion / camera shake; FlashEffect fades them
+Effects (static)                  CreateGlow / Impact / Explosion / Tracer / camera shake; FlashEffect, FadeEffect fade them
+HandWeapon (static)               hand-weapon hitscan: ship-local wall clipping inside, scene trace outside
 ```
 
 - **Firing:** `Ship.UpdateWeapons` passes the trigger state to each weapon every physics tick (owner only). `Ship.RefreshWeapons()` collects every `Weapon` under the ship and sets `PhaseOffset` so pairs alternate. Call it again if you add or remove weapons at runtime; that's the hook for player-equippable weapons later.

@@ -1,0 +1,1 @@
+{"DisplayName": "Pistol", "Station": "CraftingStation", "Description": null, "SortOrder": 10, "Inputs": [{"Item": "items/metal.item", "Count": 8}], "Output": "items/pistol.item", "OutputCount": 1}

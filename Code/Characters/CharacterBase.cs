@@ -9,8 +9,9 @@ namespace SpaceBox;
 ///  - the <see cref="Ship"/> / <see cref="Interior"/> it's in, and walking in that ship's local space
 ///    (walls from <see cref="ShipInterior.ResolveCircle"/>, no momentum);
 ///  - health with regen, <see cref="ApplyDamage"/> and the projectile hit test <see cref="SegmentHits"/>;
+///  - firing a hand weapon, <see cref="FireHandWeapon"/> (the shot itself is <see cref="HandWeapon"/>);
 ///  - a registry of every live character, <see cref="All"/>, that weapons check for hits.
-/// <see cref="PlayerCharacter"/> adds input, the hotbar, spacewalks and building on top.
+/// <see cref="PlayerCharacter"/> adds input, the hotbar, spacewalks and building on top; <see cref="NpcCharacter"/> is an NPC body.
 /// </summary>
 public abstract class CharacterBase : Component
 {
@@ -18,7 +19,7 @@ public abstract class CharacterBase : Component
 	public static readonly List<CharacterBase> All = new();
 
 	/// <summary>Characters on a spacewalk: the only ones ship weapons (projectiles, missiles) can hit.</summary>
-	public static IEnumerable<CharacterBase> Spacewalkers => All.Where( c => c.IsValid() && c.IsEva );
+	public static IEnumerable<CharacterBase> Spacewalkers => All.Where( c => c.IsValid() && c.IsEva && c.CanBeShot );
 
 	[Property, Group( "Movement" )] public float MaxSpeed { get; set; } = 240f;
 	/// <summary>Units/s² when pushing. High = snappy start.</summary>
@@ -36,7 +37,7 @@ public abstract class CharacterBase : Component
 	public Ship Ship { get; protected set; }
 	public ShipInterior Interior { get; protected set; }
 
-	/// <summary>Outside a ship, floating free in world space. Only the player can spacewalk so far.</summary>
+	/// <summary>Outside a ship, floating free in world space (the player on a spacewalk, or an NPC placed in space).</summary>
 	public bool IsEva { get; protected set; }
 
 	/// <summary>Velocity relative to the ship, in ship-local XY (inside).</summary>
@@ -121,6 +122,9 @@ public abstract class CharacterBase : Component
 		if ( Health > 0f && SinceDamaged > 5f ) Health = MathF.Min( MaxHealth, Health + HealthRegen * Time.Delta );
 	}
 
+	/// <summary>Can shots and bolts hit this character right now (alive, and for the player: on foot, not at the helm)?</summary>
+	public virtual bool CanBeShot => Health > 0f;
+
 	/// <summary>Damage from anywhere; applied by the owner. <paramref name="attacker"/> is the shooter's ship or
 	/// character (null if unknown). Whether it lands is up to <see cref="CanBeDamaged"/>.</summary>
 	[Rpc.Owner]
@@ -133,8 +137,18 @@ public abstract class CharacterBase : Component
 		if ( Health <= 0f ) OnKilled( attacker );
 	}
 
-	/// <summary>The damage rule. Default: always.</summary>
-	protected virtual bool CanBeDamaged( GameObject attacker ) => true;
+	/// <summary>The damage rule: anything hurts you on a spacewalk; inside a ship only a hand weapon fired aboard
+	/// that same ship does (ship weapons can't reach you in there).</summary>
+	protected virtual bool CanBeDamaged( GameObject attacker ) => IsEva || ShotAboardSameShip( attacker );
+
+	/// <summary>Is <paramref name="attacker"/> a character standing inside the same ship as us (so its damage is a
+	/// hand-weapon shot fired aboard)? Characters are the only attackers that are characters; ship weapons pass ships.</summary>
+	protected bool ShotAboardSameShip( GameObject attacker )
+	{
+		if ( IsEva || !Ship.IsValid() || !attacker.IsValid() ) return false;
+		var c = attacker.GetComponent<CharacterBase>();
+		return c.IsValid() && c != this && !c.IsEva && c.Ship == Ship;
+	}
 
 	/// <summary>Damage landed (owner side).</summary>
 	protected virtual void OnDamaged( float amount, GameObject attacker ) { }
@@ -151,4 +165,44 @@ public abstract class CharacterBase : Component
 		float t = ab.LengthSquared > 0.001f ? Math.Clamp( Vector3.Dot( p - a, ab ) / ab.LengthSquared, 0f, 1f ) : 0f;
 		return (a + ab * t).Distance( p ) <= Radius + 8f + extraRadius;
 	}
+
+	// ───────────────────────────── Hand weapons ─────────────────────────────
+
+	/// <summary>Shots actually fired (not dry clicks). For tests and the HUD.</summary>
+	public int ShotsFired { get; protected set; }
+
+	/// <summary>The hand weapon this character is holding (null if none).</summary>
+	public virtual ItemDefinition HeldWeapon => null;
+
+	TimeSince _sinceShot = 999f;
+
+	/// <summary>Fire the held hand weapon at a world point, if its fire interval has passed. Uses one round of its
+	/// <see cref="ItemDefinition.AmmoItem"/> (<see cref="TakeRound"/>); with none it clicks empty. Semi-auto vs automatic is
+	/// the caller's business (when to call); this only enforces the rate. One method so it can become a host RPC.</summary>
+	public ShotResult FireHandWeapon( Vector3 aim )
+	{
+		var gun = HeldWeapon;
+		if ( gun is null || !gun.IsHandWeapon ) return ShotResult.NoWeapon;
+		if ( _sinceShot < gun.FireInterval ) return ShotResult.Cooldown;
+		_sinceShot = 0f;
+
+		if ( gun.AmmoItem is not null && !TakeRound( gun.AmmoItem ) )
+		{
+			OnDryFire( gun );
+			return ShotResult.Empty;
+		}
+
+		ShotsFired++;
+		HandWeapon.Fire( this, gun, aim );
+		return ShotResult.Fired;
+	}
+
+	/// <summary>Use one round. Default: unlimited.</summary>
+	protected virtual bool TakeRound( ItemDefinition ammo ) => true;
+
+	/// <summary>Rounds available for the held weapon (for the HUD). Default: unlimited.</summary>
+	public virtual int RoundsLeft( ItemDefinition ammo ) => int.MaxValue;
+
+	/// <summary>Pulled the trigger with no ammo.</summary>
+	protected virtual void OnDryFire( ItemDefinition gun ) { }
 }

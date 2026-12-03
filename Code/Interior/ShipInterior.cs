@@ -149,6 +149,46 @@ public class ShipInterior : Component
 		return p;
 	}
 
+	/// <summary>Where a segment stops against the walls: <see cref="Hit"/>, the stopping point <see cref="End"/>
+	/// (ship-local XY) and how far along it got (0..1).</summary>
+	public readonly record struct SegmentClip( bool Hit, Vector2 End, float Fraction );
+
+	/// <summary>
+	/// Clip a segment (ship-local XY) against every wall rectangle: where does it first enter a wall?
+	/// Used for hand-weapon line of sight inside the ship (walls aren't colliders, see the class summary).
+	/// A start point already inside a wall is ignored for that wall (a shooter pressed against it can still fire away).
+	/// </summary>
+	public SegmentClip ClipSegment( Vector2 from, Vector2 to )
+	{
+		var d = to - from;
+		float best = 1f;
+		foreach ( var w in _walls )
+		{
+			// Into the box's own frame, then a slab test on each axis.
+			var o = from - w.Center;
+			float ox = Vector2.Dot( o, w.AxisX ), oy = Vector2.Dot( o, w.AxisY );
+			if ( MathF.Abs( ox ) <= w.HalfX && MathF.Abs( oy ) <= w.HalfY ) continue;
+			float dx = Vector2.Dot( d, w.AxisX ), dy = Vector2.Dot( d, w.AxisY );
+			float tMin = 0f, tMax = 1f;
+			if ( !Slab( ox, dx, w.HalfX, ref tMin, ref tMax ) || !Slab( oy, dy, w.HalfY, ref tMin, ref tMax ) ) continue;
+			if ( tMin < best ) best = tMin;
+		}
+		return new SegmentClip( best < 1f, from + d * best, best );
+	}
+
+	/// <summary>Ship-local 3D points (z ignored).</summary>
+	public SegmentClip ClipSegment( Vector3 from, Vector3 to ) => ClipSegment( new Vector2( from.x, from.y ), new Vector2( to.x, to.y ) );
+
+	static bool Slab( float o, float d, float half, ref float tMin, ref float tMax )
+	{
+		if ( MathF.Abs( d ) < 1e-6f ) return MathF.Abs( o ) <= half;
+		float t1 = (-half - o) / d, t2 = (half - o) / d;
+		if ( t1 > t2 ) (t1, t2) = (t2, t1);
+		tMin = MathF.Max( tMin, t1 );
+		tMax = MathF.Min( tMax, t2 );
+		return tMin <= tMax;
+	}
+
 	/// <summary>Show/hide this ship's hull for the local camera (local only - other players still see it).</summary>
 	public void SetLocalViewInside( bool inside )
 	{

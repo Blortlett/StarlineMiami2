@@ -49,3 +49,9 @@ public class RecipeDefinition : GameResource
 		return true;
 	}
 }
+
+/// <summary>Lookups for recipe assets by key ("craft_pistol" = recipes/craft_pistol.recipe).</summary>
+public static class Recipes
+{
+	public static RecipeDefinition Get( string key ) => ResourceLibrary.Get<RecipeDefinition>( $"recipes/{key}.recipe" );
+}

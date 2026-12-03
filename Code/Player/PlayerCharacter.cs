@@ -162,8 +162,10 @@ public class PlayerCharacter : CharacterBase
 
 	// ───────────────────────────── Health ─────────────────────────────
 
-	/// <summary>The player can only be hurt on a spacewalk (ship weapons can't reach you inside).</summary>
-	protected override bool CanBeDamaged( GameObject attacker ) => IsEva;
+	// The damage rule is CharacterBase's: on a spacewalk anything hurts you; inside, only hand weapons fired aboard the same ship.
+
+	/// <summary>At the helm you're hidden and seated: shots pass you by.</summary>
+	public override bool CanBeShot => IsOnFoot && Health > 0f;
 
 	protected override void OnDamaged( float amount, GameObject attacker )
 	{
@@ -346,11 +348,37 @@ public class PlayerCharacter : CharacterBase
 		}
 	}
 
-	/// <summary>The held hotbar item's left-click action. For now: the Hand Miner beam, on a spacewalk.</summary>
+	// ───────────────────────────── Hand weapons ─────────────────────────────
+
+	/// <summary>The selected hotbar item, if it's a gun.</summary>
+	public override ItemDefinition HeldWeapon => Player?.Inventory?.ActiveItem?.Item is ItemDefinition i && i.IsHandWeapon ? i : null;
+
+	protected override bool TakeRound( ItemDefinition ammo ) => Player?.Inventory?.Remove( ammo, 1 ) == true;
+
+	public override int RoundsLeft( ItemDefinition ammo ) => Player?.Inventory?.Count( ammo ) ?? 0;
+
+	TimeSince _sinceDryToast = 999f;
+
+	protected override void OnDryFire( ItemDefinition gun )
+	{
+		Scene.Camera?.AddShake( amplitude: 0.6f, frequency: 40f, duration: 0.05f );
+		if ( _sinceDryToast > 1.5f ) { _sinceDryToast = 0f; Toast.Warn( $"*click* - no {gun.AmmoItem?.DisplayName ?? "ammo"}" ); }
+	}
+
+	/// <summary>The held hotbar item's left-click action: a gun fires (inside or on a spacewalk), the Hand Miner
+	/// beams asteroids on a spacewalk.</summary>
 	void UseHeldItem( float dt )
 	{
 		AimedMineable = null;
 		var inv = Player?.Inventory;
+
+		// Guns: the pistol fires once per click, the rifle while held. Scripted use (tests) clicks as fast as the gun allows.
+		if ( HeldWeapon is ItemDefinition gun && inv?.IsOpen != true && AimPoint() is Vector3 gunAim )
+		{
+			bool trigger = ScriptedUse || (gun.Automatic ? Input.Down( "Attack1" ) : Input.Pressed( "Attack1" ));
+			if ( trigger ) FireHandWeapon( gunAim );
+		}
+
 		bool holdingMiner = inv?.ActiveItem?.Item == Items.HandMiner;
 		bool firing = holdingMiner && IsEva && inv?.IsOpen != true && (ScriptedUse || Input.Down( "Attack1" ));
 
