@@ -70,11 +70,11 @@ The feel we're after is Forager: squeeze everything out of the resources around 
 
 | Where | Makes | From |
 |---|---|---|
-| Build mode | Smeltery | 15 Rock |
-| Build mode | Crafting Station | 20 Rock + 10 Metal |
-| Smeltery | 1 Fuel | 2 Rock |
-| Smeltery | 1 Metal | 3 Rock |
-| Crafting Station | Mining Laser | 10 Metal + 5 Fuel |
+| Build mode | Smeltery | 5 Rock |
+| Build mode | Crafting Station | 5 Metal |
+| Smeltery | 1 Fuel | 1 Rock |
+| Smeltery | 1 Metal | 2 Rock |
+| Crafting Station | Mining Laser | 5 Metal |
 | Crafting Station | Pulse Laser | 30 Metal + 10 Fuel |
 | Crafting Station | Gatling Cannon | 35 Metal + 5 Fuel |
 | Crafting Station | Heavy Missile Launcher | 45 Metal + 15 Fuel |

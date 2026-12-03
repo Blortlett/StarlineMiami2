@@ -7,9 +7,10 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 1. You spawn **on foot in a Fighter with an empty fuel tank** and a **Hand Miner** in hotbar slot 1.
 2. Walk to the **airlock** at the back of the ship (E) to go on a **spacewalk**. You're tethered to your ship.
 3. Hold left click on an asteroid to mine **Rock** into your inventory. Mineable asteroids are the tinted ones on your level; the darker ones below are background.
-4. Back inside (E at the airlock), press **B** and place a **Smeltery** (15 Rock). E opens it: turn Rock into **Fuel** (2:1) and **Metal** (3:1).
+4. Back inside (E at the airlock), press **B** and place a **Smeltery** (5 Rock). E opens it: turn Rock into **Fuel** (1 Rock each) and **Metal** (2 Rock each).
 5. Open the inventory (**Tab**) and drag Fuel into the ship's **FUEL** slot. Take the **helm** (E at the nose) and fly.
-6. Build a **Crafting Station** (20 Rock + 10 Metal), craft a **Mining Laser** (10 Metal + 5 Fuel), and drag it into a **Fire 1** slot. Mine from the ship at about 5× the hand rate. Weapons and ammo cost much more.
+6. Build a **Crafting Station** (5 Metal), craft a **Mining Laser** (5 Metal), and drag it into a **Fire 1** slot. Mine from the ship at about 5× the hand rate. Weapons and ammo cost much more.
+6b. **NPC ships arrive 30 s after you first power up** (take the helm with fuel in the tank). Until then you have the sector to yourself. They appear about 9,000 units away and fly in. Set by `NpcArrival` on the Game Manager (`Delay`, `ArrivalDistance`).
 7. Fly to the **trade station** (about 16,000 units from spawn), park near it, spacewalk to its airlock and go in. Sell to the trader for **credits**.
 8. **If you die** (ship destroyed, or killed on a spacewalk):
    - the ship is gone for good;
@@ -59,6 +60,7 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 | `build_craft.cs` | Placement rules, smelting, crafting, declines (too expensive), remove with refund |
 | `ship_equipment.cs` | Stranded with no thrust → refuel → fly; mining laser 13 Rock in 3 s (about 5× the hand miner); ammo use |
 | `death_respawn.cs` | Both ways to die: ship lost, cargo scattered, respawn with only the starter kit |
+| `npc_arrival.cs` | NPCs hidden until power-up (helm + fuel), then arrive after the delay |
 | `trade_station.cs` | Park, board, sell (50 CR), leave (tethered to your own ship), return |
 
 ## Known gaps and honest notes

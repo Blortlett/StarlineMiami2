@@ -1,1 +1,1 @@
-{"DisplayName": "Mining Laser", "Station": "CraftingStation", "Description": null, "Inputs": [{"Item": "items/metal.item", "Count": 10}, {"Item": "items/fuel.item", "Count": 5}], "Output": "items/mining_laser.item", "OutputCount": 1}
+{"DisplayName": "Mining Laser", "Station": "CraftingStation", "Description": null, "Inputs": [{"Item": "items/metal.item", "Count": 5}], "Output": "items/mining_laser.item", "OutputCount": 1}

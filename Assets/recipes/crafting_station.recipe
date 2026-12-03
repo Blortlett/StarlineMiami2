@@ -1,1 +1,1 @@
-{"DisplayName": "Crafting Station", "Station": "Build", "Description": "Crafts ship modules and ammo.", "Inputs": [{"Item": "items/rock.item", "Count": 20}, {"Item": "items/metal.item", "Count": 10}], "PlaceablePrefab": "prefabs/placeables/crafting_station.prefab", "Footprint": "60,44"}
+{"DisplayName": "Crafting Station", "Station": "Build", "Description": "Crafts ship modules and ammo.", "Inputs": [{"Item": "items/metal.item", "Count": 5}], "PlaceablePrefab": "prefabs/placeables/crafting_station.prefab", "Footprint": "60,44"}

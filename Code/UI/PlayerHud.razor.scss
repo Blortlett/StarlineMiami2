@@ -36,7 +36,7 @@ PlayerHud {
 
 .bag {
 	flex-wrap: wrap;
-	width: 376px; /* 6 slots + gaps */
+	width: 392px; /* 6 slots (56 + 2px border) + 5 gaps + padding - always 6 columns */
 }
 
 .hotbar { flex-direction: row; }
@@ -167,3 +167,16 @@ ItemIcon {
 }
 
 .side .credits-line { font-weight: 800; color: #ffd54a; font-size: 18px; }
+
+/* The floating icon and tooltip must never catch the mouse - the release has to land on the slot underneath. */
+.drag-icon, .drag-icon *, .tooltip, .tooltip * { pointer-events: none; }
+
+.slot.held { opacity: 0.45; border-style: dashed; }
+
+.catcher {
+	position: absolute;
+	top: 0; left: 0; right: 0; bottom: 0;
+	pointer-events: all;
+}
+/* The slot itself takes the press/release, not the icon text inside it. */
+.slot * { pointer-events: none; }

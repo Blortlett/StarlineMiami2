@@ -1,1 +1,1 @@
-{"DisplayName": "Metal", "Station": "Smeltery", "Description": null, "Inputs": [{"Item": "items/rock.item", "Count": 3}], "Output": "items/metal.item", "OutputCount": 1}
+{"DisplayName": "Metal", "Station": "Smeltery", "Description": null, "Inputs": [{"Item": "items/rock.item", "Count": 2}], "Output": "items/metal.item", "OutputCount": 1}

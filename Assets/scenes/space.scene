@@ -313,6 +313,21 @@
             "prefab": "prefabs/player.prefab"
           },
           "SpawnRadius": 0
+        },
+        {
+          "__type": "SpaceBox.NpcArrival",
+          "__guid": "281ae0a9-6cac-447c-8418-c1b915176c2d",
+          "__enabled": true,
+          "Flags": 0,
+          "ArrivalDistance": 9000,
+          "ArrivalMessage": "Unknown ships incoming",
+          "Delay": 30,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
         }
       ],
       "Children": []

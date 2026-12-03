@@ -127,6 +127,15 @@ public class ShipLoadout : Component
 		return true;
 	}
 
+	/// <summary>Move a module between two of this ship's slots (swapping if both are filled).</summary>
+	public void SwapSlots( Hardpoint a, Hardpoint b )
+	{
+		if ( a is null || b is null || a == b ) return;
+		(a.Equipped, b.Equipped) = (b.Equipped, a.Equipped);
+		a.Apply(); b.Apply();
+		Changed();
+	}
+
 	public bool LoadFuelFromInventory( PlayerInventory inv, int slot )
 	{
 		var stack = inv.Slots[slot];

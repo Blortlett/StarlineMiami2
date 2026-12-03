@@ -25,6 +25,12 @@
 
 	@if ( Inv is not null )
 	{
+		@if ( Held is not null )
+		{
+			@* Click anywhere that isn't a slot to put the held item back. Sits behind the panels. *@
+			<div class="catcher" onmousedown=@(() => Held = null)></div>
+		}
+
 		<div class="bottom">
 			@if ( Inv.IsOpen && ShipSlots is not null )
 			{
@@ -40,13 +46,9 @@
 								<div class="row">
 									@foreach ( var hp in slots )
 									{
-										var h = hp;
-										<div class="slot @(DragOverShip == h ? "over" : "")"
-											onmousedown=@(() => BeginDragShip( h ))
-											onmouseup=@(() => DropOnShip( h ))
-											onmouseover=@(() => DragOverShip = h)
-											onmouseout=@(() => { if ( DragOverShip == h ) DragOverShip = null; })>
-											@if ( h.Equipped is ItemDefinition eq ) { <ItemIcon Item=@eq Count=@(1) /> }
+										var r = new SlotRef( SlotKind.Weapon, -1, hp );
+										<div class="slot @SlotClass( r )" onmousedown=@(() => SlotDown( r )) onmouseup=@(() => SlotUp( r )) onmouseover=@(() => Over = r) onmouseout=@(() => { if ( Over == r ) Over = null; })>
+											@if ( hp.Equipped is ItemDefinition eq && Held != r ) { <ItemIcon Item=@eq Count=@(1) /> }
 										</div>
 									}
 								</div>
@@ -55,12 +57,9 @@
 						<div class="group">
 							<div class="label">FUEL</div>
 							<div class="row">
-								<div class="slot fuel @(DragOverFuel ? "over" : "")"
-									onmousedown=@(() => BeginDragFuel())
-									onmouseup=@(() => DropOnFuel())
-									onmouseover=@(() => DragOverFuel = true)
-									onmouseout=@(() => DragOverFuel = false)>
-									@if ( ShipSlots.FuelCount > 0 ) { <ItemIcon Item=@Items.Fuel Count=@ShipSlots.FuelCount /> }
+								@{ var fr = new SlotRef( SlotKind.Fuel ); }
+								<div class="slot fuel @SlotClass( fr )" onmousedown=@(() => SlotDown( fr )) onmouseup=@(() => SlotUp( fr )) onmouseover=@(() => Over = fr) onmouseout=@(() => { if ( Over == fr ) Over = null; })>
+									@if ( ShipSlots.FuelCount > 0 && Held != fr ) { <ItemIcon Item=@Items.Fuel Count=@ShipSlots.FuelCount /> }
 								</div>
 							</div>
 						</div>
@@ -73,13 +72,9 @@
 				<div class="bag panel">
 					@for ( int i = PlayerInventory.HotbarSize; i < PlayerInventory.TotalSlots; i++ )
 					{
-						var idx = i;
-						<div class="slot @(DragOver == idx ? "over" : "")"
-							onmousedown=@(() => BeginDrag( idx ))
-							onmouseup=@(() => Drop( idx ))
-							onmouseover=@(() => DragOver = idx)
-							onmouseout=@(() => { if ( DragOver == idx ) DragOver = -1; })>
-							@if ( Inv.Slots[idx] is ItemStack s && DragFrom != idx ) { <ItemIcon Item=@s.Item Count=@s.Count /> }
+						var r = new SlotRef( SlotKind.Inventory, i );
+						<div class="slot @SlotClass( r )" onmousedown=@(() => SlotDown( r )) onmouseup=@(() => SlotUp( r )) onmouseover=@(() => Over = r) onmouseout=@(() => { if ( Over == r ) Over = null; })>
+							@if ( Inv.Slots[r.Index] is ItemStack st && Held != r ) { <ItemIcon Item=@st.Item Count=@st.Count /> }
 						</div>
 					}
 				</div>
@@ -90,13 +85,9 @@
 				<div class="hotbar panel">
 					@for ( int i = 0; i < PlayerInventory.HotbarSize; i++ )
 					{
-						var idx = i;
-						<div class="slot @(Inv.ActiveHotbar == idx ? "active" : "") @(DragOver == idx ? "over" : "")"
-							onmousedown=@(() => BeginDrag( idx ))
-							onmouseup=@(() => Drop( idx ))
-							onmouseover=@(() => DragOver = idx)
-							onmouseout=@(() => { if ( DragOver == idx ) DragOver = -1; })>
-							@if ( Inv.Slots[idx] is ItemStack s && DragFrom != idx ) { <ItemIcon Item=@s.Item Count=@s.Count /> }
+						var r = new SlotRef( SlotKind.Inventory, i );
+						<div class="slot @(Inv.ActiveHotbar == i ? "active" : "") @SlotClass( r )" onmousedown=@(() => SlotDown( r )) onmouseup=@(() => SlotUp( r )) onmouseover=@(() => Over = r) onmouseout=@(() => { if ( Over == r ) Over = null; })>
+							@if ( Inv.Slots[r.Index] is ItemStack st && Held != r ) { <ItemIcon Item=@st.Item Count=@st.Count /> }
 						</div>
 					}
 				</div>
@@ -210,65 +201,89 @@
 	/// <summary>The ship whose equipment shows in the inventory: your current ship, while you're aboard it.</summary>
 	ShipLoadout ShipSlots => PlayerPilot.Local is PlayerPilot p && !p.IsDead && p.IsAboardShip && p.CurrentShip is Ship s && s.IsValid() ? s.GetComponent<ShipLoadout>() : null;
 
-	// ── drag state
-	int DragFrom = -1;
-	int DragOver = -1;
-	Hardpoint DragFromShip;
-	Hardpoint DragOverShip;
-	bool DragFromFuel, DragOverFuel;
+	// ── Moving items: drag (press on a slot, release on another) or click (click a slot to pick it up,
+	//    click another to put it down). Click anything else to cancel. Uses only the UI's own mouse
+	//    events - the game's Attack input isn't reported while the mouse is over UI.
 
-	ItemDefinition DraggedItem => DragFrom >= 0 ? Inv?.Slots[DragFrom]?.Item : DragFromShip?.Equipped ?? (DragFromFuel && ShipSlots?.FuelCount > 0 ? Items.Fuel : null);
-	int DraggedCount => DragFrom >= 0 ? Inv?.Slots[DragFrom]?.Count ?? 0 : DragFromFuel ? ShipSlots?.FuelCount ?? 0 : 1;
-	ItemDefinition Hovered => DragOver >= 0 ? Inv?.Slots[DragOver]?.Item : DragOverShip?.Equipped;
+	public enum SlotKind { Inventory, Weapon, Fuel }
+	public record SlotRef( SlotKind Kind, int Index = -1, Hardpoint Hardpoint = null );
+
+	/// <summary>The slot whose item is being moved (picked up), if any.</summary>
+	public SlotRef Held { get; private set; }
+	SlotRef Over;
+
+	string SlotClass( SlotRef r ) => (Over == r ? "over " : "") + (Held == r ? "held" : "");
+
+	ItemDefinition ItemIn( SlotRef r ) => r?.Kind switch
+	{
+		SlotKind.Inventory => Inv?.Slots[r.Index]?.Item,
+		SlotKind.Weapon => r.Hardpoint?.Equipped,
+		SlotKind.Fuel => ShipSlots?.FuelCount > 0 ? Items.Fuel : null,
+		_ => null,
+	};
+
+	int CountIn( SlotRef r ) => r?.Kind switch
+	{
+		SlotKind.Inventory => Inv?.Slots[r.Index]?.Count ?? 0,
+		SlotKind.Fuel => ShipSlots?.FuelCount ?? 0,
+		_ => 1,
+	};
+
+	ItemDefinition DraggedItem => ItemIn( Held );
+	int DraggedCount => CountIn( Held );
+	ItemDefinition Hovered => ItemIn( Over );
 
 	Vector2 MousePanel => Mouse.Position * Panel.ScaleFromScreen;
 
-	void ClearDrag() { DragFrom = -1; DragFromShip = null; DragFromFuel = false; }
+	/// <summary>Mouse pressed on a slot: pick up its item, or put down the held one here.</summary>
+	public void SlotDown( SlotRef slot )
+	{
+		if ( Inv?.IsOpen != true ) return;
+		if ( Held is null ) { if ( ItemIn( slot ) is not null ) Held = slot; return; }
+		Place( slot );
+	}
+
+	/// <summary>Mouse released on a slot: if it's a different slot from where the drag started, drop there.</summary>
+	public void SlotUp( SlotRef slot )
+	{
+		if ( Held is null || Held == slot ) return; // same slot = it was a click; keep holding
+		Place( slot );
+	}
+
+	void Place( SlotRef to )
+	{
+		var from = Held;
+		Held = null;
+		if ( from is null || to is null || from == to ) return;
+		var ship = ShipSlots;
+
+		switch ( from.Kind, to.Kind )
+		{
+			case (SlotKind.Inventory, SlotKind.Inventory): Inv.Move( from.Index, to.Index ); break;
+			case (SlotKind.Inventory, SlotKind.Weapon): ship?.EquipFromInventory( to.Hardpoint, Inv, from.Index ); break;
+			case (SlotKind.Inventory, SlotKind.Fuel): ship?.LoadFuelFromInventory( Inv, from.Index ); break;
+			case (SlotKind.Weapon, SlotKind.Inventory): ship?.Unequip( from.Hardpoint, Inv, to.Index ); break;
+			case (SlotKind.Weapon, SlotKind.Weapon): ship?.SwapSlots( from.Hardpoint, to.Hardpoint ); break;
+			case (SlotKind.Fuel, SlotKind.Inventory): ship?.UnloadFuel( Inv, to.Index ); break;
+		}
+	}
 
 	IEnumerable<ItemDefinition> Sellable() => Inv.Slots.Where( x => x?.Item is not null && x.Item.SellPrice > 0 ).Select( x => x.Item ).Distinct();
 
 	string Cost( RecipeDefinition r ) => string.Join( "  ", r.Inputs.Where( i => i.Item is not null )
 		.Select( i => $"{i.Count} {i.Item.DisplayName} ({Inv.Count( i.Item )})" ) );
 
-	void BeginDrag( int slot ) { if ( Inv?.IsOpen == true && Inv.Slots[slot] is not null ) { ClearDrag(); DragFrom = slot; } }
-	void BeginDragShip( Hardpoint hp ) { if ( Inv?.IsOpen == true && hp.Equipped is not null ) { ClearDrag(); DragFromShip = hp; } }
-	void BeginDragFuel() { if ( Inv?.IsOpen == true && ShipSlots?.FuelCount > 0 ) { ClearDrag(); DragFromFuel = true; } }
-
-	/// <summary>Dropped on an inventory/hotbar slot.</summary>
-	void Drop( int slot )
-	{
-		if ( DragFrom >= 0 ) Inv.Move( DragFrom, slot );
-		else if ( DragFromShip is not null ) ShipSlots?.Unequip( DragFromShip, Inv, slot );
-		else if ( DragFromFuel ) ShipSlots?.UnloadFuel( Inv, slot );
-		ClearDrag();
-	}
-
-	void DropOnShip( Hardpoint hp )
-	{
-		if ( DragFrom >= 0 ) ShipSlots?.EquipFromInventory( hp, Inv, DragFrom );
-		ClearDrag();
-	}
-
-	void DropOnFuel()
-	{
-		if ( DragFrom >= 0 ) ShipSlots?.LoadFuelFromInventory( Inv, DragFrom );
-		ClearDrag();
-	}
-
 	protected override void OnUpdate()
 	{
-		// Released the mouse outside any slot: cancel the drag.
-		if ( !Input.Down( "Attack1" ) && !Mouse.Active ) { }
-		if ( (DragFrom >= 0 || DragFromShip is not null || DragFromFuel) && !Input.Down( "Attack1" ) && !Input.Pressed( "Attack1" ) && !Input.Released( "Attack1" ) )
-			ClearDrag();
-		if ( Inv is not null && !Inv.IsOpen ) ClearDrag();
+		// Closing the inventory (or the ship panel going away) drops whatever was held back where it was.
+		if ( Held is not null && (Inv?.IsOpen != true || (Held.Kind != SlotKind.Inventory && ShipSlots is null)) ) Held = null;
 	}
 
 	protected override int BuildHash()
 	{
-		var hash = HashCode.Combine( Inv?.Version, Inv?.IsOpen, Inv?.ActiveHotbar, OnFoot, Toast.Version, DragFrom, DragOver, DragFromShip );
+		var hash = HashCode.Combine( Inv?.Version, Inv?.IsOpen, Inv?.ActiveHotbar, OnFoot, Toast.Version, Held, Over );
 		hash = HashCode.Combine( hash, PlayerPilot.Local?.IsDead, PlayerPilot.Local?.RespawnIn.CeilToInt() );
-		hash = HashCode.Combine( hash, DragOverShip, DragFromFuel, DragOverFuel, ShipSlots?.Version, ShipSlots, Character?.Health.CeilToInt(), Inv?.Credits );
+		hash = HashCode.Combine( hash, ShipSlots?.Version, ShipSlots?.FuelCount, ShipSlots, Character?.Health.CeilToInt(), Inv?.Credits );
 		hash = HashCode.Combine( hash, Character?.IsEva, (int)((Character?.TetherStrain ?? 0) * 5), Character?.AimedMineable, Character?.AimedMineable?.Remaining );
 		if ( Character?.AimedMineable is not null ) hash = HashCode.Combine( hash, Mouse.Position );
 		hash = HashCode.Combine( hash, Character?.Build?.IsActive, Character?.Build?.Selected, Character?.Build?.Blocked, Character?.OpenBench, Character?.OpenTrader );

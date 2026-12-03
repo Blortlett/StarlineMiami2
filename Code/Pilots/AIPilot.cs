@@ -70,6 +70,16 @@ public class AIPilot : ShipPilot
 	Vector3 _wanderPoint;
 	TimeSince _sinceWanderPick = 999f;
 
+	/// <summary>
+	/// An AI always flies the ship it sits on. If that ship has no pilot (e.g. it was disabled before the
+	/// AI's first start and only enabled later), take the controls.
+	/// </summary>
+	protected override void OnFixedUpdate()
+	{
+		if ( IsProxy || Ship.IsValid() ) return;
+		if ( GetComponent<Ship>( true ) is Ship own && !own.Pilot.IsValid() ) Possess( own );
+	}
+
 	protected override void OnPossessed( Ship ship )
 	{
 		if ( !ship.IsValid() ) return;
