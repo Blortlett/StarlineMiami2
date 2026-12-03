@@ -165,19 +165,26 @@ The code is written for multiplayer. It has had one two-player test (host plus o
 - **Spawning:** `SpaceGameManager` spawns the player prefab locally when offline. When hosting, `INetworkListener.OnActive` spawns one per connection, owned by that connection. Ship swaps call `NetworkSpawn(Connection.Local)`.
 - **Station start on clients:** the host sets `PlayerPilot.StartStation` before spawning a pilot, but that property isn't networked. The owner's `OnStart` fills it from `SpaceGameManager.StationStartFor(Scene)`, which each machine works out from its own copy of the scene.
 - **Local only:** the background (`AsteroidField`, `Starfield`, `Backdrop`) is generated on each client from a seed and is never networked.
+- **Characters on other machines:** a character's owner simulates it and publishes what a proxy needs to draw it: `NetVelocity` (interpolated), `NetHeldWeapon` (item resource path), and the body's visibility, pose and tint (`NetBodyShown`, `NetBodyRotation`, `NetBodyTint`). `IsEva` and `IsOnFoot` are `[Sync]` too. A proxy runs `CharacterBase.ProxyUpdate`: it finds the `Body` that came with the network spawn, works out `Ship`/`Interior` from its parent (so the shooter's hit test sees remote players and NPCs aboard), and animates from the synced values.
+- **Hand-weapon shots:** the shooter works out the hit and damage (`HandWeapon.Fire`, no effects), then `CharacterBase.ShotEffects` (`[Rpc.Broadcast]`) plays the recoil, tracer and impact on every machine. Inside a ship the points are sent in the ship's frame.
 - **Host-only scene components:** objects saved in the scene (not network-spawned) are never proxies, so `IsProxy` is false on every client. A scene component that must run only on the host checks `Networking.IsHost` too (`NpcSpawner.IsSimulator`).
 
 ### Two-player test (2026-12-04)
 
-`network_start_hosting`, then `network_spawn_instance` (a second `sbox.exe` that joins as a client), with checks run on the host through `run_csharp`. The client can't be driven through `sbox-cli` (it isn't started with `-mcp`), so only what replicates to the host and the client's log (`<engine>/logs/sbox.log`) can be checked.
+`network_start_hosting`, then a client instance (see [workflow.md](workflow.md#multiplayer-testing) for one that `sbox-cli` can script), with checks run through `run_csharp` on both sides.
 - **Works:** joining (about 17 s), both players on foot in the station plaza, one set of NPCs, client-owned objects replicating their motion to the host, no exceptions on either side.
-- **Fixed in this test:** every joining client spawned its own set of NPCs, and joining clients started in a new Fighter at the world origin instead of at the station.
+- **Fixed in this test:**
+  - Every joining client spawned its own set of NPCs.
+  - Joining clients started in a new Fighter at the world origin instead of at the station.
+  - Other players' and NPCs' characters didn't animate or show their held gun on other machines.
+  - Hand-weapon shots were drawn only on the shooter's machine.
+- **Broken, planned:** a client can't fly a ship it didn't spawn, because the host owns it. See [plan-multiplayer.md](plan-multiplayer.md).
 - **Open:**
   - Both players spawn on the same spot in the plaza.
-  - The client logs 41 `ERROR_FILEOPEN` errors for compiled `.item`, `.recipe` and NPC prefab files (`items/*.item_c`, `recipes/*.recipe_c`, `prefabs/npcs/police.prefab_c`). Not yet known whether inventory and crafting break on the client, or whether this only happens with editor-spawned instances.
+  - The client logs 41 `ERROR_FILEOPEN` errors for compiled `.item`, `.recipe` and NPC prefab files (`items/*.item_c`, `recipes/*.recipe_c`, `prefabs/npcs/police.prefab_c`). Items still resolve on the client (it loads `items/rifle.item` for a held gun), so these look harmless. Watch for them if items go missing.
   - Walking, flying, docking, combat, mining and boarding haven't been tested from the client's side.
 
-Likely work for the multiplayer pass:
+Likely work for the multiplayer pass (the full plan is [plan-multiplayer.md](plan-multiplayer.md)):
 - NPC ships are spawned and simulated by the host (`NpcSpawner` and jobs skip proxies). After a host migration the new host's `NpcSpawner` starts with empty lists and would likely spawn a fresh set; untested.
 - Asteroids that can be pushed around currently drift apart between clients.
 - Ship swapping needs testing on a client.

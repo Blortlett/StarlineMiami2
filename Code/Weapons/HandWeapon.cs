@@ -36,7 +36,8 @@ public static class HandWeapon
 	public readonly record struct Shot( Vector3 From, Vector3 To, CharacterBase Victim, bool Blocked );
 
 	/// <summary>Fire one shot from <paramref name="shooter"/> toward <paramref name="aim"/> (world space), with the
-	/// gun's spread, range and damage. Draws the tracer and applies the damage. No ammo or rate checks here.</summary>
+	/// gun's spread, range and damage. Applies the damage; no effects (the caller broadcasts them, see
+	/// <see cref="CharacterBase.FireHandWeapon"/>) and no ammo or rate checks.</summary>
 	public static Shot Fire( CharacterBase shooter, ItemDefinition gun, Vector3 aim )
 	{
 		var dirWorld = (aim - shooter.WorldPosition).WithZ( 0 );
@@ -47,12 +48,7 @@ public static class HandWeapon
 			? Inside( shooter, gun, dirWorld, spread )
 			: Outside( shooter, gun, dirWorld, spread );
 
-		if ( shot.Victim.IsValid() )
-		{
-			shot.Victim.ApplyDamage( shooter.HandWeaponDamage( gun ), shooter.GameObject );
-			Effects.Impact( shooter.Scene, shot.To, new Color( 1f, 0.3f, 0.25f ), 14f );
-		}
-		else if ( shot.Blocked ) Effects.Impact( shooter.Scene, shot.To, gun.TracerColor, 10f );
+		if ( shot.Victim.IsValid() ) shot.Victim.ApplyDamage( shooter.HandWeaponDamage( gun ), shooter.GameObject );
 
 		return shot;
 	}
@@ -78,11 +74,9 @@ public static class HandWeapon
 		}
 		if ( victim is not null ) end = from + (clip.End - from) * bestT;
 
-		// Tracer in world space, parented to the ship so it rides along with it.
 		float z = interior.FloorHeight + ShotHeight;
 		var a = ship.WorldTransform.PointToWorld( new Vector3( from.x, from.y, z ) );
 		var b = ship.WorldTransform.PointToWorld( new Vector3( end.x, end.y, z ) );
-		Effects.Tracer( shooter.Scene, a, b, gun.TracerColor, parent: ship.GameObject );
 		return new Shot( a, b, victim, victim is null && clip.Hit );
 	}
 
@@ -107,7 +101,6 @@ public static class HandWeapon
 		}
 		if ( victim is not null ) end = from + (end - from) * bestT;
 
-		Effects.Tracer( shooter.Scene, from, end, gun.TracerColor );
 		return new Shot( from, end, victim, victim is null && tr.Hit );
 	}
 

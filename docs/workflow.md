@@ -48,6 +48,18 @@ They take over your ship while they run, so don't run them while someone is play
 & "C:\Program Files (x86)\Steam\steamapps\common\sbox\bin\managed\sbox-cli.exe" --call run_csharp '{\"path\":\"C:/Users/John/source/repos/SpaceBox/spacebox/Tools/tests/walkable_ship.cs\"}'
 ```
 
+### Multiplayer testing
+
+`network_start_hosting` puts the editor into play mode as the host. `network_spawn_instance` launches a client, but that client can't be scripted. For one you can drive, launch it yourself with `-mcp` (the same arguments `network_spawn_instance` uses, read from its process):
+
+```powershell
+& "C:\Program Files (x86)\Steam\steamapps\common\sbox\sbox.exe" -joinlocal +net_local_port 55333 +instanceid 1 -sw -w 1280 -h 720 -mcp
+```
+
+Once `network_status` on the host shows it connected, `sbox-cli --connect <client pid> --call run_csharp ...` runs scripts inside the client. `PlayerCharacter.Local` is the client's own character there, and the host's character is a proxy. Run a host script and a client script at the same time (one in the background) to check what replicates. The client logs to `<engine>/logs/sbox.log`.
+
+Both instances share one PC, and the unfocused one is capped by `fps_max_inactive`. Judge frame rate on two PCs.
+
 ### Editing code
 1. Save the `.cs` / `.razor` file. The editor compiles and hot-reloads it.
 2. Wait until `editor_status` shows `IsCompiling: false`, then check `LastCompileSucceeded`.

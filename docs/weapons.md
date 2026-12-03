@@ -86,7 +86,7 @@ Guns you carry, used on foot inside ships and on spacewalks. They're **items** (
 - **Bolts hit characters only.** Hand weapons never damage ships or asteroids.
 - **Who can be hurt where** (`CharacterBase.CanBeDamaged`): on a spacewalk, anything hurts you (ship weapons too). Inside a ship, only a hand weapon fired by a character aboard **that same ship** (the attacker passed to `ApplyDamage` is the shooter). Ship weapons still can't reach anyone inside.
 - **NPC characters** (`NpcCharacter`, 60 health) carry a pistol and 12 rounds and drop both as pickups when killed: inside a ship they lie on the floor (parented to the ship) and you collect them by walking over them. In M4 they have no brain and just stand there; the boarding captain (M5) builds on them.
-- **Multiplayer:** firing is one method (`FireHandWeapon`) so it can become a host RPC; tracers are local. Untested with more than one player.
+- **Multiplayer:** the shooter works out hits and damage, then a broadcast RPC (`CharacterBase.ShotEffects`) shows the recoil, tracer and impact on every machine. Firing is one method (`FireHandWeapon`) so it can become a host-validated request later.
 
 ## Damage, death and respawn
 

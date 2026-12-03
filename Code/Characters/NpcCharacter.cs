@@ -109,7 +109,7 @@ public partial class NpcCharacter : CharacterBase
 
 	protected override void OnUpdate()
 	{
-		if ( IsProxy ) return;
+		if ( IsProxy ) { ProxyUpdate(); return; }
 
 		if ( IsDead )
 		{

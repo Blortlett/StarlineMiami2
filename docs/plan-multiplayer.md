@@ -1,0 +1,88 @@
+# Multiplayer plan
+
+Status: **assessment and plan, not started** (2026-12-04). The held-weapon, animation and shot-visibility fixes from the same session are done (see [architecture.md](architecture.md#networking)).
+
+## Should we build client prediction and server reconciliation?
+
+**Not now, and probably not ever for SpaceBox.** Here's why.
+
+### How s&box networking works
+
+s&box networking is **owner-authoritative**, not server-authoritative:
+- Every networked object has an owner (a connection). The owner simulates it: it runs `OnUpdate`/`OnFixedUpdate` with `IsProxy == false`.
+- Everyone else gets a proxy. The proxy receives the owner's transform (interpolated) and `[Sync]` properties.
+- RPCs (`[Rpc.Broadcast]`, `[Rpc.Owner]`, `[Rpc.Host]`) carry events and requests.
+- There's no built-in input-command pipeline, rollback or reconciliation. Facepunch's own games build on ownership.
+
+Client prediction exists to hide the round-trip when the **server** moves your character from your inputs. In s&box your own machine already moves your character, so input applies on the same frame with zero latency. Prediction would solve a problem the engine doesn't have.
+
+### What was measured (2026-12-04)
+
+A host plus a scriptable client (see [workflow.md](workflow.md#multiplayer-testing)). The client walked its own character for 2 s:
+- **Average speed:** 240 u/s, exactly `MaxSpeed`.
+- **Snap-backs:** none. Nothing on the network fights the client's own movement.
+- **Frame rate:** about 60 fps (a background window is capped by `fps_max_inactive`), with uneven frame times of 3–35 ms and GC pauses. Two copies of the game on one PC make each other worse.
+
+### Causes of the bad client feel
+
+| Problem | Cause | Fix |
+|---|---|---|
+| **A client can't fly a ship it didn't spawn** | Dock ships (and every host-spawned ship) are owned by the host. When a client takes the helm, the client's copy is a proxy, so `Ship.OnFixedUpdate` skips it. The host's copy has no pilot, because `Possess` and `ClaimHomeShip` ran only on the client. The claim and rename never reach the host either. | Phase 1 (ownership) |
+| Low or uneven client frame rate when testing on one PC | Two instances share one CPU and GPU, and the unfocused one is capped. GC pauses add to it. | Test across two PCs; profile GC (`perf_memory`) later |
+| Inventory, asteroids and pickups differ per machine | Run locally on each client, not networked | Phase 2 (host-validated actions) |
+
+## The recommended model
+
+**Owner-authoritative movement, host-authoritative economy.**
+- **You own your body and the ship you fly:** zero input lag, no prediction needed.
+- **The host owns the world:** NPCs, asteroids, pickups, docks, quests and the economy.
+- **Players request changes:** a player asks the host to change shared state (`[Rpc.Host]`), and the host validates and applies them.
+- **Shooting favours the shooter:** the shooter detects hits on what they see, and the victim's owner applies the damage (as now).
+
+The trade-off is cheating: a modified client could teleport or speed-hack its own body. For co-op or PvE with friends, that's the right trade. For public PvP, add host-side sanity checks (Phase 4) rather than full prediction.
+
+## Phases
+
+### Phase 1: ship ownership (fixes the client flying problem)
+1. Spawn ships with `OwnerTransfer.Request` (dock ships, NPC ships) or `Takeover`.
+   - Taking the helm asks the host: an `[Rpc.Host]` request.
+   - The host checks the ship is free (no other pilot, unclaimed or yours) and calls `AssignOwnership(caller)`.
+   - The client possesses the ship once it owns it.
+2. Make `Ship` react when ownership changes (`IGameObjectNetworkEvents` / checking `IsProxy` each tick). Today `Body.MotionEnabled` is set once in `OnStart` (`Ship.cs:183`). A ship whose owner changes must switch its rigidbody between simulated and kinematic, and hand over its velocity.
+3. Move the claim to the host: `ClaimHomeShip` becomes a host-validated request.
+   - Home ship, name and `RespawnAfterDeath` are `[Sync]`, or are set by the host.
+   - Losing the claim when a player disconnects: `SetOrphanedMode` → host, and the ship becomes unclaimed again (or is despawned).
+4. Leaving the helm keeps ownership (cruise control runs on the owner). Give the ship back to the host when its owner leaves the game.
+5. **Test:** a client claims a dock ship, flies it, docks it, leaves the helm and walks off. The host sees all of it. Two clients race for one ship, and only one gets it.
+
+### Phase 2: host-validated actions (the economy)
+The code already funnels these through single methods ([meta-game.md](meta-game.md)), so each becomes an `[Rpc.Host]` request plus a synced result:
+- **Inventory:** each player's inventory stays player-owned for display. Moves, crafts, trades, sells, quest rewards and pickups are requests the host validates.
+- **Asteroids:** owned by the host, with depletion synced (`[Sync]` amount, or a host broadcast). Mining is a request.
+- **Pickups:** the host decides who got it (first request wins) and destroys it everywhere.
+- **Cargo holds and boarding loot:** the same pattern as pickups.
+- **Wanted:** the host already keeps it; check the RPC paths with a client attacker.
+
+### Phase 3: how others look (proxy feel)
+- Proxies are interpolated by default, which puts them about 100 ms in the past. Fine for walking.
+- **Fast ships:** if hits on another player's ship feel unfair, sync velocity and extrapolate visually, or lead the hit test by ping. Measure first.
+- **Elevators:** check `HorizontalElevator` with a client rider. Each machine moves its own riders against its own copy of the platform.
+
+### Phase 4: only if there's public PvP
+- **Host sanity checks:** reject a teleport or a speed over `SprintSpeed`/ship max, a fire rate over the gun's interval, or a shot range over `Range`.
+- These are cheap and need no prediction.
+
+## If prediction is ever really needed
+
+You'd need it only if the host must own every player's movement (competitive PvP with strong anti-cheat). Know the cost first:
+- **Control:** the host owns all player bodies and ships. Clients send input structs (`ShipInput` is already one) with sequence numbers.
+- **Simulation:**
+  - The host simulates the authoritative state and returns it (`SyncFlags.FromHost`).
+  - The client simulates the same inputs at once, keeps a history, and replays from the host's state when it disagrees.
+- **Ships are the hard part.** They're `Rigidbody` physics, and s&box can't rewind and re-step a single body. Ships would need their own deterministic kinematic integrator.
+- **Walking would be easy:** `WalkLocal` is already nearly a pure function of (state, input, dt).
+- **Estimated cost:** weeks, with constant tuning of corrections, for latency the owner model doesn't have.
+
+To keep that door open cheaply:
+- Keep movement as functions of state, input and dt (`WalkLocal`, the ship's `ApplyThrust`/`ApplyRotation` from a `ShipInput`).
+- Don't read input deep inside simulation code.

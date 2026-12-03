@@ -42,7 +42,7 @@ public abstract class CharacterBase : Component
 	public ShipInterior Interior { get; protected set; }
 
 	/// <summary>Outside a ship, floating free in world space (the player on a spacewalk, or an NPC placed in space).</summary>
-	public bool IsEva { get; protected set; }
+	[Sync] public bool IsEva { get; protected set; }
 
 	/// <summary>Velocity relative to the ship, in ship-local XY (inside).</summary>
 	public Vector2 LocalVelocity { get; protected set; }
@@ -120,13 +120,20 @@ public abstract class CharacterBase : Component
 		return Vector2.Dot( facing, dirLocal.Normal ) >= MathF.Cos( degrees.DegreeToRadian() );
 	}
 
-	/// <summary>Feed the citizen animator this frame's movement and facing.</summary>
+	/// <summary>Feed the citizen animator this frame's movement and facing. The owner calls it from its update and
+	/// publishes what other machines need (<see cref="NetVelocity"/>, <see cref="NetHeldWeapon"/>); on a proxy
+	/// <see cref="ProxyUpdate"/> calls it with those synced values.</summary>
 	protected void Animate()
 	{
 		if ( !Anim.IsValid() ) return;
 
 		// Inside: movement relative to the ship (so standing still on a flying ship looks still).
-		var vel = WorldVelocity;
+		var vel = IsProxy ? NetVelocity : WorldVelocity;
+		if ( !IsProxy )
+		{
+			NetVelocity = vel;
+			NetHeldWeapon = HeldWeapon?.ResourcePath;
+		}
 		Anim.WithVelocity( vel );
 		Anim.WithWishVelocity( vel );
 		Anim.IsGrounded = !IsEva;
@@ -134,17 +141,90 @@ public abstract class CharacterBase : Component
 		UpdateHeld();
 	}
 
+	// ───────────────────────────── Network ─────────────────────────────
+	// The owner simulates a character; every other machine has a proxy that only draws it. The body and its animator
+	// come along with the network spawn, but the C# state that drives them (inventory, ship, velocity) doesn't, so the
+	// owner publishes what a proxy needs to draw it and the proxy animates itself from that.
+
+	/// <summary>World-space walk velocity (what the animator gets), published by the owner for proxies.</summary>
+	[Sync( SyncFlags.Interpolate )] public Vector3 NetVelocity { get; set; }
+
+	/// <summary>Resource path of the hand weapon in this character's hand (null = none), published by the owner.</summary>
+	[Sync] public string NetHeldWeapon { get; set; }
+
+	/// <summary>The body's visibility, pose (a corpse lies flat) and tint, published by the owner.</summary>
+	[Sync] public bool NetBodyShown { get; set; } = true;
+	[Sync] public Rotation NetBodyRotation { get; set; } = Rotation.Identity;
+	[Sync] public Color NetBodyTint { get; set; } = Color.White;
+
+	string _netHeldPath;
+	ItemDefinition _netHeld;
+
+	/// <summary>The weapon to show in the hand: our own <see cref="HeldWeapon"/>, or on a proxy the synced one.</summary>
+	ItemDefinition ShownWeapon
+	{
+		get
+		{
+			if ( !IsProxy ) return HeldWeapon;
+			if ( _netHeldPath != NetHeldWeapon )
+			{
+				_netHeldPath = NetHeldWeapon;
+				_netHeld = string.IsNullOrEmpty( NetHeldWeapon ) ? null : ResourceLibrary.Get<ItemDefinition>( NetHeldWeapon );
+			}
+			return _netHeld;
+		}
+	}
+
+	protected override void OnFixedUpdate()
+	{
+		if ( IsProxy || !Body.IsValid() ) return;
+		NetBodyShown = Body.Enabled;
+		NetBodyRotation = Body.LocalRotation;
+		if ( Body.GetComponent<SkinnedModelRenderer>( true ) is SkinnedModelRenderer r ) NetBodyTint = r.Tint;
+	}
+
+	GameObject _proxyParent;
+
+	/// <summary>A proxy's whole update: find the body that came with the network spawn, work out the ship from our
+	/// parent (so hand-weapon hits and damage rules see it aboard), apply the owner's body state and animate.</summary>
+	protected void ProxyUpdate()
+	{
+		if ( !Anim.IsValid() )
+		{
+			Body = GameObject.Children.FirstOrDefault( c => c.Name == "Body" );
+			Anim = Body?.GetComponent<CitizenAnimationHelper>( true );
+			if ( !Anim.IsValid() ) return;
+		}
+
+		if ( GameObject.Parent != _proxyParent )
+		{
+			_proxyParent = GameObject.Parent;
+			if ( !IsEva )
+			{
+				Ship = _proxyParent?.GetComponentInParent<Ship>( true );
+				Interior = Ship?.GetComponentInChildren<ShipInterior>();
+			}
+		}
+
+		Body.Enabled = NetBodyShown;
+		Body.LocalRotation = NetBodyRotation;
+		if ( Anim.Target is SkinnedModelRenderer r ) r.Tint = NetBodyTint;
+		if ( NetBodyShown ) Animate();
+	}
+
+	// ───────────────────────────── Held weapon ─────────────────────────────
+
 	ItemDefinition _shownHeld;
 	GameObject _heldModel;
 
 	/// <summary>The model in the character's hand right now (for tests / tuning), or null.</summary>
 	public GameObject HeldModelObject => _heldModel;
 
-	/// <summary>Hold pose and hand model for <see cref="HeldWeapon"/>: the citizen's own pistol/rifle animations
+	/// <summary>Hold pose and hand model for <see cref="ShownWeapon"/>: the citizen's own pistol/rifle animations
 	/// (pose, aim, fire, reload) come from its hold type; the gun model rides the hold_R hand attachment.</summary>
 	void UpdateHeld()
 	{
-		var gun = HeldWeapon;
+		var gun = ShownWeapon;
 		Anim.HoldType = gun?.HoldType ?? CitizenAnimationHelper.HoldTypes.None;
 		Anim.Handedness = gun?.Handedness ?? CitizenAnimationHelper.Hand.Both;
 		if ( gun == _shownHeld && (gun?.HeldModel is null || _heldModel.IsValid()) ) return;
@@ -246,9 +326,35 @@ public abstract class CharacterBase : Component
 		}
 
 		ShotsFired++;
-		Anim?.Target?.Set( "b_attack", true );   // the hold type's fire animation (recoil)
-		HandWeapon.Fire( this, gun, aim );
+		var shot = HandWeapon.Fire( this, gun, aim );
+
+		// Everyone sees the shot. Inside a ship it's sent in the ship's own frame, so it lines up with each machine's copy of the ship.
+		var ship = !IsEva && Ship.IsValid() ? Ship.GameObject : null;
+		var from = ship is null ? shot.From : ship.WorldTransform.PointToLocal( shot.From );
+		var to = ship is null ? shot.To : ship.WorldTransform.PointToLocal( shot.To );
+		var impact = shot.Victim.IsValid() ? ShotImpact.Flesh : shot.Blocked ? ShotImpact.Wall : ShotImpact.None;
+		ShotEffects( ship, ship is not null, from, to, gun.TracerColor, impact );
 		return ShotResult.Fired;
+	}
+
+	public enum ShotImpact { None, Wall, Flesh }
+
+	/// <summary>A hand-weapon shot's visuals on every machine: the recoil animation, the tracer and the impact.
+	/// <paramref name="inShip"/>: the points are local to <paramref name="ship"/> and the tracer rides along with it.</summary>
+	[Rpc.Broadcast]
+	void ShotEffects( GameObject ship, bool inShip, Vector3 from, Vector3 to, Color color, ShotImpact impact )
+	{
+		if ( inShip && !ship.IsValid() ) return;   // that ship doesn't exist here
+		Anim?.Target?.Set( "b_attack", true );   // the hold type's fire animation (recoil)
+
+		if ( inShip )
+		{
+			from = ship.WorldTransform.PointToWorld( from );
+			to = ship.WorldTransform.PointToWorld( to );
+		}
+		Effects.Tracer( Scene, from, to, color, parent: inShip ? ship : null );
+		if ( impact == ShotImpact.Flesh ) Effects.Impact( Scene, to, new Color( 1f, 0.3f, 0.25f ), 14f );
+		else if ( impact == ShotImpact.Wall ) Effects.Impact( Scene, to, color, 10f );
 	}
 
 	/// <summary>Damage one shot of <paramref name="gun"/> does when this character fires it. Default: the gun's own

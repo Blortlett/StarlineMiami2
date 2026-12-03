@@ -30,7 +30,7 @@ public class PlayerCharacter : CharacterBase
 
 	public PlayerPilot Player { get; private set; }
 
-	public bool IsOnFoot { get; private set; } = true;
+	[Sync] public bool IsOnFoot { get; private set; } = true;
 
 	/// <summary>The interactable the HUD should prompt for (nearest usable one in range).</summary>
 	public Interactable Focus { get; private set; }
@@ -242,7 +242,8 @@ public class PlayerCharacter : CharacterBase
 
 	protected override void OnUpdate()
 	{
-		if ( IsProxy || !Ship.IsValid() || !Interior.IsValid() ) return;
+		if ( IsProxy ) { ProxyUpdate(); return; }
+		if ( !Ship.IsValid() || !Interior.IsValid() ) return;
 
 		if ( Body.IsValid() ) Body.Enabled = IsOnFoot && (IsEva || !Ship.IsDead);
 
