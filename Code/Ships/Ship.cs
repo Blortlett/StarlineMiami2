@@ -503,8 +503,18 @@ public class Ship : Component
 		}
 	}
 
+	TimeSince _sinceWeaponScan;
+
 	protected virtual void UpdateWeapons( in ShipInput input, float dt )
 	{
+		// Ships that were disabled when they first started (e.g. NPCs held back by NpcArrival) can miss
+		// their guns; if we have none, look again now and then.
+		if ( _weapons.Count == 0 && _sinceWeaponScan > 1f )
+		{
+			_sinceWeaponScan = 0f;
+			RefreshWeapons();
+		}
+
 		foreach ( var w in _weapons )
 		{
 			if ( !w.IsValid() || !w.Active ) continue;

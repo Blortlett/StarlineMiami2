@@ -1,1 +1,1 @@
-{"DisplayName": "Smeltery", "Station": "Build", "Description": "Processes Rock into Fuel and Metal.", "Inputs": [{"Item": "items/rock.item", "Count": 5}], "PlaceablePrefab": "prefabs/placeables/smeltery.prefab", "Footprint": "50,50"}
+{"DisplayName": "Smeltery", "Station": "Build", "Description": "Processes Rock into Fuel and Metal.", "SortOrder": 0, "Inputs": [{"Item": "items/rock.item", "Count": 5}], "PlaceablePrefab": "prefabs/placeables/smeltery.prefab", "Footprint": "50,50"}

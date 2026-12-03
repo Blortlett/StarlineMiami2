@@ -35,6 +35,7 @@ var ais = scene.GetAllComponents<SpaceBox.AIPilot>().ToList();
 var startDist = ais.ToDictionary( a => a, a => a.WorldPosition.WithZ( 0 ).Distance( ship.WorldPosition.WithZ( 0 ) ) );
 var fired = new System.Collections.Generic.HashSet<string>();
 float maxSpeed = 0;
+int maxBolts = 0; // trigger pulled isn't enough: the guns must actually be collected and shooting
 var t0 = Time.Now;
 while ( Time.Now - t0 < 12f )
 {
@@ -43,6 +44,7 @@ while ( Time.Now - t0 < 12f )
 		if ( a.Ship?.LastInput.FirePrimary == true ) fired.Add( a.GameObject.Name );
 		maxSpeed = MathF.Max( maxSpeed, a.Ship?.Speed ?? 0 );
 	}
+	maxBolts = Math.Max( maxBolts, pilot.Scene.GetAllComponents<SpaceBox.Projectile>().Count() );
 	await Task.Delay( 50 );
 }
 r["12 s after arriving"] = ais.Select( a => new
@@ -53,7 +55,9 @@ r["12 s after arriving"] = ais.Select( a => new
 	DistanceStart = MathF.Round( startDist[a] ),
 	DistanceNow = MathF.Round( a.WorldPosition.WithZ( 0 ).Distance( ship.WorldPosition.WithZ( 0 ) ) ),
 	Fired = fired.Contains( a.GameObject.Name ),
+	Weapons = a.Ship?.Weapons.Count ?? 0,
 } ).ToList();
+r["most bolts in flight (player isn't firing)"] = maxBolts;
 r["fastest NPC speed seen"] = MathF.Round( maxSpeed );
 
 pilot.LeaveHelm();

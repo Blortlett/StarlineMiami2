@@ -25,6 +25,7 @@ ITEMS = {
     "heavy_missile_launcher": ("Heavy Missile Launcher", "ShipModule", 1, "HML", "0.95,0.42,0.3,1", 120, "HeavyMissileLauncher", "items/heavy_missile.item", "Homing missiles with splash damage. Uses Heavy Missiles."),
 }
 
+# Listed in the order they appear at their station (SortOrder = position in this dict).
 # key: (DisplayName, Station, inputs {item: n}, output item or None, output count, placeable prefab, footprint "x,y", description)
 RECIPES = {
     "smeltery": ("Smeltery", "Build", {"rock": 5}, None, 0, "prefabs/placeables/smeltery.prefab", "50,50", "Processes Rock into Fuel and Metal."),
@@ -32,10 +33,10 @@ RECIPES = {
     "smelt_fuel": ("Fuel", "Smeltery", {"rock": 1}, "fuel", 1, None, None, None),
     "smelt_metal": ("Metal", "Smeltery", {"rock": 2}, "metal", 1, None, None, None),
     "craft_mining_laser": ("Mining Laser", "CraftingStation", {"metal": 5}, "mining_laser", 1, None, None, None),
-    "craft_pulse_laser": ("Pulse Laser", "CraftingStation", {"metal": 30, "fuel": 10}, "pulse_laser", 1, None, None, None),
-    "craft_gatling_cannon": ("Gatling Cannon", "CraftingStation", {"metal": 35, "fuel": 5}, "gatling_cannon", 1, None, None, None),
-    "craft_heavy_missile_launcher": ("Heavy Missile Launcher", "CraftingStation", {"metal": 45, "fuel": 15}, "heavy_missile_launcher", 1, None, None, None),
+    "craft_pulse_laser": ("Pulse Laser", "CraftingStation", {"metal": 20}, "pulse_laser", 1, None, None, None),
+    "craft_gatling_cannon": ("Gatling Cannon", "CraftingStation", {"metal": 30}, "gatling_cannon", 1, None, None, None),
     "craft_gatling_rounds": ("Gatling Rounds", "CraftingStation", {"metal": 3}, "gatling_rounds", 50, None, None, None),
+    "craft_heavy_missile_launcher": ("Heavy Missile Launcher", "CraftingStation", {"metal": 40, "fuel": 10}, "heavy_missile_launcher", 1, None, None, None),
     "craft_heavy_missiles": ("Heavy Missiles", "CraftingStation", {"metal": 3, "fuel": 2}, "heavy_missile", 2, None, None, None),
 }
 
@@ -65,8 +66,8 @@ if not only or "items" in only:
         upsert(f"items/{key}.item", "item", d)
 
 if not only or "recipes" in only:
-    for key, (name, station, inputs, out, n, prefab, footprint, desc) in RECIPES.items():
-        d = {"DisplayName": name, "Station": station, "Description": desc,
+    for order, (key, (name, station, inputs, out, n, prefab, footprint, desc)) in enumerate(RECIPES.items()):
+        d = {"DisplayName": name, "Station": station, "Description": desc, "SortOrder": order,
              "Inputs": [{"Item": f"items/{i}.item", "Count": c} for i, c in inputs.items()]}
         if out: d["Output"] = f"items/{out}.item"; d["OutputCount"] = n
         if prefab: d["PlaceablePrefab"] = prefab; d["Footprint"] = footprint

@@ -1,1 +1,1 @@
-{"DisplayName": "Heavy Missile Launcher", "Station": "CraftingStation", "Description": null, "Inputs": [{"Item": "items/metal.item", "Count": 45}, {"Item": "items/fuel.item", "Count": 15}], "Output": "items/heavy_missile_launcher.item", "OutputCount": 1}
+{"DisplayName": "Heavy Missile Launcher", "Station": "CraftingStation", "Description": null, "SortOrder": 8, "Inputs": [{"Item": "items/metal.item", "Count": 40}, {"Item": "items/fuel.item", "Count": 10}], "Output": "items/heavy_missile_launcher.item", "OutputCount": 1}

@@ -1,1 +1,1 @@
-{"DisplayName": "Fuel", "Station": "Smeltery", "Description": null, "Inputs": [{"Item": "items/rock.item", "Count": 1}], "Output": "items/fuel.item", "OutputCount": 1}
+{"DisplayName": "Fuel", "Station": "Smeltery", "Description": null, "SortOrder": 2, "Inputs": [{"Item": "items/rock.item", "Count": 1}], "Output": "items/fuel.item", "OutputCount": 1}

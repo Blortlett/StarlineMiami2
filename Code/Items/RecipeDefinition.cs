@@ -22,6 +22,8 @@ public class RecipeDefinition : GameResource
 	[Property, TextArea] public string Description { get; set; }
 	[Property] public CraftStation Station { get; set; } = CraftStation.CraftingStation;
 	[Property] public List<ItemAmount> Inputs { get; set; } = new();
+	/// <summary>Position in its station's list (lowest first).</summary>
+	[Property] public int SortOrder { get; set; }
 
 	[Property, Group( "Output" )] public ItemDefinition Output { get; set; }
 	[Property, Group( "Output" )] public int OutputCount { get; set; } = 1;
@@ -32,7 +34,7 @@ public class RecipeDefinition : GameResource
 	[Property, Group( "Build" )] public Vector2 Footprint { get; set; } = new( 60, 60 );
 
 	public static IEnumerable<RecipeDefinition> For( CraftStation station ) =>
-		ResourceLibrary.GetAll<RecipeDefinition>().Where( r => r.Station == station ).OrderBy( r => r.ResourcePath );
+		ResourceLibrary.GetAll<RecipeDefinition>().Where( r => r.Station == station ).OrderBy( r => r.SortOrder ).ThenBy( r => r.ResourcePath );
 
 	public IEnumerable<ItemAmount> OutputAmounts => Output is null ? Enumerable.Empty<ItemAmount>() : new[] { new ItemAmount { Item = Output, Count = OutputCount } };
 

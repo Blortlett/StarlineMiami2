@@ -1,1 +1,1 @@
-{"DisplayName": "Heavy Missiles", "Station": "CraftingStation", "Description": null, "Inputs": [{"Item": "items/metal.item", "Count": 3}, {"Item": "items/fuel.item", "Count": 2}], "Output": "items/heavy_missile.item", "OutputCount": 2}
+{"DisplayName": "Heavy Missiles", "Station": "CraftingStation", "Description": null, "SortOrder": 9, "Inputs": [{"Item": "items/metal.item", "Count": 3}, {"Item": "items/fuel.item", "Count": 2}], "Output": "items/heavy_missile.item", "OutputCount": 2}

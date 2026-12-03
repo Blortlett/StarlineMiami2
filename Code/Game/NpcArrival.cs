@@ -73,7 +73,10 @@ public class NpcArrival : Component
 			go.Enabled = true;
 			// Hand the ship to its AI explicitly - don't rely on component start order after re-enabling.
 			if ( go.Components.Get<AIPilot>( true ) is AIPilot ai && go.Components.Get<Ship>( true ) is Ship ship )
+			{
 				ai.Possess( ship );
+				ship.RefreshWeapons(); // they were disabled when the ship first started, so collect their guns now
+			}
 		}
 
 		if ( !string.IsNullOrEmpty( ArrivalMessage ) ) Toast.Warn( ArrivalMessage );

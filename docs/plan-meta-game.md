@@ -75,11 +75,13 @@ The feel we're after is Forager: squeeze everything out of the resources around 
 | Smeltery | 1 Fuel | 1 Rock |
 | Smeltery | 1 Metal | 2 Rock |
 | Crafting Station | Mining Laser | 5 Metal |
-| Crafting Station | Pulse Laser | 30 Metal + 10 Fuel |
-| Crafting Station | Gatling Cannon | 35 Metal + 5 Fuel |
-| Crafting Station | Heavy Missile Launcher | 45 Metal + 15 Fuel |
+| Crafting Station | Pulse Laser | 20 Metal |
+| Crafting Station | Gatling Cannon | 30 Metal |
 | Crafting Station | 50 Gatling Rounds | 3 Metal |
+| Crafting Station | Heavy Missile Launcher | 40 Metal + 10 Fuel |
 | Crafting Station | 2 Heavy Missiles | 3 Metal + 2 Fuel |
+
+Rows are in the order each station lists them (`RecipeDefinition.SortOrder`, set by `Tools/setup_items.py`).
 
 ### Rates
 
