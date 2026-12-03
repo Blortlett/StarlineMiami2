@@ -121,35 +121,45 @@ public class BuildMode : Component
 		return true;
 	}
 
+	/// <summary>How far from the character (ship-local) a piece may be placed; the host checks it too.</summary>
+	public const float MaxReach = 600f;
+
+	/// <summary>Place the selected piece here: the spot is checked on this machine (<see cref="CanPlace"/>), the host checks
+	/// you're aboard and pays for it (<see cref="PlayerInventory.RequestBuild"/>) and spawns it for everyone.</summary>
 	void TryPlace( ShipInterior interior )
 	{
 		if ( Selected is null ) return;
 		if ( !CanPlace ) { Toast.Warn( Blocked ?? "Can't place that here" ); return; }
+		Character.Player.Inventory?.RequestBuild( interior.Ship.GameObject, Selected.ResourcePath, _pos, _yaw );
+	}
 
-		var inv = Character.Player.Inventory;
-		if ( !inv.Exchange( Selected.Inputs, null ) ) { Toast.Warn( "Not enough materials" ); return; }
-
-		var prefab = string.IsNullOrEmpty( Selected.PlaceablePrefab ) ? null : GameObject.GetPrefab( Selected.PlaceablePrefab );
-		var go = prefab is not null ? prefab.Clone() : new GameObject( true, Selected.DisplayName );
+	/// <summary>Host side: make a placed piece in <paramref name="interior"/> at ship-local <paramref name="pos"/>, network-spawned
+	/// (owned by the host). Its walls join the interior on every machine (<see cref="PlacedPiece"/>).</summary>
+	public static GameObject SpawnPiece( ShipInterior interior, RecipeDefinition recipe, Vector2 pos, float yaw )
+	{
+		var prefab = string.IsNullOrEmpty( recipe.PlaceablePrefab ) ? null : GameObject.GetPrefab( recipe.PlaceablePrefab );
+		var go = prefab is not null ? prefab.Clone() : new GameObject( true, recipe.DisplayName );
 		go.SetParent( interior.GameObject, false );
-		go.LocalPosition = new Vector3( _pos.x, _pos.y, interior.FloorHeight );
-		go.LocalRotation = Rotation.FromYaw( _yaw );
-		go.Name = Selected.DisplayName;
+		go.LocalPosition = new Vector3( pos.x, pos.y, interior.FloorHeight );
+		go.LocalRotation = Rotation.FromYaw( yaw );
+		go.Name = recipe.DisplayName;
 
 		var piece = go.GetComponent<PlacedPiece>() ?? go.Components.Create<PlacedPiece>();
-		piece.Recipe = Selected;
-		piece.Footprint = Selected.Footprint;
+		piece.Recipe = recipe;
+		piece.Footprint = recipe.Footprint;
 		if ( go.GetComponent<InteriorBox>() is null )
 		{
 			var box = go.Components.Create<InteriorBox>();
 			box.Kind = InteriorBox.BoxKind.Wall;
-			box.Size = new Vector3( Selected.Footprint.x, Selected.Footprint.y, 80 );
+			box.Size = new Vector3( recipe.Footprint.x, recipe.Footprint.y, 80 );
 		}
 
+		if ( Networking.IsActive ) go.NetworkSpawn();
 		interior.RequestRebuild();
-		Toast.Show( $"Built {Selected.DisplayName}" );
+		return go;
 	}
 
+	/// <summary>Remove the piece under the cursor, for a refund (<see cref="PlayerInventory.RequestRemovePiece"/>).</summary>
 	void TryRemove( ShipInterior interior )
 	{
 		var hit = interior.GetComponentsInChildren<PlacedPiece>().FirstOrDefault( p =>
@@ -159,15 +169,8 @@ public class BuildMode : Component
 			return MathF.Abs( _pos.x - rel.Position.x ) <= sz.x * 0.5f && MathF.Abs( _pos.y - rel.Position.y ) <= sz.y * 0.5f;
 		} );
 		if ( hit is null ) return;
-
-		var inv = Character.Player.Inventory;
-		var refund = hit.Recipe?.Inputs ?? new List<ItemAmount>();
-		if ( !inv.Exchange( null, refund ) ) { Toast.Warn( "Inventory full - empty some space to remove this" ); return; }
-
 		if ( Character.OpenBench.IsValid() && Character.OpenBench.GameObject == hit.GameObject ) Character.OpenBench = null;
-		hit.GameObject.Destroy();
-		interior.RequestRebuild();
-		Toast.Show( $"Removed {hit.Recipe?.DisplayName} (materials refunded)" );
+		Character.Player.Inventory?.RequestRemovePiece( hit.GameObject );
 	}
 
 	void UpdateGhost( Ship ship, ShipInterior interior, Vector2 size )

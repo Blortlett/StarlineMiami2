@@ -50,11 +50,10 @@ public class HeavyMissileLauncher : Weapon
 		var dir = Ship.IsValid() ? Ship.Forward : WorldRotation.Forward;
 		var shipVel = Ship.IsValid() ? Ship.Velocity : Vector3.Zero;
 		var aim = input.AimPoint ?? WorldPosition + dir * 7875f;
-		SpawnMissile( WorldPosition, dir * LaunchSpeed + shipVel, Damage * DamageScale, FindLockTarget( input.AimPoint ), aim );
+		Hardpoint?.BroadcastShot( WorldPosition, dir * LaunchSpeed + shipVel, Damage * DamageScale, FindLockTarget( input.AimPoint ), aim );
 	}
 
-	[Rpc.Broadcast]
-	void SpawnMissile( Vector3 position, Vector3 velocity, float damage, Ship target, Vector3 aimPoint )
+	public override void SpawnShot( Vector3 position, Vector3 velocity, float damage, Ship target, Vector3 aimPoint, bool authoritative )
 	{
 		Missile.Create( Scene, new Projectile.Settings
 		{
@@ -63,7 +62,7 @@ public class HeavyMissileLauncher : Weapon
 			Damage = damage,
 			Lifetime = Lifetime,
 			Shooter = Ship?.GameObject,
-			Authoritative = !IsProxy,
+			Authoritative = authoritative,
 			Color = new Color( 1f, 0.55f, 0.2f ),
 			Brightness = 2.5f,
 			Length = 131f,

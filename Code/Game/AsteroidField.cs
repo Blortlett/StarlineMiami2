@@ -44,6 +44,87 @@ public class AsteroidField : Component
 
 	readonly List<(GameObject go, Rotation spin)> _spinners = new();
 
+	// ───────────────────────────── Mining over the network ─────────────────────────────
+	// The rocks are local objects made from the seed, so they're found by RockId. The RPCs are static: they find the field
+	// themselves, so they don't depend on this scene object being networked.
+
+	readonly List<Mineable> _rocks = new();
+	readonly Dictionary<int, float> _pendingMine = new();
+	TimeSince _sinceMineSent;
+	readonly Dictionary<Guid, RealTimeSince> _lastMineBy = new();
+
+	/// <summary>The fastest mining there is (the ship Mining Laser), Rock per second. Requests are capped to this.</summary>
+	public const float MaxMineRate = 6f;
+
+	/// <summary>How far from a rock's centre a player may mine it: Mining Laser range plus a rock's size plus slack for lag.</summary>
+	public const float MineReach = 4500f;
+
+	public Mineable RockById( int id ) => id >= 0 && id < _rocks.Count ? _rocks[id] : null;
+
+	static AsteroidField Find() => Game.ActiveScene?.GetAllComponents<AsteroidField>().FirstOrDefault();
+
+	/// <summary>Client: add to the amount we'll ask the host for (sent five times a second).</summary>
+	public void QueueMine( Mineable rock, float amount )
+	{
+		_pendingMine[rock.RockId] = _pendingMine.GetValueOrDefault( rock.RockId ) + amount;
+	}
+
+	protected override void OnUpdate()
+	{
+		if ( _pendingMine.Count > 0 && _sinceMineSent > 0.2f )
+		{
+			foreach ( var (id, amount) in _pendingMine ) RequestMine( id, amount );
+			_pendingMine.Clear();
+			_sinceMineSent = 0f;
+		}
+		UpdateSpinners();
+	}
+
+	/// <summary>Host: a player mined rock <paramref name="id"/>. The amount is capped by how long since their last
+	/// request at <see cref="MaxMineRate"/>, and they must be near it (on a spacewalk, or in a ship they own).</summary>
+	[Rpc.Host]
+	public static void RequestMine( int id, float amount )
+	{
+		var field = Find();
+		var rock = field?.RockById( id );
+		var who = Net.CallerId;
+		if ( rock is null || rock.IsDepleted || amount <= 0f ) return;
+
+		float elapsed = field._lastMineBy.TryGetValue( who, out var last ) ? MathF.Min( last, 1f ) : 0.25f;
+		field._lastMineBy[who] = 0f;
+		amount = MathF.Min( amount, MaxMineRate * MathF.Max( elapsed, 0.05f ) * 1.5f );
+
+		var scene = field.Scene;
+		var ch = Net.CharacterOf( scene, who );
+		bool near = (ch.IsValid() && ch.IsEva && Net.Distance2D( ch.WorldPosition, rock.WorldPosition ) < MineReach)
+			|| scene.GetAllComponents<Ship>().Any( s => !s.IsStatic && s.Network.OwnerId == who && Net.Distance2D( s.WorldPosition, rock.WorldPosition ) < MineReach );
+		if ( !near ) return;
+
+		if ( Net.InventoryOf( scene, who ) is PlayerInventory inv ) rock.Mine( amount, inv );
+	}
+
+	/// <summary>Host: tell everyone a rock's state (after mining, depletion or respawn).</summary>
+	public void Publish( Mineable rock )
+	{
+		if ( Networking.IsActive && Networking.IsHost && rock.RockId >= 0 )
+			RockState( rock.RockId, rock.Remaining, rock.IsDepleted, rock.WorldPosition );
+	}
+
+	/// <summary>Host: bring a player who just joined up to date with every rock that has changed.</summary>
+	public void SendStateTo( Connection connection )
+	{
+		using ( Rpc.FilterInclude( connection ) )
+			foreach ( var rock in _rocks.Where( r => r.IsValid() && r.Touched ) )
+				RockState( rock.RockId, rock.Remaining, rock.IsDepleted, rock.WorldPosition );
+	}
+
+	[Rpc.Broadcast]
+	static void RockState( int id, int remaining, bool depleted, Vector3 position )
+	{
+		if ( Net.IsAuthority ) return;
+		Find()?.RockById( id )?.ApplyState( remaining, depleted, position );
+	}
+
 	protected override void OnStart()
 	{
 		if ( Models.Count == 0 ) return;
@@ -120,6 +201,9 @@ public class AsteroidField : Component
 		renderer.Tint = MineableTint;
 
 		var m = go.Components.Create<Mineable>();
+		m.RockId = _rocks.Count;
+		m.Field = this;
+		_rocks.Add( m );
 		m.MaxAmount = Math.Max( 8, (int)(RockPerScale * scale * MathF.Max( 1f, model.Bounds.Size.x / 300f )) );
 		m.RespawnPosition = respawnAt;
 	}
@@ -170,7 +254,7 @@ public class AsteroidField : Component
 		MakeMineable( go, model, scale, () => RandomStarterPoint( Random.Shared, segment ) );
 	}
 
-	protected override void OnUpdate()
+	void UpdateSpinners()
 	{
 		foreach ( var (go, spin) in _spinners )
 		{

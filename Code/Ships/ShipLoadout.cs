@@ -16,7 +16,47 @@ public class Hardpoint : Component
 
 	public Weapon Weapon => GetComponent<Weapon>( true );
 
-	protected override void OnStart() => Apply();
+	/// <summary>What's mounted, as the host has it (an item resource path; "" = empty; null = not heard from the host yet).
+	/// Only the host changes what's fitted (<see cref="PlayerInventory.RequestEquip"/>); every machine mounts it.</summary>
+	[Sync( SyncFlags.FromHost )] public string NetEquipped { get; set; }
+
+	protected override void OnStart()
+	{
+		if ( Net.IsAuthority ) Publish();
+		Apply();
+	}
+
+	/// <summary>Mining beam state, published by the ship's owner (the weapon component itself is made separately on every
+	/// machine, so it can't carry synced state or RPCs; the hardpoint is the same component everywhere).</summary>
+	[Sync] public bool BeamOn { get; set; }
+	[Sync] public Vector3 BeamEnd { get; set; }
+
+	/// <summary>A shot from this hardpoint's weapon, on every machine: each spawns its own copy of the bolt or missile;
+	/// only the owner's copy deals damage. The host charges the round to the pilot's inventory here (the owner only
+	/// predicted it, see <see cref="ItemContainer.ConsumePredicted"/>).</summary>
+	[Rpc.Broadcast]
+	public void BroadcastShot( Vector3 position, Vector3 velocity, float damage, Ship target, Vector3 aimPoint )
+	{
+		var weapon = Weapon;
+		if ( weapon is null ) return;
+		if ( Net.IsAuthority && IsProxy && weapon.AmmoItem is ItemDefinition ammo && weapon.Ship?.Pilot is not AIPilot )
+			weapon.Ship?.OwnerInventory?.Remove( ammo, 1 );
+		weapon.SpawnShot( position, velocity, damage, target, aimPoint, authoritative: !IsProxy );
+	}
+
+	/// <summary>Host side: publish <see cref="Equipped"/> to everyone.</summary>
+	public void Publish()
+	{
+		if ( Networking.IsActive ) NetEquipped = Equipped?.ResourcePath ?? "";
+	}
+
+	protected override void OnUpdate()
+	{
+		if ( Net.IsAuthority || NetEquipped is null || NetEquipped == (Equipped?.ResourcePath ?? "") ) return;
+		Equipped = NetEquipped.Length == 0 ? null : ResourceLibrary.Get<ItemDefinition>( NetEquipped );
+		Apply();
+		GetComponentInParent<ShipLoadout>()?.OnHardpointsChanged();
+	}
 
 	/// <summary>Make the mounted weapon component match <see cref="Equipped"/>.</summary>
 	public void Apply()
@@ -42,7 +82,10 @@ public class Hardpoint : Component
 /// <summary>
 /// A ship's equipment: its hardpoints (weapon slots, grouped by fire group) and its fuel tank.
 /// The ship burns fuel every tick while someone is piloting it; empty = no thrust.
-/// Changes go through these methods (future host validation / saving), and bump <see cref="Version"/>.
+/// The host decides what's fitted and how much fuel went in (moving modules and fuel to and from your inventory are
+/// requests: <see cref="PlayerInventory.RequestEquip"/> and friends). Burning happens on the ship's owner, which flies
+/// it, so the tank is two numbers: <see cref="FuelLoaded"/> (host) minus <see cref="FuelBurned"/> (owner).
+/// Changes bump <see cref="Version"/>.
 /// </summary>
 [Title( "Ship Loadout" ), Category( "SpaceBox" ), Icon( "inventory_2" )]
 public class ShipLoadout : Component
@@ -55,7 +98,18 @@ public class ShipLoadout : Component
 	/// <summary>Ships that never use fuel (NPCs, stations).</summary>
 	[Property] public bool InfiniteFuel { get; set; } = false;
 
-	[Sync] public int FuelCount { get; set; }
+	/// <summary>Fuel ever put in minus fuel taken out, kept by the host (-1 = not set yet: use <see cref="StartingFuel"/>).</summary>
+	[Sync( SyncFlags.FromHost )] public int FuelLoaded { get; set; } = -1;
+
+	/// <summary>Fuel burned so far, counted by the ship's owner (it flies the ship).</summary>
+	[Sync] public int FuelBurned { get; set; }
+
+	/// <summary>Fuel in the tank. Setting it (host side, tests) sets <see cref="FuelLoaded"/>.</summary>
+	public int FuelCount
+	{
+		get => Math.Max( 0, (FuelLoaded < 0 ? Math.Min( StartingFuel, FuelCapacity ) : FuelLoaded) - FuelBurned );
+		set => FuelLoaded = value + FuelBurned;
+	}
 	public bool HasFuel => InfiniteFuel || FuelCount > 0 || _burnBank > 0f;
 
 	public Ship Ship => GetComponent<Ship>();
@@ -67,7 +121,14 @@ public class ShipLoadout : Component
 
 	protected override void OnStart()
 	{
-		if ( !IsProxy ) FuelCount = Math.Min( StartingFuel, FuelCapacity );
+		if ( Net.IsAuthority && FuelLoaded < 0 ) FuelLoaded = Math.Min( StartingFuel, FuelCapacity );
+	}
+
+	/// <summary>A hardpoint's fitting changed (on a client, from the host): refresh weapons and the HUD.</summary>
+	internal void OnHardpointsChanged()
+	{
+		Version++;
+		Ship?.RefreshWeapons();
 	}
 
 	/// <summary>Called by the ship each tick it's piloted. Returns false when out of fuel.</summary>
@@ -78,7 +139,7 @@ public class ShipLoadout : Component
 		while ( _burnBank < 0f )
 		{
 			if ( FuelCount <= 0 ) { _burnBank = 0f; return false; }
-			FuelCount--; _burnBank += 1f; Version++;
+			FuelBurned++; _burnBank += 1f; Version++;
 		}
 		return true;
 	}
@@ -88,9 +149,10 @@ public class ShipLoadout : Component
 	/// <summary>Drag from an inventory slot onto a hardpoint. Swaps with what's there (which needs room).</summary>
 	public bool EquipFromInventory( Hardpoint hp, PlayerInventory inv, int slot )
 	{
+		if ( !Net.IsAuthority ) return false;
 		var stack = inv.Slots[slot];
 		if ( stack?.Item is null ) return false;
-		if ( stack.Item.Kind != ItemKind.ShipModule ) { Toast.Warn( $"{stack.Item.DisplayName} isn't a ship module" ); return false; }
+		if ( stack.Item.Kind != ItemKind.ShipModule ) { inv.Notify( $"{stack.Item.DisplayName} isn't a ship module", true ); return false; }
 
 		var old = hp.Equipped;
 		// Take one module out of the stack (modules stack to 1, but be safe).
@@ -102,7 +164,7 @@ public class ShipLoadout : Component
 			// No room for the old module: undo.
 			inv.Remove( stack.Item, stack.Count - 1 );
 			inv.PutInSlot( slot, stack );
-			Toast.Warn( "Inventory full - make room to swap modules" );
+			inv.Notify( "Inventory full - make room to swap modules", true );
 			return false;
 		}
 
@@ -115,11 +177,12 @@ public class ShipLoadout : Component
 	/// <summary>Drag a mounted module back into the inventory (whole item). Declined if there's no room.</summary>
 	public bool Unequip( Hardpoint hp, PlayerInventory inv, int preferredSlot = -1 )
 	{
+		if ( !Net.IsAuthority ) return false;
 		if ( hp.Equipped is null ) return false;
 		bool ok = preferredSlot >= 0 && inv.Slots[preferredSlot] is null
 			? inv.PutInSlot( preferredSlot, new ItemStack( hp.Equipped, 1 ) )
 			: inv.TryAdd( hp.Equipped, 1 );
-		if ( !ok ) { Toast.Warn( "Inventory full - make room first" ); return false; }
+		if ( !ok ) { inv.Notify( "Inventory full - make room first", true ); return false; }
 
 		hp.Equipped = null;
 		hp.Apply();
@@ -130,6 +193,7 @@ public class ShipLoadout : Component
 	/// <summary>Move a module between two of this ship's slots (swapping if both are filled).</summary>
 	public void SwapSlots( Hardpoint a, Hardpoint b )
 	{
+		if ( !Net.IsAuthority ) return;
 		if ( a is null || b is null || a == b ) return;
 		(a.Equipped, b.Equipped) = (b.Equipped, a.Equipped);
 		a.Apply(); b.Apply();
@@ -138,10 +202,11 @@ public class ShipLoadout : Component
 
 	public bool LoadFuelFromInventory( PlayerInventory inv, int slot )
 	{
+		if ( !Net.IsAuthority ) return false;
 		var stack = inv.Slots[slot];
-		if ( stack?.Item != Items.Fuel ) { if ( stack is not null ) Toast.Warn( "Only Fuel goes in the fuel tank" ); return false; }
+		if ( stack?.Item != Items.Fuel ) { if ( stack is not null ) inv.Notify( "Only Fuel goes in the fuel tank", true ); return false; }
 		int n = Math.Min( stack.Count, FuelCapacity - FuelCount );
-		if ( n <= 0 ) { Toast.Warn( "Fuel tank is full" ); return false; }
+		if ( n <= 0 ) { inv.Notify( "Fuel tank is full", true ); return false; }
 		inv.TakeSlot( slot );
 		if ( stack.Count - n > 0 ) inv.PutInSlot( slot, new ItemStack( stack.Item, stack.Count - n ) );
 		FuelCount += n;
@@ -151,14 +216,25 @@ public class ShipLoadout : Component
 
 	public bool UnloadFuel( PlayerInventory inv, int preferredSlot = -1 )
 	{
+		if ( !Net.IsAuthority ) return false;
 		if ( FuelCount <= 0 ) return false;
 		int n = Math.Min( FuelCount, inv.SpaceFor( Items.Fuel ) );
-		if ( n <= 0 ) { Toast.Warn( "Inventory full - make room first" ); return false; }
+		if ( n <= 0 ) { inv.Notify( "Inventory full - make room first", true ); return false; }
 		if ( !(preferredSlot >= 0 && inv.Slots[preferredSlot] is null && inv.PutInSlot( preferredSlot, new ItemStack( Items.Fuel, n ) )) )
 			inv.Add( Items.Fuel, n );
 		FuelCount -= n;
 		Changed();
 		return true;
+	}
+
+	/// <summary>Host side: take every fitted module and all the fuel out (the ship's lost; they scatter).</summary>
+	public List<ItemStack> TakeAllItems()
+	{
+		var items = AllItems();
+		foreach ( var hp in Hardpoints.Where( h => h.Equipped is not null ) ) { hp.Equipped = null; hp.Apply(); }
+		FuelCount = 0;
+		Changed();
+		return items;
 	}
 
 	/// <summary>Everything this ship holds as items (for scattering on death).</summary>
@@ -169,8 +245,10 @@ public class ShipLoadout : Component
 		return list;
 	}
 
+	/// <summary>Host side: something changed. Publish the fittings and refresh.</summary>
 	void Changed()
 	{
+		foreach ( var hp in Hardpoints ) hp.Publish();
 		Version++;
 		Ship?.RefreshWeapons();
 	}

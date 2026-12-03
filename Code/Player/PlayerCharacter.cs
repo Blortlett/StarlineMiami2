@@ -176,7 +176,9 @@ public class PlayerCharacter : CharacterBase
 		if ( !interior.IsValid() ) return;
 		IsEva = false;
 		Ship = airlock.Ship; Interior = interior;
-		GameObject.SetParent( Ship.GameObject, false );
+		// Parent to the interior (a child of the ship at its origin, so local = ship-local), not the ship root: a client may
+		// only parent its networked character under a networked object it controls, and someone else's ship root is one.
+		GameObject.SetParent( Interior.GameObject, false );
 		PlaceAt( airlock.GameObject );
 		_tether?.Destroy(); _tether = null;
 		_beam?.Destroy(); _beam = null;
@@ -194,7 +196,7 @@ public class PlayerCharacter : CharacterBase
 		IsEva = false;
 		EvaVelocity = Vector3.Zero;
 		Ship = ship; Interior = interior;
-		GameObject.SetParent( ship.GameObject, false );
+		GameObject.SetParent( interior.GameObject, false );   // see EnterShip
 		_tether?.Destroy(); _tether = null;
 		_beam?.Destroy(); _beam = null;
 		_airlock = null;
@@ -426,7 +428,8 @@ public class PlayerCharacter : CharacterBase
 	/// <summary>The selected hotbar item, if it's a gun.</summary>
 	public override ItemDefinition HeldWeapon => Player?.Inventory?.ActiveItem?.Item is ItemDefinition i && i.IsHandWeapon ? i : null;
 
-	protected override bool TakeRound( ItemDefinition ammo ) => Player?.Inventory?.Remove( ammo, 1 ) == true;
+	/// <summary>A predicted round: the host takes the real one when the shot's broadcast reaches it (<see cref="CharacterBase.ShotEffects"/>).</summary>
+	protected override bool TakeRound( ItemDefinition ammo ) => Player?.Inventory?.ConsumePredicted( ammo, 1 ) == true;
 
 	public override int RoundsLeft( ItemDefinition ammo ) => Player?.Inventory?.Count( ammo ) ?? 0;
 

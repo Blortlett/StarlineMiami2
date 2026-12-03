@@ -176,7 +176,7 @@
 						<div class="row-head">
 							@if ( rr.Output is not null ) { <div class="icon"><ItemIcon Item=@rr.Output Count=@rr.OutputCount /></div> }
 							<div class="name">@rr.DisplayName</div>
-							<div class="craft" onclick=@(() => rr.TryCraft( Inv ))>CRAFT</div>
+							<div class="craft" onclick=@(() => Inv.RequestCraft( Character.OpenBench.GameObject, rr.ResourcePath ))>CRAFT</div>
 						</div>
 						<div class="cost">@Cost( rr )</div>
 					</div>
@@ -200,8 +200,8 @@
 							<div class="cost">@it.SellPrice CR each</div>
 						</div>
 						<div class="row-head">
-							<div class="craft" onclick=@(() => trader.Sell( Inv, it, 1 ))>SELL 1</div>
-							<div class="craft" onclick=@(() => trader.Sell( Inv, it, Inv.Count( it ) ))>SELL ALL (@(Inv.Count( it ) * it.SellPrice) CR)</div>
+							<div class="craft" onclick=@(() => Inv.RequestSell( trader.GameObject, it.ResourcePath, 1 ))>SELL 1</div>
+							<div class="craft" onclick=@(() => Inv.RequestSell( trader.GameObject, it.ResourcePath, Inv.Count( it ) ))>SELL ALL (@(Inv.Count( it ) * it.SellPrice) CR)</div>
 						</div>
 					</div>
 				}
@@ -269,7 +269,7 @@
 									</div>
 									@if ( Quests?.Current == sel )
 									{
-										<div class="qb-btn abandon" onclick=@(() => Quests.Abandon())>ABANDON</div>
+										<div class="qb-btn abandon" onclick=@(() => Quests.RequestAbandon())>ABANDON</div>
 									}
 									else if ( !sel.Available )
 									{
@@ -366,12 +366,8 @@
 		? c.Ship.GetComponentsInChildren<NpcCharacter>().FirstOrDefault( n => n.IsCaptain && !n.IsDead && n.State == NpcCharacter.CaptainState.Fighting )
 		: null;
 
-	void TakeAll( ShipCargo hold )
-	{
-		int moved = hold.TakeAllInto( Inv );
-		if ( moved > 0 ) Toast.Show( $"Took {moved} items" );
-		if ( !hold.IsEmpty ) Toast.Warn( "Your inventory is full" );
-	}
+	// Every change below is a request to the host (PlayerInventory.Request*); the slots update when its answer arrives.
+	void TakeAll( ShipCargo hold ) => Inv.RequestTakeAll( hold.GameObject );
 	public record SlotRef( SlotKind Kind, int Index = -1, Hardpoint Hardpoint = null );
 
 	/// <summary>The slot whose item is being moved (picked up), if any.</summary>
@@ -423,39 +419,23 @@
 		var from = Held;
 		Held = null;
 		if ( from is null || to is null || from == to ) return;
-		var ship = ShipSlots;
+		var ship = ShipSlots?.GameObject;
+		var hardpoints = ShipSlots?.Hardpoints.ToList();
+		int Hp( Hardpoint h ) => hardpoints?.IndexOf( h ) ?? -1;
+		var hold = Cargo?.GameObject;
 
 		switch ( from.Kind, to.Kind )
 		{
-			case (SlotKind.Inventory, SlotKind.Inventory): Inv.Move( from.Index, to.Index ); break;
-			case (SlotKind.Inventory, SlotKind.Weapon): ship?.EquipFromInventory( to.Hardpoint, Inv, from.Index ); break;
-			case (SlotKind.Inventory, SlotKind.Fuel): ship?.LoadFuelFromInventory( Inv, from.Index ); break;
-			case (SlotKind.Weapon, SlotKind.Inventory): ship?.Unequip( from.Hardpoint, Inv, to.Index ); break;
-			case (SlotKind.Weapon, SlotKind.Weapon): ship?.SwapSlots( from.Hardpoint, to.Hardpoint ); break;
-			case (SlotKind.Fuel, SlotKind.Inventory): ship?.UnloadFuel( Inv, to.Index ); break;
-			case (SlotKind.Cargo, SlotKind.Cargo): Cargo?.Move( from.Index, to.Index ); break;
-			case (SlotKind.Cargo, SlotKind.Inventory): if ( Cargo is ShipCargo c1 ) MoveBetween( c1, from.Index, Inv, to.Index ); break;
-			case (SlotKind.Inventory, SlotKind.Cargo): if ( Cargo is ShipCargo c2 ) MoveBetween( Inv, from.Index, c2, to.Index ); break;
+			case (SlotKind.Inventory, SlotKind.Inventory): Inv.RequestMove( from.Index, to.Index ); break;
+			case (SlotKind.Inventory, SlotKind.Weapon): if ( ship is not null ) Inv.RequestEquip( ship, Hp( to.Hardpoint ), from.Index ); break;
+			case (SlotKind.Inventory, SlotKind.Fuel): if ( ship is not null ) Inv.RequestLoadFuel( ship, from.Index ); break;
+			case (SlotKind.Weapon, SlotKind.Inventory): if ( ship is not null ) Inv.RequestUnequip( ship, Hp( from.Hardpoint ), to.Index ); break;
+			case (SlotKind.Weapon, SlotKind.Weapon): if ( ship is not null ) Inv.RequestSwapHardpoints( ship, Hp( from.Hardpoint ), Hp( to.Hardpoint ) ); break;
+			case (SlotKind.Fuel, SlotKind.Inventory): if ( ship is not null ) Inv.RequestUnloadFuel( ship, to.Index ); break;
+			case (SlotKind.Cargo, SlotKind.Cargo): if ( hold is not null ) Inv.RequestCargoMove( hold, from.Index, to.Index ); break;
+			case (SlotKind.Cargo, SlotKind.Inventory): if ( hold is not null ) Inv.RequestCargoTransfer( hold, false, from.Index, to.Index ); break;
+			case (SlotKind.Inventory, SlotKind.Cargo): if ( hold is not null ) Inv.RequestCargoTransfer( hold, true, from.Index, to.Index ); break;
 		}
-	}
-
-	/// <summary>Drag between two containers: into the slot dropped on if it's empty or the same item, else wherever it fits.</summary>
-	static void MoveBetween( ItemContainer a, int from, ItemContainer b, int to )
-	{
-		var st = a.Slots[from];
-		if ( st is null ) return;
-		var there = b.Slots[to];
-		if ( there is null || (there.Item == st.Item && there.Count < st.Item.MaxStack) )
-		{
-			int room = there is null ? st.Item.MaxStack : st.Item.MaxStack - there.Count;
-			int n = Math.Min( room, st.Count );
-			var moving = a.TakeSlot( from );
-			if ( moving is null ) return;
-			if ( n < moving.Count ) a.PutInSlot( from, new ItemStack( moving.Item, moving.Count - n ) );
-			if ( !b.PutInSlot( to, new ItemStack( moving.Item, n ) ) ) a.PutInSlot( from, new ItemStack( moving.Item, n ) );
-			return;
-		}
-		a.TransferSlot( from, b );
 	}
 
 	// ── Quest board and tracker.

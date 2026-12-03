@@ -20,8 +20,9 @@ public class MiningLaser : Weapon
 	[Property] public float ShipDamagePerSecond { get; set; } = 4f;
 	[Property] public Color BeamColor { get; set; } = new Color( 0.35f, 1f, 0.85f );
 
-	[Sync] public bool BeamOn { get; set; }
-	[Sync] public Vector3 BeamEnd { get; set; }
+	/// <summary>The beam, published through the hardpoint (see <see cref="Hardpoint.BeamOn"/>).</summary>
+	public bool BeamOn { get => Hardpoint?.BeamOn ?? false; set { if ( Hardpoint is Hardpoint h && h.BeamOn != value ) h.BeamOn = value; } }
+	public Vector3 BeamEnd { get => Hardpoint?.BeamEnd ?? default; set { if ( Hardpoint is Hardpoint h ) h.BeamEnd = value; } }
 
 	GameObject _beam;
 

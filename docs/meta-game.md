@@ -166,10 +166,7 @@ The numbers to tune in play, as of the M7 pass (2026-12-03). Code defaults apply
 - **Police shoot your parked ship while you're boarding:** their guns can't reach you inside a miner, so they shoot your empty home ship. If they destroy it, that counts as your death and also clears Wanted.
 - **`flight_metrics.cs` isn't in the regular run:** it needs the FlightSandbox start mode (a saved scene change).
 - **NPCs, boarding and Wanted aren't multiplayer-tested:** the host-authority shape is there, but all of it has only run with one player.
-- **Multiplayer isn't wired through yet:**
-  - All item changes funnel through `PlayerInventory` / `ShipLoadout` / recipe methods, so moving them behind host-validated RPCs is a local change, but today they run on the owning client.
-  - Asteroid depletion isn't synced between players (each client builds the field from the same seed).
-  - Pickups are local.
+- **Multiplayer:** item, credit, fitting, fuel, mining, pickup and quest changes run on the host, reached through requests (`PlayerInventory.Request*`). Calling a change method like `Add` directly on a client logs a warning and does nothing. Craft, sell, equip, build, death drop and quests are still untested from a client. See [plan-multiplayer.md](plan-multiplayer.md).
 - **Newly created assets load with default values:** after creating item or recipe assets with `sbox-cli create_asset`, the editor's in-memory copies keep default values until they're reloaded. `Tools/setup_items.py` runs `Tools/reload_resources.cs` for this; an editor restart also works.
 - **Placeholder visuals:** item icons are coloured tiles with short names; the Smeltery and Crafting Station are grey-box machines; the trader is a plain citizen.
 - **The Striker** still has only a narrow corridor inside (hull re-tune pending).

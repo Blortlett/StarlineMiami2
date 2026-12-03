@@ -158,13 +158,16 @@ A `PanelComponent` showing ship name, description, shield/hull bars, armor, a sp
 
 The code is written for multiplayer. It has had one two-player test (host plus one local client, 2026-12-04, see below); most features are still untested with more than one player:
 
+- **Who decides what:** owner-authoritative for movement (you simulate your own body and the ship you fly), host-authoritative for the world and economy (items, credits, asteroids, pickups, claims, quests). Clients ask through `[Rpc.Host]` requests; results come back through `[Sync( SyncFlags.FromHost )]` state. `Net` ([Net.cs](../Code/Game/Net.cs)) holds the helpers (`IsAuthority`, `CallerOwns`, `InventoryOf`). Details: [plan-multiplayer.md](plan-multiplayer.md).
+- **Ships change hands:** taking a helm asks the host (`PlayerPilot.RequestHelm`), which claims the ship if it's free and gives the caller ownership. `Ship` switches its rigidbody between simulated and kinematic when `IsProxy` changes and carries the velocity over (`NetVelocity`, `NetYawRate`).
+- **Characters aboard are parented to the ship's `Interior` object, not the ship root.** The engine lets a client parent its networked object only under a networked object it controls (`GameObject.CanChangeParent`), so a client can't parent its character to a ship someone else owns (a dock ship, an NPC ship, another player's ship) and `SetParent` silently does nothing. `Interior` is a plain child at the ship's origin, so `LocalPosition` is still ship-local.
 - **Authority:** `Ship` only simulates when `!IsProxy`, so the owner runs the physics and everyone else receives the synced transform. Proxies have `Rigidbody.MotionEnabled = false`.
 - **Synced state:** `[Sync]` on `Mode`, `FlightAssist`, `Hull`, `Shield`, `IsDead` and `EngineOutput` (the engine glow, so proxies light up too).
 - **Weapons:** the owner decides to fire, then a broadcast RPC spawns a local visual copy of the projectile on every client. Only the shooter's copy deals damage. See [weapons.md](weapons.md#how-its-built).
 - **Banking on proxies:** comes from observed motion, so it needs no extra network data.
 - **Spawning:** `SpaceGameManager` spawns the player prefab locally when offline. When hosting, `INetworkListener.OnActive` spawns one per connection, owned by that connection. Ship swaps call `NetworkSpawn(Connection.Local)`.
 - **Station start on clients:** the host sets `PlayerPilot.StartStation` before spawning a pilot, but that property isn't networked. The owner's `OnStart` fills it from `SpaceGameManager.StationStartFor(Scene)`, which each machine works out from its own copy of the scene.
-- **Local only:** the background (`AsteroidField`, `Starfield`, `Backdrop`) is generated on each client from a seed and is never networked.
+- **Local only:** the background (`AsteroidField`, `Starfield`, `Backdrop`) is generated on each client from a seed and is never networked. Asteroid depletion is the exception: mining asks the host (`AsteroidField.RequestMine`, rate- and reach-checked), and the host broadcasts each rock's state; joiners get it in `OnActive`.
 - **Characters on other machines:** a character's owner simulates it and publishes what a proxy needs to draw it: `NetVelocity` (interpolated), `NetHeldWeapon` (item resource path), and the body's visibility, pose and tint (`NetBodyShown`, `NetBodyRotation`, `NetBodyTint`). `IsEva` and `IsOnFoot` are `[Sync]` too. A proxy runs `CharacterBase.ProxyUpdate`: it finds the `Body` that came with the network spawn, works out `Ship`/`Interior` from its parent (so the shooter's hit test sees remote players and NPCs aboard), and animates from the synced values.
 - **Hand-weapon shots:** the shooter works out the hit and damage (`HandWeapon.Fire`, no effects), then `CharacterBase.ShotEffects` (`[Rpc.Broadcast]`) plays the recoil, tracer and impact on every machine. Inside a ship the points are sent in the ship's frame.
 - **Host-only scene components:** objects saved in the scene (not network-spawned) are never proxies, so `IsProxy` is false on every client. A scene component that must run only on the host checks `Networking.IsHost` too (`NpcSpawner.IsSimulator`).
@@ -178,7 +181,7 @@ The code is written for multiplayer. It has had one two-player test (host plus o
   - Joining clients started in a new Fighter at the world origin instead of at the station.
   - Other players' and NPCs' characters didn't animate or show their held gun on other machines.
   - Hand-weapon shots were drawn only on the shooter's machine.
-- **Broken, planned:** a client can't fly a ship it didn't spawn, because the host owns it. See [plan-multiplayer.md](plan-multiplayer.md).
+- **Fixed later the same day:** a client couldn't fly a ship it didn't spawn (Phase 1 of [plan-multiplayer.md](plan-multiplayer.md)), and couldn't even board one (the parenting rule above). The economy moved to the host (Phase 2). Start the test with `network_start_hosting` from a stopped editor: if play was already running, the scene's runtime objects (dock ships) reach the client as unowned local copies.
 - **Open:**
   - Both players spawn on the same spot in the plaza.
   - The client logs 41 `ERROR_FILEOPEN` errors for compiled `.item`, `.recipe` and NPC prefab files (`items/*.item_c`, `recipes/*.recipe_c`, `prefabs/npcs/police.prefab_c`). Items still resolve on the client (it loads `items/rifle.item` for a held gun), so these look harmless. Watch for them if items go missing.
@@ -186,7 +189,6 @@ The code is written for multiplayer. It has had one two-player test (host plus o
 
 Likely work for the multiplayer pass (the full plan is [plan-multiplayer.md](plan-multiplayer.md)):
 - NPC ships are spawned and simulated by the host (`NpcSpawner` and jobs skip proxies). After a host migration the new host's `NpcSpawner` starts with empty lists and would likely spawn a fresh set; untested.
-- Asteroids that can be pushed around currently drift apart between clients.
 - Ship swapping needs testing on a client.
 
 The editor's `network_*` tools (see [workflow.md](workflow.md)) can host and spawn a local client to test this.

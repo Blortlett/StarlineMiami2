@@ -1,3 +1,4 @@
+using System;
 namespace SpaceBox;
 
 /// <summary>
@@ -29,9 +30,12 @@ public class QuestBoard : Interactable
 	/// <summary>The station this board hands out work on.</summary>
 	public Ship Station => Ship;
 
+	/// <summary>Ask the host to start <paramref name="q"/> for <paramref name="character"/>'s player (<see cref="QuestLog.RequestAccept"/>).</summary>
 	public bool Accept( PlayerCharacter character, QuestListing q )
 	{
 		var log = QuestLog.For( character?.Player );
-		return log is not null && log.Accept( q, Station );
+		if ( log is null || !log.CanAccept( q ) ) return false;
+		log.RequestAccept( GameObject, Array.IndexOf( QuestCatalog.Listings, q ) );
+		return true;
 	}
 }

@@ -154,7 +154,7 @@ public abstract class CharacterBase : Component
 
 	/// <summary>The body's visibility, pose (a corpse lies flat) and tint, published by the owner.</summary>
 	[Sync] public bool NetBodyShown { get; set; } = true;
-	[Sync] public Rotation NetBodyRotation { get; set; } = Rotation.Identity;
+	[Sync( SyncFlags.Interpolate )] public Rotation NetBodyRotation { get; set; } = Rotation.Identity;
 	[Sync] public Color NetBodyTint { get; set; } = Color.White;
 
 	string _netHeldPath;
@@ -333,17 +333,22 @@ public abstract class CharacterBase : Component
 		var from = ship is null ? shot.From : ship.WorldTransform.PointToLocal( shot.From );
 		var to = ship is null ? shot.To : ship.WorldTransform.PointToLocal( shot.To );
 		var impact = shot.Victim.IsValid() ? ShotImpact.Flesh : shot.Blocked ? ShotImpact.Wall : ShotImpact.None;
-		ShotEffects( ship, ship is not null, from, to, gun.TracerColor, impact );
+		ShotEffects( ship, ship is not null, from, to, gun.TracerColor, impact, gun.AmmoItem?.ResourcePath );
 		return ShotResult.Fired;
 	}
 
 	public enum ShotImpact { None, Wall, Flesh }
 
 	/// <summary>A hand-weapon shot's visuals on every machine: the recoil animation, the tracer and the impact.
-	/// <paramref name="inShip"/>: the points are local to <paramref name="ship"/> and the tracer rides along with it.</summary>
+	/// <paramref name="inShip"/>: the points are local to <paramref name="ship"/> and the tracer rides along with it.
+	/// On the host, a remote player's shot also takes its round from their inventory (<paramref name="ammoPath"/>; the
+	/// shooter only predicted it).</summary>
 	[Rpc.Broadcast]
-	void ShotEffects( GameObject ship, bool inShip, Vector3 from, Vector3 to, Color color, ShotImpact impact )
+	void ShotEffects( GameObject ship, bool inShip, Vector3 from, Vector3 to, Color color, ShotImpact impact, string ammoPath )
 	{
+		if ( Net.IsAuthority && IsProxy && this is PlayerCharacter && !string.IsNullOrEmpty( ammoPath ) )
+			Net.InventoryOf( Scene, Network.OwnerId )?.Remove( ResourceLibrary.Get<ItemDefinition>( ammoPath ), 1 );
+
 		if ( inShip && !ship.IsValid() ) return;   // that ship doesn't exist here
 		Anim?.Target?.Set( "b_attack", true );   // the hold type's fire animation (recoil)
 

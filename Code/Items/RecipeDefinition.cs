@@ -40,12 +40,13 @@ public class RecipeDefinition : GameResource
 
 	public bool HasInputs( PlayerInventory inv ) => Inputs.All( i => i.Item is null || inv.Has( i.Item, i.Count ) );
 
-	/// <summary>Instant craft into the inventory, with a warning toast if it can't happen.</summary>
+	/// <summary>Instant craft into the inventory, with a warning if it can't happen. Host side
+	/// (<see cref="PlayerInventory.RequestCraft"/>).</summary>
 	public bool TryCraft( PlayerInventory inv )
 	{
-		if ( !HasInputs( inv ) ) { Toast.Warn( $"Not enough materials for {DisplayName}" ); return false; }
-		if ( !inv.Exchange( Inputs, OutputAmounts ) ) { Toast.Warn( "Inventory full - make room first" ); return false; }
-		Toast.Show( $"+{OutputCount} {Output?.DisplayName}" );
+		if ( !HasInputs( inv ) ) { inv.Notify( $"Not enough materials for {DisplayName}", true ); return false; }
+		if ( !inv.Exchange( Inputs, OutputAmounts ) ) { inv.Notify( "Inventory full - make room first", true ); return false; }
+		inv.Notify( $"+{OutputCount} {Output?.DisplayName}" );
 		return true;
 	}
 }

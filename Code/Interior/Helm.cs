@@ -30,7 +30,8 @@ public class Helm : Interactable
 	/// <summary>Is this the character's player's home ship, or an <see cref="UnclaimedShip"/> they can claim by flying it
 	/// (only while they have no ship)? No player = e.g. the flight sandbox: not locked.</summary>
 	bool IsOwnShip( PlayerCharacter character ) =>
-		character?.Player is not PlayerPilot p || p.HomeShip == Ship || (!p.HomeShip.IsValid() && UnclaimedShip.Is( Ship ));
+		character?.Player is not PlayerPilot p || p.HomeShip == Ship || (Ship.IsValid() && Ship.IsClaimedBy( Net.LocalId ))
+		|| (!p.HomeShip.IsValid() && UnclaimedShip.Is( Ship ));
 
 	public override string GetPrompt( PlayerCharacter character ) =>
 		!IsOwnShip( character ) ? "Helm (locked)" : UnclaimedShip.Is( Ship ) ? "Take helm (claim this ship)" : Prompt;

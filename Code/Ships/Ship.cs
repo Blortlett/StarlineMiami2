@@ -107,7 +107,7 @@ public class Ship : Component
 	[Sync] public float Hull { get; set; }
 	[Sync] public float Shield { get; set; }
 	/// <summary>0..~2 engine glow intensity, synced so proxies light up too.</summary>
-	[Sync] public float EngineOutput { get; set; }
+	[Sync( SyncFlags.Interpolate )] public float EngineOutput { get; set; }
 	[Sync] public bool IsDead { get; set; }
 
 	/// <summary>True while nobody is flying: the ship brakes itself to a halt (see <see cref="ApplyCruiseControl"/>).</summary>
@@ -124,6 +124,21 @@ public class Ship : Component
 	public float RespawnIn => IsDead ? MathF.Max( 0f, _respawnAt ) : 0f;
 	[Sync] TimeUntil _respawnAt { get; set; }
 
+	/// <summary>A player has claimed this ship as their home ship (kept by the host; see <see cref="PlayerPilot.RequestHelm"/>).</summary>
+	[Sync( SyncFlags.FromHost )] public bool IsClaimed { get; set; }
+
+	/// <summary>Connection id of the player who claimed it (meaningful while <see cref="IsClaimed"/>).</summary>
+	[Sync( SyncFlags.FromHost )] public Guid ClaimedBy { get; set; }
+
+	/// <summary>Is this ship claimed by connection <paramref name="id"/>?</summary>
+	public bool IsClaimedBy( Guid id ) => IsClaimed && ClaimedBy == id;
+
+	/// <summary>Velocity and yaw rate, published by the owner, so a new owner carries on at the same speed.</summary>
+	[Sync] public Vector3 NetVelocity { get; set; }
+	[Sync] public float NetYawRate { get; set; }
+
+	bool _simulating;
+
 	/// <summary>Who is flying this. Set via <see cref="ShipPilot.Possess"/>.</summary>
 	public ShipPilot Pilot { get; internal set; }
 
@@ -138,6 +153,7 @@ public class Ship : Component
 	/// </summary>
 	public PlayerInventory OwnerInventory =>
 		(Pilot as PlayerPilot)?.Inventory
+		?? (IsClaimed && Networking.IsActive ? Net.InventoryOf( Scene, ClaimedBy ) : null)
 		?? Scene.GetAllComponents<PlayerPilot>().FirstOrDefault( p => p.HomeShip == this )?.Inventory;
 
 	public Vector3 Velocity => Body.IsValid() ? Body.Velocity.WithZ( 0 ) : Vector3.Zero;
@@ -181,6 +197,7 @@ public class Ship : Component
 			Body.AngularDamping = 0f;
 			Body.Locking = new PhysicsLock { Z = true, Pitch = true, Roll = true };
 			Body.MotionEnabled = !IsProxy && !IsStatic;
+			_simulating = Body.MotionEnabled;
 		}
 
 		if ( !IsProxy )
@@ -204,8 +221,18 @@ public class Ship : Component
 
 	protected override void OnFixedUpdate()
 	{
-		if ( IsProxy || !Body.IsValid() || IsStatic )
+		if ( !Body.IsValid() || IsStatic )
 			return;
+
+		// Ownership can move (a player takes the helm of a ship the host spawned). The owner simulates the rigidbody;
+		// everyone else follows the synced transform. On gaining it, carry on at the last published speed.
+		if ( _simulating == IsProxy )
+		{
+			_simulating = !IsProxy;
+			Body.MotionEnabled = _simulating;
+			if ( _simulating ) SetMotion( NetVelocity, NetYawRate );
+		}
+		if ( IsProxy ) return;
 
 		var dt = Time.Delta;
 
@@ -244,6 +271,8 @@ public class Ship : Component
 
 		var output = MathF.Max( input.Throttle, 0f ) + MathF.Abs( input.Strafe ) * 0.3f;
 		EngineOutput = output * (IsBoosting ? 1.8f : 1f);
+		NetVelocity = Velocity;
+		NetYawRate = YawRate;
 	}
 
 	protected override void OnUpdate()

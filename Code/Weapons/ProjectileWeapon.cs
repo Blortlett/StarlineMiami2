@@ -24,11 +24,10 @@ public abstract class ProjectileWeapon : Weapon
 	{
 		var dir = ApplySpread( AimDirection( input.AimPoint ), Spread );
 		var shipVel = Ship.IsValid() ? Ship.Velocity : Vector3.Zero;
-		SpawnProjectile( WorldPosition, dir * Speed + shipVel, Damage * DamageScale );
+		Hardpoint?.BroadcastShot( WorldPosition, dir * Speed + shipVel, Damage * DamageScale, null, default );
 	}
 
-	[Rpc.Broadcast]
-	void SpawnProjectile( Vector3 position, Vector3 velocity, float damage )
+	public override void SpawnShot( Vector3 position, Vector3 velocity, float damage, Ship target, Vector3 aimPoint, bool authoritative )
 	{
 		Projectile.Create( Scene, new Projectile.Settings
 		{
@@ -37,7 +36,7 @@ public abstract class ProjectileWeapon : Weapon
 			Damage = damage,
 			Lifetime = Range / MathF.Max( 1f, Speed ),
 			Shooter = Ship?.GameObject,
-			Authoritative = !IsProxy,
+			Authoritative = authoritative,
 			Color = Color,
 			Brightness = Brightness,
 			Length = Length,

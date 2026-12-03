@@ -32,4 +32,8 @@ public class PlacedPiece : Component
 
 	/// <summary>Footprint in ship-local units, before rotation.</summary>
 	[Property] public Vector2 Footprint { get; set; } = new( 60, 60 );
+
+	// Pieces are spawned and removed by the host; every machine re-collects its interior's walls when one comes or goes.
+	protected override void OnStart() => GetComponentInParent<ShipInterior>()?.RequestRebuild();
+	protected override void OnDestroy() => GetComponentInParent<ShipInterior>()?.RequestRebuild();
 }

@@ -21,7 +21,8 @@ public class Trader : Interactable
 		if ( character.OpenTrader == this && character.Player?.Inventory is PlayerInventory inv ) inv.IsOpen = true;
 	}
 
-	/// <summary>Sell up to <paramref name="count"/> of an item. Returns credits earned.</summary>
+	/// <summary>Sell up to <paramref name="count"/> of an item (host side: <see cref="PlayerInventory.RequestSell"/>). Returns
+	/// credits earned.</summary>
 	public int Sell( PlayerInventory inv, ItemDefinition item, int count )
 	{
 		if ( item is null || item.SellPrice <= 0 ) return 0;
@@ -29,7 +30,7 @@ public class Trader : Interactable
 		if ( count <= 0 || !inv.Remove( item, count ) ) return 0;
 		int credits = count * item.SellPrice;
 		inv.AddCredits( credits );
-		Toast.Show( $"Sold {count} {item.DisplayName} for {credits} CR" );
+		inv.Notify( $"Sold {count} {item.DisplayName} for {credits} CR" );
 		return credits;
 	}
 }

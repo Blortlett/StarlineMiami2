@@ -39,6 +39,12 @@ public abstract class Weapon : Component
 	public Ship Ship => _ship.IsValid() ? _ship : (_ship = GetComponentInParent<Ship>());
 	Ship _ship;
 
+	/// <summary>The hardpoint this weapon is mounted on (network traffic goes through it: <see cref="Hardpoint.BroadcastShot"/>).</summary>
+	public Hardpoint Hardpoint => GetComponent<Hardpoint>( true );
+
+	/// <summary>Make this machine's copy of a shot (bolt, missile). <paramref name="authoritative"/>: ours, so it deals damage.</summary>
+	public virtual void SpawnShot( Vector3 position, Vector3 velocity, float damage, Ship target, Vector3 aimPoint, bool authoritative ) { }
+
 	/// <summary>Delay applied on trigger press so paired guns alternate. Set by <see cref="Ship"/>.</summary>
 	public float PhaseOffset { get; set; }
 
@@ -78,7 +84,7 @@ public abstract class Weapon : Component
 		if ( Ship?.Pilot is AIPilot ) return true;   // NPCs fire free
 		var inv = Ship?.OwnerInventory;
 		if ( inv is null ) return true;
-		if ( inv is not null && inv.Remove( AmmoItem, 1 ) ) return true;
+		if ( inv.ConsumePredicted( AmmoItem, 1 ) ) return true;   // the host takes the real round from the broadcast
 		if ( !IsProxy ) Toast.Warn( $"Out of {AmmoItem.DisplayName}" );
 		return false;
 	}

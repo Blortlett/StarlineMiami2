@@ -44,6 +44,8 @@ The trade-off is cheating: a modified client could teleport or speed-hack its ow
 ## Phases
 
 ### Phase 1: ship ownership (fixes the client flying problem)
+**Done 2026-12-04** (as built: `OwnerTransfer.Fixed`, so only the host hands ships out; `PlayerPilot.RequestHelm`/`HelmRefusal`; `Ship.IsClaimed`/`ClaimedBy` synced from the host; `SpaceGameManager.OnDisconnected` unclaims a leaver's ships). Tested: a client claims a dock ship, owns it and flies it, and the host sees it move. The two-client race is untested (the host handles requests one at a time, so the second sees the ship claimed).
+
 1. Spawn ships with `OwnerTransfer.Request` (dock ships, NPC ships) or `Takeover`.
    - Taking the helm asks the host: an `[Rpc.Host]` request.
    - The host checks the ship is free (no other pilot, unclaimed or yours) and calls `AssignOwnership(caller)`.
@@ -56,6 +58,8 @@ The trade-off is cheating: a modified client could teleport or speed-hack its ow
 5. **Test:** a client claims a dock ship, flies it, docks it, leaves the helm and walks off. The host sees all of it. Two clients race for one ship, and only one gets it.
 
 ### Phase 2: host-validated actions (the economy)
+**Done 2026-12-04.** Every change goes through `PlayerInventory.Request*` ([PlayerInventory.Requests.cs](../Code/Items/PlayerInventory.Requests.cs)), `AsteroidField.RequestMine` and `QuestLog.RequestAccept`; the host checks ownership and where the player is, and the contents, credits, fittings, fuel, rocks and quests come back through `[Sync( SyncFlags.FromHost )]`. Ammo is spent on the client straight away (`ConsumePredicted`) and charged on the host when the shot's broadcast arrives. Pickups are host-run. Tested from a client: a direct `Add` is refused, move, fuel unload/load, mining, mining too fast (capped), ship weapon shots seen by the host. Not yet tested from a client: craft, sell, equip, build, death drop, quests.
+
 The code already funnels these through single methods ([meta-game.md](meta-game.md)), so each becomes an `[Rpc.Host]` request plus a synced result:
 - **Inventory:** each player's inventory stays player-owned for display. Moves, crafts, trades, sells, quest rewards and pickups are requests the host validates.
 - **Asteroids:** owned by the host, with depletion synced (`[Sync]` amount, or a host broadcast). Mining is a request.
@@ -64,6 +68,8 @@ The code already funnels these through single methods ([meta-game.md](meta-game.
 - **Wanted:** the host already keeps it; check the RPC paths with a client attacker.
 
 ### Phase 3: how others look (proxy feel)
+**Started:** `NetBodyRotation` (where a proxy looks and aims) and `Ship.EngineOutput` are interpolated. The rest below still needs a look in play.
+
 - Proxies are interpolated by default, which puts them about 100 ms in the past. Fine for walking.
 - **Fast ships:** if hits on another player's ship feel unfair, sync velocity and extrapolate visually, or lead the hit test by ping. Measure first.
 - **Elevators:** check `HorizontalElevator` with a client rider. Each machine moves its own riders against its own copy of the platform.

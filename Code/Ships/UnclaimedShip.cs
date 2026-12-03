@@ -4,8 +4,10 @@ namespace SpaceBox;
 
 /// <summary>
 /// A ship nobody owns, parked in a station dock. A player without a home ship can board it (the dock's airlock offers
-/// "Board ship") and take its helm; flying it makes it their home ship (<see cref="PlayerPilot.ClaimHomeShip"/>, which
-/// removes this component). A testing stand-in until the shipyard sells ships.
+/// "Board ship") and take its helm; flying it makes it their home ship: the host marks it claimed
+/// (<see cref="Ship.IsClaimed"/>, see <see cref="PlayerPilot.TakeHelm"/>) and hands them ownership. Spawned and owned by
+/// the host; if its player leaves the game it goes back to the host and is up for grabs again
+/// (<see cref="SpaceGameManager"/>). A testing stand-in until the shipyard sells ships.
 /// </summary>
 [Title( "Unclaimed Ship" ), Category( "SpaceBox" ), Icon( "flag" )]
 public class UnclaimedShip : Component
@@ -30,7 +32,12 @@ public class UnclaimedShip : Component
 			ship.RespawnAfterDeath = false;
 			go.Components.Create<UnclaimedShip>();
 			Fit( ship );
-			if ( Networking.IsActive ) go.NetworkSpawn();
+			if ( Networking.IsActive )
+			{
+				go.NetworkSpawn();
+				go.Network.SetOwnerTransfer( OwnerTransfer.Fixed );      // only the host hands it out
+				go.Network.SetOrphanedMode( NetworkOrphaned.Host );      // its pilot leaving gives it back to the host
+			}
 		}
 	}
 
@@ -51,5 +58,5 @@ public class UnclaimedShip : Component
 	}
 
 	/// <summary>Is <paramref name="ship"/> up for grabs?</summary>
-	public static bool Is( Ship ship ) => ship.IsValid() && !ship.IsDead && ship.GetComponent<UnclaimedShip>().IsValid();
+	public static bool Is( Ship ship ) => ship.IsValid() && !ship.IsDead && !ship.IsClaimed && ship.GetComponent<UnclaimedShip>().IsValid();
 }

@@ -15,16 +15,23 @@ public sealed class ItemStack
 /// Slot storage for items: a fixed number of slots, each empty or holding one <see cref="ItemStack"/>.
 /// The base of <see cref="PlayerInventory"/> (your pockets) and <see cref="ShipCargo"/> (a ship's hold).
 ///
-/// All changes go through the methods here, so that later they can become requests the host
-/// validates (multiplayer) and so the whole thing serialises to plain data (saving). Changes bump
-/// <see cref="Version"/>, which the HUD watches.
+/// <b>Host-authoritative.</b> The host's copy is the truth: only the host (or offline play) runs the changing methods
+/// here, and each change publishes the contents in <see cref="NetContents"/>. Every other machine reads a mirror decoded
+/// from it. Clients change things by asking the host (the <c>Request*</c> methods on <see cref="PlayerInventory"/>); a
+/// change method called on a client does nothing and logs a warning. The one exception is
+/// <see cref="ConsumePredicted"/> (ammo), which also updates the client's mirror at once so guns don't wait a round trip.
+/// Changes bump <see cref="Version"/>, which the HUD watches.
 /// </summary>
 public abstract class ItemContainer : Component
 {
 	/// <summary>How many slots this container has.</summary>
 	public abstract int SlotCount { get; }
 
-	/// <summary>The slots. Sized from <see cref="SlotCount"/> on first use (and resized, keeping contents, if it changes).</summary>
+	/// <summary>The contents as the host has them (<see cref="Encode"/>), for every other machine's mirror.</summary>
+	[Sync( SyncFlags.FromHost )] public string NetContents { get; set; }
+
+	/// <summary>The slots. Sized from <see cref="SlotCount"/> on first use (and resized, keeping contents, if it changes).
+	/// On a client: the mirror of the host's copy, refreshed when <see cref="NetContents"/> changes.</summary>
 	public ItemStack[] Slots
 	{
 		get
@@ -32,13 +39,69 @@ public abstract class ItemContainer : Component
 			int n = Math.Max( 0, SlotCount );
 			if ( _slots is null ) _slots = new ItemStack[n];
 			else if ( _slots.Length != n ) Array.Resize( ref _slots, n );
+			if ( !Net.IsAuthority && (!ReferenceEquals( NetContents, _decodedFrom ) || (_predicted && _sincePredicted > 1.5f)) ) Decode();
 			return _slots;
 		}
 	}
 	ItemStack[] _slots;
+	string _decodedFrom;
+	bool _predicted;
+	TimeSince _sincePredicted;
 
 	/// <summary>Bumped on every change; cheap change detection for UI.</summary>
 	public int Version { get; protected set; }
+
+	/// <summary>May this machine change the contents (the host, or offline)? Logs a warning when not.</summary>
+	protected bool Writable( string what )
+	{
+		if ( Net.IsAuthority ) return true;
+		Log.Warning( $"{GetType().Name}.{what} called on a client: item changes go through the host (PlayerInventory.Request*)" );
+		return false;
+	}
+
+	/// <summary>A change happened (host side): bump the version and publish the contents.</summary>
+	protected void Changed()
+	{
+		Version++;
+		if ( Networking.IsActive ) NetContents = Encode( _slots );
+	}
+
+	/// <summary>Slots as text: "path,count" per slot, empty slots blank, separated by ';'.</summary>
+	static string Encode( ItemStack[] slots ) =>
+		slots is null ? "" : string.Join( ";", slots.Select( s => s?.Item is null ? "" : $"{s.Item.ResourcePath},{s.Count}" ) );
+
+	void Decode()
+	{
+		_decodedFrom = NetContents;
+		_predicted = false;
+		Array.Clear( _slots );
+		if ( string.IsNullOrEmpty( NetContents ) ) { Version++; return; }
+		var parts = NetContents.Split( ';' );
+		for ( int i = 0; i < parts.Length && i < _slots.Length; i++ )
+		{
+			if ( parts[i].Length == 0 ) continue;
+			int comma = parts[i].LastIndexOf( ',' );
+			if ( comma <= 0 || !int.TryParse( parts[i][(comma + 1)..], out int count ) ) continue;
+			var item = ResourceLibrary.Get<ItemDefinition>( parts[i][..comma] );
+			if ( item is not null && count > 0 ) _slots[i] = new ItemStack( item, count );
+		}
+		Version++;
+	}
+
+	/// <summary>Use up <paramref name="count"/> of <paramref name="item"/> (ammo). On the host it's a real
+	/// <see cref="Remove"/>. On a client it's a prediction: the mirror drops now, and the host takes the real round when
+	/// the shot's broadcast reaches it (<see cref="CharacterBase.ShotEffects"/>, <see cref="Weapon"/>); the host's next
+	/// update replaces the prediction.</summary>
+	public bool ConsumePredicted( ItemDefinition item, int count )
+	{
+		if ( Net.IsAuthority ) return Remove( item, count );
+		var slots = Slots;
+		if ( !RemoveFrom( slots, item, count ) ) return false;
+		_predicted = true;
+		_sincePredicted = 0f;
+		Version++;
+		return true;
+	}
 
 	/// <summary>Order in which empty slots are filled by <see cref="Add"/>.</summary>
 	protected virtual IEnumerable<int> FillOrder( bool preferHotbar ) => Enumerable.Range( 0, Slots.Length );
@@ -78,40 +141,42 @@ public abstract class ItemContainer : Component
 	/// <summary>Adds what fits; returns how many didn't.</summary>
 	public int Add( ItemDefinition item, int count, bool preferHotbar = false )
 	{
+		if ( !Writable( nameof( Add ) ) ) return count;
 		int left = AddTo( Slots, item, count, FillOrder( preferHotbar ) );
-		Version++;
+		Changed();
 		return left;
 	}
 
 	/// <summary>All or nothing.</summary>
 	public bool TryAdd( ItemDefinition item, int count )
 	{
-		if ( !CanAdd( item, count ) ) return false;
+		if ( !Writable( nameof( TryAdd ) ) || !CanAdd( item, count ) ) return false;
 		Add( item, count );
 		return true;
 	}
 
 	public bool Remove( ItemDefinition item, int count )
 	{
-		if ( !Has( item, count ) ) return false;
+		if ( !Writable( nameof( Remove ) ) || !Has( item, count ) ) return false;
 		RemoveFrom( Slots, item, count );
-		Version++;
+		Changed();
 		return true;
 	}
 
 	/// <summary>Remove and add as one transaction; nothing changes if it can't all happen.</summary>
 	public bool Exchange( IEnumerable<ItemAmount> remove, IEnumerable<ItemAmount> add )
 	{
-		if ( !CanExchange( remove, add ) ) return false;
+		if ( !Writable( nameof( Exchange ) ) || !CanExchange( remove, add ) ) return false;
 		foreach ( var r in remove ?? Enumerable.Empty<ItemAmount>() ) RemoveFrom( Slots, r.Item, r.Count );
 		foreach ( var a in add ?? Enumerable.Empty<ItemAmount>() ) AddTo( Slots, a.Item, a.Count, FillOrder( false ) );
-		Version++;
+		Changed();
 		return true;
 	}
 
 	/// <summary>Drag and drop: merge into a matching stack, otherwise swap.</summary>
 	public void Move( int from, int to )
 	{
+		if ( !Writable( nameof( Move ) ) ) return;
 		var slots = Slots;
 		if ( from == to || from < 0 || to < 0 || from >= slots.Length || to >= slots.Length ) return;
 		var a = slots[from]; var b = slots[to];
@@ -127,24 +192,26 @@ public abstract class ItemContainer : Component
 		{
 			slots[to] = a; slots[from] = b;
 		}
-		Version++;
+		Changed();
 	}
 
 	/// <summary>Take a whole slot out (e.g. to equip it on the ship).</summary>
 	public ItemStack TakeSlot( int slot )
 	{
+		if ( !Writable( nameof( TakeSlot ) ) || slot < 0 || slot >= Slots.Length ) return null;
 		var s = Slots[slot];
 		Slots[slot] = null;
-		Version++;
+		Changed();
 		return s;
 	}
 
 	/// <summary>Put a stack into a specific empty slot (or merge). Returns false if it doesn't fit there.</summary>
 	public bool PutInSlot( int slot, ItemStack stack )
 	{
+		if ( !Writable( nameof( PutInSlot ) ) || slot < 0 || slot >= Slots.Length || stack?.Item is null ) return false;
 		var cur = Slots[slot];
-		if ( cur is null ) { Slots[slot] = stack; Version++; return true; }
-		if ( cur.Item == stack.Item && cur.Count + stack.Count <= cur.Item.MaxStack ) { cur.Count += stack.Count; Version++; return true; }
+		if ( cur is null ) { Slots[slot] = stack; Changed(); return true; }
+		if ( cur.Item == stack.Item && cur.Count + stack.Count <= cur.Item.MaxStack ) { cur.Count += stack.Count; Changed(); return true; }
 		return false;
 	}
 
@@ -154,13 +221,14 @@ public abstract class ItemContainer : Component
 	/// </summary>
 	public int TransferSlot( int slot, ItemContainer other )
 	{
+		if ( !Writable( nameof( TransferSlot ) ) || slot < 0 || slot >= Slots.Length ) return 0;
 		var s = Slots[slot];
 		if ( s is null || other is null || other == this ) return 0;
 		int left = other.Add( s.Item, s.Count );
 		int moved = s.Count - left;
 		s.Count = left;
 		if ( s.Count <= 0 ) Slots[slot] = null;
-		Version++;
+		Changed();
 		return moved;
 	}
 
@@ -172,12 +240,34 @@ public abstract class ItemContainer : Component
 		return moved;
 	}
 
+	/// <summary>Drag between two containers (host side): into the slot dropped on if it's empty or the same item, else
+	/// wherever it fits in <paramref name="b"/>.</summary>
+	public static void MoveBetween( ItemContainer a, int from, ItemContainer b, int to )
+	{
+		if ( a is null || b is null || from < 0 || from >= a.Slots.Length || to < 0 || to >= b.Slots.Length ) return;
+		var st = a.Slots[from];
+		if ( st is null ) return;
+		var there = b.Slots[to];
+		if ( there is null || (there.Item == st.Item && there.Count < st.Item.MaxStack) )
+		{
+			int room = there is null ? st.Item.MaxStack : st.Item.MaxStack - there.Count;
+			int n = Math.Min( room, st.Count );
+			var moving = a.TakeSlot( from );
+			if ( moving is null ) return;
+			if ( n < moving.Count ) a.PutInSlot( from, new ItemStack( moving.Item, moving.Count - n ) );
+			if ( !b.PutInSlot( to, new ItemStack( moving.Item, n ) ) ) a.PutInSlot( from, new ItemStack( moving.Item, n ) );
+			return;
+		}
+		a.TransferSlot( from, b );
+	}
+
 	/// <summary>Empties everything (death). Returns what was held, for scattering.</summary>
 	public List<ItemStack> Clear()
 	{
+		if ( !Writable( nameof( Clear ) ) ) return new List<ItemStack>();
 		var all = Slots.Where( s => s is not null ).ToList();
 		Array.Clear( Slots );
-		Version++;
+		Changed();
 		return all;
 	}
 
@@ -233,10 +323,11 @@ public abstract class ItemContainer : Component
 
 /// <summary>
 /// The player's storage: 6 hotbar slots (0-5) followed by a 6x4 bag (6-29). The slot maths lives in
-/// <see cref="ItemContainer"/>; this adds the hotbar, the starter kit and credits.
+/// <see cref="ItemContainer"/>; this adds the hotbar, the starter kit and credits. Contents and credits are the host's
+/// (see <see cref="ItemContainer"/>); the requests a player sends to change them are in PlayerInventory.Requests.cs.
 /// </summary>
 [Title( "Player Inventory" ), Category( "SpaceBox" ), Icon( "backpack" )]
-public class PlayerInventory : ItemContainer
+public partial class PlayerInventory : ItemContainer
 {
 	public const int HotbarSize = 6;
 	public const int BagSize = 24;
@@ -250,20 +341,28 @@ public class PlayerInventory : ItemContainer
 	/// <summary>Given on first spawn and after every death (e.g. the Hand Miner).</summary>
 	[Property] public List<ItemAmount> StarterKit { get; set; } = new();
 
-	/// <summary>Selected hotbar slot (0-5).</summary>
+	/// <summary>Selected hotbar slot (0-5). Local to the owner (what you hold is published by your character).</summary>
 	public int ActiveHotbar { get; set; }
 	public ItemStack ActiveItem => Slots[ActiveHotbar];
 
 	/// <summary>Tab inventory panel open.</summary>
 	public bool IsOpen { get; set; }
 
-	public int Credits { get; private set; }
+	/// <summary>Credits, kept by the host.</summary>
+	[Sync( SyncFlags.FromHost )] public int Credits { get; private set; }
+
+	int _seenCredits;
 
 	protected override void OnStart()
 	{
-		if ( IsProxy ) return;
-		Local = this;
-		GiveStarterKit();
+		if ( !IsProxy ) Local = this;
+		if ( Net.IsAuthority ) GiveStarterKit();   // the host fills everyone's pockets, its own and each joining player's
+	}
+
+	protected override void OnUpdate()
+	{
+		// The HUD watches Version: a credits change from the host counts as a change.
+		if ( _seenCredits != Credits ) { _seenCredits = Credits; Version++; }
 	}
 
 	protected override void OnDestroy()
@@ -271,10 +370,13 @@ public class PlayerInventory : ItemContainer
 		if ( Local == this ) Local = null;
 	}
 
+	/// <summary>Top up to the starter kit (host side): a death empties you first, so it's the whole kit then. Topping up
+	/// rather than adding means asking twice can't duplicate anything.</summary>
 	public void GiveStarterKit()
 	{
+		if ( !Writable( nameof( GiveStarterKit ) ) ) return;
 		foreach ( var a in StarterKit )
-			if ( a.Item is not null ) Add( a.Item, a.Count, preferHotbar: true );
+			if ( a.Item is not null && a.Count - Count( a.Item ) is int n and > 0 ) Add( a.Item, n, preferHotbar: true );
 	}
 
 	/// <summary>Empty slots fill bag first (keeps the hotbar for things you chose), or hotbar first for tools.</summary>
@@ -282,5 +384,18 @@ public class PlayerInventory : ItemContainer
 		? Enumerable.Range( 0, TotalSlots )
 		: Enumerable.Range( HotbarSize, BagSize ).Concat( Enumerable.Range( 0, HotbarSize ) );
 
-	public void AddCredits( int amount ) { Credits += amount; Version++; }
+	/// <summary>Host side.</summary>
+	public void AddCredits( int amount )
+	{
+		if ( !Writable( nameof( AddCredits ) ) ) return;
+		Credits += amount;
+		Version++;
+	}
+
+	/// <summary>A message for this inventory's player, shown on their screen (the host decides; their machine shows it).</summary>
+	[Rpc.Owner]
+	public void Notify( string text, bool warn = false )
+	{
+		if ( warn ) Toast.Warn( text ); else Toast.Show( text );
+	}
 }

@@ -82,18 +82,26 @@ public class PlayerPilot : ShipPilot
 		Character = PlayerCharacter.Create( this, interior );
 	}
 
-	/// <summary>Make <paramref name="ship"/> (an <see cref="UnclaimedShip"/>) your home ship. Only while you have none.</summary>
-	public bool ClaimHomeShip( Ship ship )
+	/// <summary>Our side of a claim the host granted (<see cref="RequestHelm"/>): <paramref name="ship"/> is our home ship now.</summary>
+	void AdoptHomeShip( Ship ship, bool announce )
 	{
-		if ( HomeShip.IsValid() || !ship.IsValid() || ship.GetComponent<UnclaimedShip>() is not UnclaimedShip unclaimed ) return false;
-		unclaimed.Destroy();
+		if ( !ship.IsValid() || HomeShip == ship ) return;
 		HomeShip = ship;
 		ship.RespawnAfterDeath = false;
 		ship.Destroyed += OnHomeShipDestroyed;
 		CurrentShipIndex = -1;
 		ship.GameObject.Name = $"{ship.DisplayName} (home, {Network.Owner?.DisplayName ?? "Local"})";
-		Toast.Show( $"The {ship.DisplayName} is yours now" );
-		return true;
+		if ( announce ) Toast.Show( $"The {ship.DisplayName} is yours now" );
+	}
+
+	/// <summary>Ask the host to record a ship we spawned ourselves (walkable start, ship swaps) as ours.</summary>
+	[Rpc.Host]
+	void RegisterOwnShip( GameObject shipObject )
+	{
+		var ship = shipObject?.GetComponent<Ship>();
+		if ( !ship.IsValid() || (Networking.IsActive && ship.Network.OwnerId != Net.CallerId) ) return;
+		ship.IsClaimed = true;
+		ship.ClaimedBy = Net.CallerId;
 	}
 
 	protected override void OnDestroy()
@@ -171,14 +179,17 @@ public class PlayerPilot : ShipPilot
 	/// <summary>Admin / playtest shortcut (numpad 5, editor only): a Pistol, a Rifle, 200 Small Rounds, 100 Metal, 50 Fuel
 	/// and up to 500 Rock, each as much as the bag has room for (in that order, so a bag of Rock can't crowd out the rest),
 	/// in one toast.</summary>
-	public void GiveAdminKit()
+	public void GiveAdminKit() => Inventory?.RequestAdminKit();
+
+	/// <summary>Host side of <see cref="GiveAdminKit"/>.</summary>
+	internal void GiveAdminKitNow()
 	{
 		var given = new List<string>();
 		foreach ( var (item, amount) in new[] { (Items.Pistol, 1), (Items.Rifle, 1), (Items.SmallRounds, 200), (Items.Metal, 100), (Items.Fuel, 50), (Items.Rock, 500) } )
 			if ( GiveAdmin( item, amount ) is int n and > 0 ) given.Add( $"+{n} {item.DisplayName}" );
 
-		if ( given.Count == 0 ) Toast.Warn( "Admin: no room in your bag" );
-		else Toast.Show( $"Admin: {string.Join( ", ", given )}" );
+		if ( given.Count == 0 ) Inventory?.Notify( "Admin: no room in your bag", true );
+		else Inventory?.Notify( $"Admin: {string.Join( ", ", given )}" );
 	}
 
 	/// <summary>Add up to <paramref name="amount"/> Rock, as much as fits, and toast it. Returns how many were added.</summary>
@@ -210,7 +221,7 @@ public class PlayerPilot : ShipPilot
 
 		var go = prefab.Clone( WorldPosition.WithZ( 0 ), Rotation.Identity );
 		go.Name = $"{prefab.Name} (home, {Network.Owner?.DisplayName ?? "Local"})";
-		if ( Networking.IsActive ) go.NetworkSpawn( Connection.Local );
+		SpawnOwnShip( go );
 
 		HomeShip = go.GetComponent<Ship>();
 		HomeShip.RespawnAfterDeath = false;
@@ -261,7 +272,7 @@ public class PlayerPilot : ShipPilot
 			ship.FlightAssist = old.FlightAssist;
 			ship.SetMotion( old.Velocity, old.YawRate );
 		}
-		if ( Networking.IsActive ) go.NetworkSpawn( Connection.Local );
+		SpawnOwnShip( go );
 
 		if ( wasFlying ) Release();
 		var oldCharacter = Character;
@@ -275,6 +286,18 @@ public class PlayerPilot : ShipPilot
 
 		oldCharacter?.GameObject.Destroy();
 		old?.GameObject.Destroy();
+	}
+
+	/// <summary>Network-spawn a ship this player made (owned by us; only the host can move ownership) and have the host
+	/// record it as ours.</summary>
+	void SpawnOwnShip( GameObject go )
+	{
+		if ( Networking.IsActive )
+		{
+			go.NetworkSpawn( Connection.Local );
+			go.Network.SetOwnerTransfer( OwnerTransfer.Fixed );
+		}
+		RegisterOwnShip( go );
 	}
 
 	void OnHomeShipDestroyed( Ship ship )
@@ -305,18 +328,7 @@ public class PlayerPilot : ShipPilot
 	void KnockOut( Ship ship, ShipCargo cargo )
 	{
 		var ch = Character;
-		var items = Inventory?.Clear() ?? new List<ItemStack>();
-		var overflow = new List<ItemStack>();
-		foreach ( var st in items )
-		{
-			int left = cargo.Add( st.Item, st.Count );
-			if ( left > 0 ) overflow.Add( new ItemStack( st.Item, left ) );
-		}
-		if ( overflow.Count > 0 )
-		{
-			var outside = ship.GetComponentInChildren<Airlock>()?.OutsidePoint ?? ship.WorldPosition;
-			CargoLoss.Scatter( Scene, outside, overflow );
-		}
+		Inventory?.RequestKnockOut( ship.GameObject );
 
 		if ( Inventory is not null ) Inventory.IsOpen = false;
 		ch.MoveAboard( HomeShip );
@@ -352,9 +364,9 @@ public class PlayerPilot : ShipPilot
 		var ch = Character;
 		var at = ch.IsValid() && (ch.IsEva || !shipLost) ? ch.WorldPosition : ship.IsValid() ? ship.WorldPosition : WorldPosition;
 
-		var items = Inventory?.Clear() ?? new List<ItemStack>();
-		if ( shipLost && ship.IsValid() && ship.GetComponent<ShipLoadout>() is ShipLoadout loadout ) items.AddRange( loadout.AllItems() );
-		CargoLoss.Scatter( Scene, at, CargoLoss.Apply( items ) );
+		// The host empties our pockets (and, if the ship's lost, its modules, fuel and hold) and scatters what survives.
+		// Sent before the ship is destroyed below, so the host still has it.
+		Inventory?.RequestDeathDrop( at, shipLost, ship.IsValid() ? ship.GameObject : null );
 
 		if ( Ship.IsValid() ) Release();
 		ch?.GameObject.Destroy();
@@ -375,8 +387,7 @@ public class PlayerPilot : ShipPilot
 
 	void Respawn()
 	{
-		IsDead = false;
-		Inventory?.GiveStarterKit();
+		IsDead = false;   // the starter kit was given by the host with the death drop
 		if ( HomeShip.IsValid() && !HomeShip.IsDead && HomeShip.GetComponentInChildren<ShipInterior>() is ShipInterior interior )
 			Character = PlayerCharacter.Create( this, interior );
 		else if ( StartStation.IsValid() )
@@ -385,14 +396,58 @@ public class PlayerPilot : ShipPilot
 			SpawnHomeShip( Math.Clamp( StartingShip - 1, 0, ShipPrefabs.Count - 1 ) );
 	}
 
-	/// <summary>Character takes the helm: the pilot possesses the ship and the character is put away.</summary>
+	/// <summary>Character takes the helm. The host decides (<see cref="RequestHelm"/>): it claims an unclaimed ship for you
+	/// (the first one you fly is yours) and hands you ownership, so your machine simulates it. Then, on your machine, the
+	/// pilot possesses the ship and the character is put away (<see cref="HelmGranted"/>). Offline it all happens at once.</summary>
 	public void TakeHelm( Helm helm )
 	{
 		if ( !helm.IsValid() || !Character.IsValid() ) return;
-		if ( !HomeShip.IsValid() ) ClaimHomeShip( helm.Ship );   // the first unclaimed ship you fly is yours
+		RequestHelm( helm.GameObject );
+	}
+
+	/// <summary>Why connection <paramref name="who"/> can't take <paramref name="ship"/>'s helm, or null if they can.</summary>
+	string HelmRefusal( Ship ship, Guid who )
+	{
+		if ( !ship.IsValid() || ship.IsDead || ship.IsStatic ) return "You can't fly that";
+		var ch = Net.CharacterOf( Scene, who );
+		if ( !ch.IsValid() || ch.IsEva || ch.Ship != ship ) return "You need to be aboard";
+		if ( ship.IsClaimed ) return ship.ClaimedBy == who ? null : "Locked - this isn't your ship";
+		if ( !UnclaimedShip.Is( ship ) ) return "Locked - this isn't your ship";
+		if ( Scene.GetAllComponents<Ship>().Any( s => s != ship && s.IsClaimedBy( who ) && !s.IsDead ) ) return "You already have a ship";
+		return null;
+	}
+
+	/// <summary>Host: check the helm request, claim the ship if it's unclaimed, and give the caller ownership of it.</summary>
+	[Rpc.Host]
+	void RequestHelm( GameObject helmObject )
+	{
+		if ( !Net.CallerOwns( this ) ) return;
+		var who = Net.CallerId;
+		var ship = helmObject?.GetComponent<Helm>()?.Ship;
+		if ( HelmRefusal( ship, who ) is string why ) { HelmRefused( why ); return; }
+
+		bool claim = !ship.IsClaimed;
+		if ( claim ) { ship.IsClaimed = true; ship.ClaimedBy = who; }
+		if ( Networking.IsActive && ship.Network.OwnerId != who && Rpc.Caller is Connection caller )
+		{
+			ship.GameObject.Network.SetOwnerTransfer( OwnerTransfer.Fixed );   // only the host moves it from now on
+			ship.GameObject.Network.AssignOwnership( caller );
+		}
+		HelmGranted( helmObject, claim );
+	}
+
+	[Rpc.Owner]
+	void HelmGranted( GameObject helmObject, bool claimed )
+	{
+		var helm = helmObject?.GetComponent<Helm>();
+		if ( !helm.IsValid() || !Character.IsValid() ) return;
+		if ( claimed || !HomeShip.IsValid() ) AdoptHomeShip( helm.Ship, announce: claimed );
 		Possess( helm.Ship );
 		Character.SetOnFoot( false );
 	}
+
+	[Rpc.Owner]
+	void HelmRefused( string why ) => Toast.Warn( why );
 
 	/// <summary>Let go of the controls and stand up in front of the helm. Cruise control takes over.</summary>
 	public void LeaveHelm()
@@ -438,8 +493,7 @@ public class PlayerPilot : ShipPilot
 			ship.SetMotion( old.Velocity, old.YawRate );
 		}
 
-		if ( Networking.IsActive )
-			go.NetworkSpawn( Connection.Local );
+		SpawnOwnShip( go );
 
 		Possess( ship );
 		CurrentShipIndex = index;

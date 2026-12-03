@@ -44,6 +44,18 @@ public class SpaceGameManager : Component, Component.INetworkListener
 	void INetworkListener.OnActive( Connection connection )
 	{
 		SpawnPlayer( connection );
+		foreach ( var field in Scene.GetAllComponents<AsteroidField>() ) field.SendStateTo( connection );   // mined-out rocks
+	}
+
+	/// <summary>Host: a player left. Their dock ship came back to the host (orphaned to it); it's up for grabs again.
+	/// Ships they spawned themselves are destroyed with their other objects.</summary>
+	void INetworkListener.OnDisconnected( Connection connection )
+	{
+		foreach ( var ship in Scene.GetAllComponents<Ship>().Where( s => s.IsClaimedBy( connection.Id ) ).ToList() )
+		{
+			ship.IsClaimed = false;
+			ship.ClaimedBy = default;
+		}
 	}
 
 	void SpawnPlayer( Connection owner )
@@ -57,6 +69,7 @@ public class SpaceGameManager : Component, Component.INetworkListener
 		var offset = Vector3.Random.WithZ( 0 ).Normal * Game.Random.Float( 0f, SpawnRadius );
 		var go = PlayerPrefab.Clone( WorldPosition.WithZ( 0 ) + offset );
 		go.Name = $"Player ({owner?.DisplayName ?? "Local"})";
+		go.GetOrAddComponent<QuestLog>();   // before the network spawn, so the host's copy and the player's are the same component
 
 		// Before the pilot's OnStart runs (next frame), so it spawns the right way.
 		if ( go.GetComponent<PlayerPilot>() is PlayerPilot pilot )
