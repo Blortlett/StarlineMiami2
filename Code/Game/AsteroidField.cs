@@ -18,6 +18,9 @@ public class AsteroidField : Component
 	/// <summary>Leave this area clear so you don't spawn inside a rock.</summary>
 	[Property] public float ClearRadius { get; set; } = 3150f;
 
+	/// <summary>Rocks also keep this far outside every station's footprint (static ships), so none spawn inside one.</summary>
+	[Property] public float StationClearance { get; set; } = 2000f;
+
 	[Property, Group( "Flight Plane" )] public int SolidCount { get; set; } = 90;
 	[Property, Group( "Flight Plane" )] public RangedFloat SolidScale { get; set; } = new( 0.6f, 4f );
 
@@ -31,8 +34,11 @@ public class AsteroidField : Component
 	/// <summary>Rock per unit of asteroid scale (a scale-2 rock holds about 2x this).</summary>
 	[Property, Group( "Mining" )] public float RockPerScale { get; set; } = 22f;
 
-	/// <summary>A guaranteed cluster of small mineable rocks around the spawn, within spacewalk tether range.</summary>
-	[Property, Group( "Starter Cluster" )] public int StarterCount { get; set; } = 9;
+	/// <summary>A guaranteed cluster of small mineable rocks around the spawn, within spacewalk tether range.
+	/// The ring round the spawn is cut into <see cref="StarterSegments"/> slices; this many of them, picked at random,
+	/// get one rock each. Two neighbouring slices always stay empty, so there's a way out for the ship.</summary>
+	[Property, Group( "Starter Cluster" )] public int StarterCount { get; set; } = 4;
+	[Property, Group( "Starter Cluster" )] public int StarterSegments { get; set; } = 8;
 	[Property, Group( "Starter Cluster" )] public RangedFloat StarterDistance { get; set; } = new( 750f, 1350f );
 	[Property, Group( "Starter Cluster" )] public RangedFloat StarterScale { get; set; } = new( 0.5f, 1.2f );
 
@@ -42,13 +48,19 @@ public class AsteroidField : Component
 	{
 		if ( Models.Count == 0 ) return;
 
+		// Stations' footprints (field-local XY centre, keep-out radius). Read from their colliders: their OnStart may not have run yet.
+		_stations = Scene.GetAllComponents<Ship>()
+			.Where( s => s.IsStatic && s.FootprintRadius() is not null )
+			.Select( s => ((s.WorldPosition - WorldPosition).WithZ( 0 ), s.FootprintRadius().Value + StationClearance) )
+			.ToList();
+
 		var rng = new Random( Seed );
 
 		for ( int i = 0; i < SolidCount; i++ )
 			Spawn( rng, true );
 
-		for ( int i = 0; i < StarterCount; i++ )
-			SpawnStarter( rng, i );
+		foreach ( var segment in PickStarterSegments( rng ) )
+			SpawnStarter( rng, segment );
 
 		for ( int i = 0; i < BackgroundCount; i++ )
 			Spawn( rng, false );
@@ -65,7 +77,7 @@ public class AsteroidField : Component
 		{
 			pos = new Vector3( rng.Float( -1f, 1f ), rng.Float( -1f, 1f ), 0 ) * Radius;
 		}
-		while ( solid && pos.Length < ClearRadius && ++tries < 20 );
+		while ( ((solid && pos.Length < ClearRadius) || InsideStation( pos )) && ++tries < 20 );
 
 		float scale = solid
 			? rng.Float( SolidScale.Min, SolidScale.Max )
@@ -117,31 +129,45 @@ public class AsteroidField : Component
 		Vector3 p;
 		int tries = 0;
 		do p = new Vector3( rng.Float( -1f, 1f ), rng.Float( -1f, 1f ), 0 ) * Radius;
-		while ( p.Length < ClearRadius && ++tries < 20 );
+		while ( (p.Length < ClearRadius || InsideStation( p )) && ++tries < 20 );
 		return WorldPosition + p;
 	}
 
-	Vector3 RandomStarterPoint( Random rng )
+	List<(Vector3 centre, float radius)> _stations = new();
+
+	/// <summary>Is this field-local point (XY) inside a station's keep-out circle?</summary>
+	bool InsideStation( Vector3 p ) => _stations.Any( s => p.WithZ( 0 ).Distance( s.centre ) < s.radius );
+
+	/// <summary>Which ring slices get a starter rock: random ones, never the two neighbouring slices kept as the exit lane.</summary>
+	List<int> PickStarterSegments( Random rng )
 	{
-		var dir = Rotation.FromYaw( rng.Float( 0f, 360f ) ).Forward;
+		int n = Math.Max( 3, StarterSegments );
+		int lane = rng.Next( n );
+		var free = Enumerable.Range( 0, n ).Where( s => s != lane && s != (lane + 1) % n ).OrderBy( _ => rng.Next() ).ToList();
+		return free.Take( Math.Clamp( StarterCount, 0, free.Count ) ).ToList();
+	}
+
+	/// <summary>A point in ring slice <paramref name="segment"/>, kept off its edges so rocks in neighbouring slices don't touch.</summary>
+	Vector3 RandomStarterPoint( Random rng, int segment )
+	{
+		float slice = 360f / Math.Max( 3, StarterSegments );
+		var dir = Rotation.FromYaw( (segment + rng.Float( 0.25f, 0.75f )) * slice ).Forward;
 		return WorldPosition + dir * rng.Float( StarterDistance.Min, StarterDistance.Max );
 	}
 
-	void SpawnStarter( Random rng, int i )
+	void SpawnStarter( Random rng, int segment )
 	{
 		var model = Models[rng.Next( Models.Count )];
 		if ( model is null ) return;
 		var go = new GameObject( GameObject, true, "Asteroid (starter)" );
 		go.NetworkMode = NetworkMode.Never;
-		// Evenly around the spawn so some are always close to the airlock.
-		var dir = Rotation.FromYaw( i * 360f / Math.Max( 1, StarterCount ) + rng.Float( -15f, 15f ) ).Forward;
-		go.WorldPosition = WorldPosition + dir * rng.Float( StarterDistance.Min, StarterDistance.Max );
+		go.WorldPosition = RandomStarterPoint( rng, segment );
 		go.WorldRotation = Rotation.From( rng.Float( 0, 360 ), rng.Float( 0, 360 ), rng.Float( 0, 360 ) );
 		float scale = rng.Float( StarterScale.Min, StarterScale.Max );
 		go.WorldScale = scale;
 		go.Components.Create<ModelRenderer>().Model = model;
-		// Starter rocks come back near the spawn, so the start area never runs dry.
-		MakeMineable( go, model, scale, () => RandomStarterPoint( Random.Shared ) );
+		// Starter rocks come back in their own slice near the spawn, so the start area never runs dry and the lane stays open.
+		MakeMineable( go, model, scale, () => RandomStarterPoint( Random.Shared, segment ) );
 	}
 
 	protected override void OnUpdate()

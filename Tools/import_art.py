@@ -37,7 +37,7 @@ SHIPS = ["SM_Ship_Stealth_05", "SM_Ship_Fighter_01", "SM_Ship_Stealth_03", "SM_S
          "SM_Ship_Bomber_01", "SM_Ship_Bomber_04", "SM_Ship_Fighter_02", "SM_Ship_Fighter_04", "SM_Ship_Fighter_Heavy_04"]
 ASTEROIDS = [f"SM_Env_Astroid_0{i}" for i in range(1, 6)] + ["SM_Env_Astroid_Large_01", "SM_Env_Astroid_Large_02"]
 # Set dressing: big things that sit far below the flight plane.
-PROPS = ["SM_Ship_Station_01", "SM_Ship_Station_03", "SM_Ship_Colossal_01", "SM_Ship_Galactic_Carrier_01",
+PROPS = ["SM_Ship_Station_01", "SM_Ship_Station_02", "SM_Ship_Station_03", "SM_Ship_Station_04", "SM_Ship_Station_05", "SM_Ship_Station_06", "SM_Ship_Colossal_01", "SM_Ship_Galactic_Carrier_01",
          "SM_Ship_Massive_Transport_01", "SM_Ship_Cruiser_01", "SM_Ship_Cruiser_02", "SM_Ship_Cruiser_03",
          "SM_Env_Debris_Structure_01", "SM_Env_Debris_Structure_02", "SM_Env_Debris_Structure_03",
          "SM_Env_Debris_Shell_01", "SM_Env_Debris_Shell_02", "SM_Env_Debris_Shell_03", "SM_Env_Debris_Pipe_01"]

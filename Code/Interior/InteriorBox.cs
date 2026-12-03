@@ -25,6 +25,10 @@ public class InteriorBox : Component
 	/// <summary>Draw it as a grey-box when the interior has ShowGreybox on. Off for placed pieces (they have their own visuals).</summary>
 	[Property] public bool DrawGreybox { get; set; } = true;
 
+	/// <summary>Grey-box colour for this box. Fully transparent (the default) = the interior's wall/floor colour.
+	/// Lets a big interior colour-code its zones (a station's rooms) before real art exists.</summary>
+	[Property] public Color GreyboxColor { get; set; } = Color.Transparent;
+
 	protected override void DrawGizmos()
 	{
 		Gizmo.Draw.Color = Kind == BoxKind.Wall ? Color.Orange : Color.Cyan.WithAlpha( 0.5f );

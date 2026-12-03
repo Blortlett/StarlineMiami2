@@ -74,6 +74,25 @@ public class ShipInterior : Component
 	protected override void OnUpdate()
 	{
 		if ( _rebuild ) { _rebuild = false; Rebuild(); }
+		UpdateDockView();
+	}
+
+	List<DockZone> _docks;
+
+	/// <summary>
+	/// Interiors with <see cref="DockZone"/>s (stations): the hull is hidden for your camera while you're aboard on foot
+	/// OR anywhere over one of the docks (flying in, sitting parked, on the dock floor), so you can see your ship under
+	/// the station's roof. Interiors without docks keep the event-driven <see cref="SetLocalViewInside"/> calls.
+	/// </summary>
+	void UpdateDockView()
+	{
+		_docks ??= GetComponentsInChildren<DockZone>().ToList();
+		if ( _docks.Count == 0 ) return;
+		var ch = PlayerCharacter.Local;
+		if ( !ch.IsValid() ) return;
+		bool aboard = ch.Interior == this && ch.IsOnFoot && !ch.IsEva;
+		bool overDock = _docks.Any( d => d.IsValid() && d.Contains( ch.WorldPosition ) );
+		SetLocalViewInside( aboard || overDock );
 	}
 
 	/// <summary>Re-read wall boxes (call after moving or adding <see cref="InteriorBox"/>es at runtime).</summary>
@@ -97,7 +116,8 @@ public class ShipInterior : Component
 			}
 
 			if ( ShowGreybox && box.DrawGreybox && !box.GameObject.Children.Any( c => c.Name == "Greybox" ) )
-				CreateGreybox( box, box.Kind == InteriorBox.BoxKind.Wall ? GreyboxWallColor : GreyboxFloorColor );
+				CreateGreybox( box, box.GreyboxColor.a > 0f ? box.GreyboxColor
+					: box.Kind == InteriorBox.BoxKind.Wall ? GreyboxWallColor : GreyboxFloorColor );
 		}
 	}
 

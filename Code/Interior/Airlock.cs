@@ -10,6 +10,10 @@ public class Airlock : Interactable
 	/// <summary>How far behind the hull the outer door is.</summary>
 	[Property] public float OutsideGap { get; set; } = 90f;
 
+	/// <summary>Where the outer door is, instead of behind the hull (a station dock's airlock: its door is over the pads).
+	/// Only its XY is used; the door is always level with the flight plane.</summary>
+	[Property] public GameObject OutsideMarker { get; set; }
+
 	public Airlock()
 	{
 		Prompt = "Spacewalk";
@@ -23,13 +27,28 @@ public class Airlock : Interactable
 		{
 			var ship = Ship;
 			if ( !ship.IsValid() ) return WorldPosition;
-			var box = ship.GetComponent<BoxCollider>();
-			float back = box.IsValid() ? box.Center.x - box.Scale.x * 0.5f : -300f;
+			if ( OutsideMarker.IsValid() ) return OutsideMarker.WorldPosition.WithZ( ship.WorldPosition.z );
+			float back = ship.RearX( -300f );
 			return ship.WorldTransform.PointToWorld( new Vector3( back - OutsideGap, 0, 0 ) ).WithZ( ship.WorldPosition.z );
 		}
 	}
 
-	public override string GetPrompt( PlayerCharacter character ) => character?.IsEva == true ? "Enter ship" : "Spacewalk";
+	public override string GetPrompt( PlayerCharacter character )
+	{
+		if ( character?.IsEva == true ) return Ship?.IsStatic == true ? "Enter station" : "Enter ship";
+		if ( DockedStation is not null ) return "Disembark";
+		if ( HomeShipInMyDock( character ) ) return "Board your ship";
+		return "Spacewalk";
+	}
+
+	/// <summary>The station dock this (ship's) airlock opens into, if the ship is parked in one.</summary>
+	public DockZone DockedStation =>
+		Ship.IsValid() && !Ship.IsStatic && DockZone.Find( Scene, OutsidePoint ) is DockZone d && d.Station != Ship ? d : null;
+
+	/// <summary>This is a station dock's airlock and the character's home ship is parked in that dock.</summary>
+	public bool HomeShipInMyDock( PlayerCharacter character ) =>
+		GetComponentInParent<DockZone>() is DockZone dock && character?.Player?.HomeShip is Ship home
+		&& home.IsValid() && !home.IsDead && dock.Contains( home.WorldPosition );
 
 	public override bool CanInteract( PlayerCharacter character ) =>
 		base.CanInteract( character ) && Ship.IsValid() && !Ship.IsDead

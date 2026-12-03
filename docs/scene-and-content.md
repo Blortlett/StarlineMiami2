@@ -8,11 +8,11 @@
 | Camera | CameraComponent, ShipCamera, Bloom | FOV 40, ZFar ~118000 (far enough for the backdrop); on-foot mode added (see [walking.md](walking.md)) |
 | HUD | ScreenPanel, FlightHud | |
 | Game Manager | SpaceGameManager, NpcSpawner | Spawns `prefabs/player.prefab`. `Mode`: **WalkableShip** (default: on foot in your home ship) or **FlightSandbox** (always flying, 1–6 swap ships). The spawner keeps 2 Police (`prefabs/npcs/police.prefab`, on the station's patrol ring), 2 Explorers (`prefabs/npcs/explorer.prefab`) and 3 Miners (`prefabs/npcs/miner.prefab`), both from the sector rim, alive, refilling losses after 30 s |
-| Asteroid Field | AsteroidField | 90 solid rocks on the flight plane plus 260 decorative ones below; seed 1337, radius ~31500, keeps ~3150 units clear around the spawn point |
-| Trade Station | (prefab `prefabs/stations/trade_station.prefab`) | At 16000, 4000. Carries a `PoliceStation` marker (`PatrolRadius` 6000, `PoliceRange` 15000) |
+| Asteroid Field | AsteroidField | 90 solid rocks on the flight plane plus 260 decorative ones below; seed 1337, radius ~31500, keeps ~3150 units clear around the spawn point, apart from the starter cluster: `StarterCount` 4 rocks in random slices of `StarterSegments` 8, with two neighbouring slices always empty so the ship can't be boxed in |
+| Trade Station | (prefab `prefabs/stations/trade_station.prefab`) | At 34000, 6000. Station_01 at 1.5× real size (~33,300 across) with four fly-in ship docks; hull collider built from pieces with gaps at the dock mouths. Carries a `PoliceStation` marker (`PatrolRadius` 20000, `PoliceRange` 26000). Layout: [The trade station](meta-game.md#the-trade-station) |
 | Backdrop (Nebula) | ModelRenderer, Backdrop | Dev plane scaled ×1312 at z −52500 with `nebula_01.vmat`, dimmed by its tint |
 | Stars | Starfield | 700 points, z −36700 to −6560, size 21–58 |
-| Space Dust | Starfield | 300 faint points, z −2360 to −315, size 10–24 |
+| Space Dust | Starfield | 300 faint points, z −4000 to −1400 (below the station's interior floor at −400), size 10–24 |
 | Set Dressing | (49 model children) | Capital ships, stations and wreckage under the plane |
 
 The player's ship and character aren't in the scene: they're spawned at runtime from the player prefab. NPC ships aren't either: the `NpcSpawner` spawns them.

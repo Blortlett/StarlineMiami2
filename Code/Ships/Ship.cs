@@ -96,6 +96,10 @@ public class Ship : Component
 	/// <summary>Resize the BoxCollider to fit the visual model on start.</summary>
 	[Property, Group( "Feel" )] public bool AutoFitCollider { get; set; } = true;
 
+	/// <summary>Size on the flight plane (see <see cref="FootprintRadius"/>) when the root has no collider to read it from:
+	/// stations built from many child colliders. 0 = read the root collider.</summary>
+	[Property, Group( "Feel" )] public float FootprintOverride { get; set; }
+
 	// ───────────────────────────── State ─────────────────────────────
 
 	[Sync] public FlightMode Mode { get; set; } = FlightMode.Strafe;
@@ -188,8 +192,8 @@ public class Ship : Component
 		if ( AutoFitCollider )
 			FitCollider();
 
-		if ( GetComponent<BoxCollider>() is BoxCollider box )
-			Radius = MathF.Max( box.Scale.x, box.Scale.y ) * 0.5f;
+		if ( FootprintRadius() is float r )
+			Radius = r;
 
 		if ( !IsStatic ) CreateEngineGlow();
 		RefreshWeapons();
@@ -589,6 +593,32 @@ public class Ship : Component
 			float flicker = 1f + MathF.Sin( Time.Now * 40f ) * 0.05f;
 			_engineLight.LightColor = EngineColor * (0.15f + EngineOutput * 1.6f) * flicker;
 		}
+	}
+
+	/// <summary>
+	/// Size on the flight plane from the root collider, readable before OnStart: half the longest side of a
+	/// BoxCollider, or the radius of a cylinder HullCollider (stations: round, so ships can fly right up to the
+	/// ring instead of bumping into the corners of a box). Null if the root has neither.
+	/// </summary>
+	public float? FootprintRadius()
+	{
+		if ( FootprintOverride > 0f )
+			return FootprintOverride;
+		if ( GetComponent<BoxCollider>() is BoxCollider box )
+			return MathF.Max( box.Scale.x, box.Scale.y ) * 0.5f;
+		if ( GetComponent<HullCollider>() is HullCollider hull && hull.Type == HullCollider.PrimitiveType.Cylinder )
+			return hull.Radius;
+		return null;
+	}
+
+	/// <summary>Ship-local x of the back of the hull (where airlocks let you out), from the root collider.</summary>
+	public float RearX( float fallback )
+	{
+		if ( GetComponent<BoxCollider>() is BoxCollider box )
+			return box.Center.x - box.Scale.x * 0.5f;
+		if ( GetComponent<HullCollider>() is HullCollider hull && hull.Type == HullCollider.PrimitiveType.Cylinder )
+			return hull.Center.x - hull.Radius;
+		return fallback;
 	}
 
 	/// <summary>Fit the root BoxCollider to the visual model's bounds (in ship space).</summary>

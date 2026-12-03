@@ -88,9 +88,9 @@ public class PlayerPilot : ShipPilot
 		if ( Inventory is not null && InputActions.Pressed( "Inventory", "tab" ) )
 			Inventory.IsOpen = !Inventory.IsOpen;
 
-		// Admin, editor only: numpad 5 fills your bag with Rock (top-row 5 is hotbar slot 5).
+		// Admin, editor only: numpad 5 gives Metal, Fuel and Rock (top-row 5 is hotbar slot 5).
 		if ( Game.IsEditor && Input.Keyboard.Pressed( AdminRockKey ) )
-			GiveAdminRock();
+			GiveAdminKit();
 
 		if ( !Ship.IsValid() ) { AimPoint = null; return; }
 
@@ -135,20 +135,38 @@ public class PlayerPilot : ShipPilot
 
 	// ───────────────────────────── Admin ─────────────────────────────
 
-	/// <summary>Keyboard key for <see cref="GiveAdminRock"/>: numpad 5.</summary>
+	/// <summary>Keyboard key for <see cref="GiveAdminKit"/>: numpad 5.</summary>
 	public const string AdminRockKey = "KP_5";
 
-	/// <summary>Admin / playtest shortcut (numpad 5, editor only): add up to <paramref name="amount"/> Rock, as much as
-	/// the bag has room for, and toast it. Returns how many were added.</summary>
+	/// <summary>Admin / playtest shortcut (numpad 5, editor only): 100 Metal, 50 Fuel and up to 500 Rock, each as much as
+	/// the bag has room for (Metal and Fuel first, so a bag of Rock can't crowd them out), in one toast.</summary>
+	public void GiveAdminKit()
+	{
+		var given = new List<string>();
+		foreach ( var (item, amount) in new[] { (Items.Metal, 100), (Items.Fuel, 50), (Items.Rock, 500) } )
+			if ( GiveAdmin( item, amount ) is int n and > 0 ) given.Add( $"+{n} {item.DisplayName}" );
+
+		if ( given.Count == 0 ) Toast.Warn( "Admin: no room in your bag" );
+		else Toast.Show( $"Admin: {string.Join( ", ", given )}" );
+	}
+
+	/// <summary>Add up to <paramref name="amount"/> Rock, as much as fits, and toast it. Returns how many were added.</summary>
 	public int GiveAdminRock( int amount = 500 )
 	{
-		var inv = Inventory;
-		if ( inv is null ) return 0;
-		int n = Math.Min( amount, inv.SpaceFor( Items.Rock ) );
-		if ( n <= 0 ) { Toast.Warn( "Admin: no room for Rock" ); return 0; }
-		inv.Add( Items.Rock, n );
-		Toast.Show( $"Admin: +{n} Rock" );
+		int n = GiveAdmin( Items.Rock, amount );
+		if ( n <= 0 ) Toast.Warn( "Admin: no room for Rock" );
+		else Toast.Show( $"Admin: +{n} Rock" );
 		return n;
+	}
+
+	/// <summary>Add up to <paramref name="amount"/> of <paramref name="item"/>, as much as the bag has room for. Returns how many.</summary>
+	int GiveAdmin( ItemDefinition item, int amount )
+	{
+		var inv = Inventory;
+		if ( inv is null || item is null ) return 0;
+		int n = Math.Min( amount, inv.SpaceFor( item ) );
+		if ( n > 0 ) inv.Add( item, n );
+		return Math.Max( n, 0 );
 	}
 
 	// ───────────────────────────── Walkable mode ─────────────────────────────

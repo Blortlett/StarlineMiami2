@@ -150,7 +150,14 @@ public class NpcSpawner : Component
 
 		float radius = SectorRadius > 0f ? SectorRadius
 			: Scene.GetAllComponents<AsteroidField>().FirstOrDefault() is AsteroidField f ? f.Radius : 30000f;
+		// The rim can cross a big station: try other angles rather than spawn inside its hull.
+		for ( int tries = 0; tries < 12 && InsideStation( Rotation.FromYaw( angle ).Forward * radius ); tries++ )
+			angle = r.Float( 0f, 360f );
 		var edge = Rotation.FromYaw( angle ).Forward * radius;
 		return (edge, angle + 180f);   // facing into the sector
 	}
+
+	/// <summary>Within a station's footprint (static ship), plus a margin for the spawned ship itself?</summary>
+	bool InsideStation( Vector3 p ) => Scene.GetAllComponents<Ship>()
+		.Any( s => s.IsStatic && s.WorldPosition.WithZ( 0 ).Distance( p.WithZ( 0 ) ) < (s.FootprintRadius() ?? 0f) + 1500f );
 }

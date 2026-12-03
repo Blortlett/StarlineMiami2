@@ -29,6 +29,7 @@ r["admin rock"] = new { Key = SpaceBox.PlayerPilot.AdminRockKey, Game.IsEditor, 
 inv.Clear(); inv.GiveStarterKit();
 
 var station = scene.GetAllComponents<SpaceBox.PoliceStation>().First();
+var hullR = station.GetComponent<SpaceBox.Ship>()?.Radius ?? 0f;   // "near the station" = this far outside its hull
 var ship = pilot.HomeShip;
 SpaceBox.MineJob miner = null; var t0 = Time.Now;
 while ( Time.Now - t0 < 20f && (miner = scene.GetAllComponents<SpaceBox.MineJob>().FirstOrDefault()) is null ) await Task.Delay( 200 );
@@ -52,7 +53,7 @@ miner.FleeTime = fleeTime;
 var farNpc = SpaceBox.NpcCharacter.SpawnInSpace( scene, station.WorldPosition + new Vector3( 0, station.PoliceRange + 5000, 0 ) );
 farNpc.ApplyDamage( 5, ship.GameObject ); await Task.Delay( 100 );
 bool farNpcWanted = wanted.IsWanted;
-var nearNpc = SpaceBox.NpcCharacter.SpawnInSpace( scene, station.WorldPosition + new Vector3( 0, 4000, 0 ) );
+var nearNpc = SpaceBox.NpcCharacter.SpawnInSpace( scene, station.WorldPosition + new Vector3( 0, hullR + 4000, 0 ) );
 nearNpc.ApplyDamage( 5, pilot.Character.GameObject ); await Task.Delay( 100 );
 r["npc on foot"] = new { FarHurt = farNpc.Health < farNpc.MaxHealth, FarWanted = farNpcWanted, NearHurt = nearNpc.Health < nearNpc.MaxHealth, NearWanted = wanted.IsWanted };   // true, false, true, true
 farNpc.GameObject.Destroy(); nearNpc.GameObject.Destroy();
@@ -61,8 +62,8 @@ wanted.Clear();
 // Near the station: Wanted, and police switch to pursuit and fire.
 var patrols = scene.GetAllComponents<SpaceBox.PatrolJob>().ToList();
 r["police before"] = new { Count = patrols.Count, States = patrols.Select( p => p.State.ToString() ).ToList() };
-mship.WorldPosition = station.WorldPosition + new Vector3( 4000, 0, 0 );
-ship.WorldPosition = station.WorldPosition + new Vector3( -5000, 0, 0 ); ship.SetMotion( Vector3.Zero, 0 );   // across the station from the miner, so it doesn't shove us when it flees
+mship.WorldPosition = station.WorldPosition + new Vector3( hullR + 4000, 0, 0 );
+ship.WorldPosition = station.WorldPosition + new Vector3( -(hullR + 5000), 0, 0 ); ship.SetMotion( Vector3.Zero, 0 );   // across the station from the miner, so it doesn't shove us when it flees
 mship.ApplyDamage( 5, mship.WorldPosition, ship.GameObject ); await Task.Delay( 300 );
 r["crime near station"] = new { wanted.IsWanted, Seconds = MathF.Round( wanted.WantedFor ) };   // true, 180
 float hp0 = ship.Hull + ship.Shield;

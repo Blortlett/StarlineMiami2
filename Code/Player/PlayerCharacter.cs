@@ -128,6 +128,21 @@ public class PlayerCharacter : CharacterBase
 	public void StartSpacewalk( Airlock airlock )
 	{
 		if ( IsEva || !airlock.IsValid() ) return;
+
+		// Parked in a station dock: step straight off onto the dock floor, no spacewalk.
+		if ( airlock.DockedStation is DockZone dock )
+		{
+			MoveAboard( dock.Station, dock.Entry );
+			return;
+		}
+
+		// A dock's airlock with your home ship parked in that dock: walk straight aboard it.
+		if ( airlock.HomeShipInMyDock( this ) )
+		{
+			var ownShip = Player.HomeShip;
+			MoveAboard( ownShip, ownShip.GetComponentInChildren<Airlock>()?.GameObject );
+			return;
+		}
 		var outside = airlock.OutsidePoint;
 		var leaving = airlock.Ship;
 		Interior.SetLocalViewInside( false );
