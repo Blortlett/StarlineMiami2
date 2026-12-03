@@ -26,7 +26,8 @@ In the default game mode you spawn **on foot inside your own ship**. **Every pla
 | `PlayerCharacter` | `Code/Player/PlayerCharacter.cs` | Your body, a `CharacterBase`: turns WASD into a walk wish, faces the mouse, and picks the nearest `Interactable` in range as its `Focus`. Also spacewalks, the hand miner and build mode |
 | `ShipInterior` | `Code/Interior/ShipInterior.cs` | Sits on an `Interior` child of a walkable ship. Collects the walls, handles the character's wall collision, draws the grey-box, and hides the hull for your camera while you're on foot |
 | `InteriorBox` | `Code/Interior/InteriorBox.cs` | A wall or floor panel with a size and an editor gizmo. **Not a collider**: walls never affect the ship's physics |
-| `Interactable` / `Helm` | `Code/Interior/` | Things you can press E on. The helm hands the ship to your pilot and has a `StandPoint` you return to when you leave |
+| `Interactable` / `Helm` | `Code/Interior/` | Things you can press E on. The helm hands the ship to your pilot and has a `StandPoint` you return to when you leave. An interactable can also be shown but refused (`Refusal`): E then shows a toast instead, e.g. another ship's helm, "Locked - this isn't your ship" |
+| `CargoHold` | `Code/Interior/CargoHold.cs` | E opens the Cargo window on the ship's `ShipCargo` (on an NPC ship only once it's derelict) |
 | `Ship` cruise control | `Code/Ships/Ship.cs` | With no active pilot, the ship brakes on its reverse thrusters and stops spinning. The HUD shows "CRUISE CONTROL" |
 | `ShipCamera` on-foot mode | `Code/Camera/ShipCamera.cs` | Closer in (`FootHeight`), centred on you, and **turns with the ship** so the interior always looks upright. Blends smoothly between modes; each mode keeps its own zoom |
 
@@ -96,6 +97,10 @@ It also checked that swapping ship while flying puts you at the new helm.
 6. **Test it.** Run `Tools/tests/walkable_ship.cs` in play mode.
 
 `Tools/greybox_interiors.py` rebuilds interiors through the editor and can be re-run. It replaces the whole `Interior` child, so once you start editing a ship's interior by hand, remove that ship from the script's list (or move its layout into `PRESETS`).
+
+## Other ships' interiors
+
+You can walk inside ships that aren't yours: stations (through their airlock) and boarded NPC miners ([boarding](meta-game.md#boarding)). It works the same way as your own ship: the character becomes a child of that ship, walks in its local space, and that ship's hull hides for your camera. Leaving through its airlock puts you on a spacewalk tethered to your own ship, as always. Aboard someone else's ship you can be shot by hand weapons fired aboard it (the captain), the helm is locked, and items on the floor (the captain's drops) are collected by walking over them.
 
 ## Known limits / next up
 

@@ -41,6 +41,9 @@ public class PlayerCharacter : CharacterBase
 	/// <summary>Smeltery / Crafting Station whose window is open.</summary>
 	public CraftingBench OpenBench { get; set; }
 
+	/// <summary>Cargo hold whose Cargo window is open (the hold's grid next to your inventory).</summary>
+	public CargoHold OpenCargo { get; private set; }
+
 	public BuildMode Build => GetComponent<BuildMode>();
 
 	/// <summary>Asteroid the hand miner is pointing at (for the HUD).</summary>
@@ -111,7 +114,7 @@ public class PlayerCharacter : CharacterBase
 	public void SetOnFoot( bool onFoot )
 	{
 		IsOnFoot = onFoot;
-		if ( !onFoot ) { OpenBench = null; if ( Build?.IsActive == true ) Build.Toggle(); }
+		if ( !onFoot ) { OpenBench = null; OpenCargo = null; if ( Build?.IsActive == true ) Build.Toggle(); }
 		LocalVelocity = Vector2.Zero;
 		Focus = null;
 		if ( Body.IsValid() ) Body.Enabled = onFoot;
@@ -128,7 +131,7 @@ public class PlayerCharacter : CharacterBase
 		var outside = airlock.OutsidePoint;
 		var leaving = airlock.Ship;
 		Interior.SetLocalViewInside( false );
-		OpenTrader = null; OpenBench = null;
+		OpenTrader = null; OpenBench = null; OpenCargo = null;
 
 		// Outside, you belong to (and are tethered to) your own ship.
 		var home = Player?.HomeShip;
@@ -158,6 +161,48 @@ public class PlayerCharacter : CharacterBase
 		PlaceAt( airlock.GameObject );
 		_tether?.Destroy(); _tether = null;
 		_beam?.Destroy(); _beam = null;
+	}
+
+	/// <summary>Put the character aboard <paramref name="ship"/> on foot, standing at <paramref name="marker"/> (default: the
+	/// interior's spawn point), from wherever they are (another ship, a spacewalk). Used when you're knocked out aboard an
+	/// NPC ship and wake up in your own.</summary>
+	public void MoveAboard( Ship ship, GameObject marker = null )
+	{
+		var interior = ship.IsValid() ? ship.GetComponentInChildren<ShipInterior>() : null;
+		if ( !interior.IsValid() ) return;
+		if ( Interior.IsValid() && !IsProxy ) Interior.SetLocalViewInside( false );
+		OpenTrader = null; OpenBench = null; OpenCargo = null;
+		IsEva = false;
+		EvaVelocity = Vector3.Zero;
+		Ship = ship; Interior = interior;
+		GameObject.SetParent( ship.GameObject, false );
+		_tether?.Destroy(); _tether = null;
+		_beam?.Destroy(); _beam = null;
+		_airlock = null;
+		var at = marker.IsValid() ? marker : interior.SpawnPoint;
+		if ( at.IsValid() ) PlaceAt( at );
+		else LocalPosition = new Vector3( 0, 0, interior.FloorHeight );
+		SetOnFoot( true );
+	}
+
+	/// <summary>Test hook: be aboard <paramref name="ship"/> as if you'd come in through its airlock.</summary>
+	public void TeleportAboard( Ship ship ) => MoveAboard( ship, ship?.GetComponentInChildren<Airlock>()?.GameObject );
+
+	// ───────────────────────────── Cargo window ─────────────────────────────
+
+	/// <summary>Open the Cargo window on a hold (and the inventory beside it). <see cref="CargoHold.Interact"/> checks it may.</summary>
+	public void OpenCargoHold( CargoHold hold )
+	{
+		OpenCargo = hold;
+		OpenBench = null; OpenTrader = null;
+		if ( Player?.Inventory is PlayerInventory inv ) inv.IsOpen = true;
+	}
+
+	public void CloseCargo()
+	{
+		if ( OpenCargo is null ) return;
+		OpenCargo = null;
+		if ( Player?.Inventory is PlayerInventory inv ) inv.IsOpen = false;
 	}
 
 	// ───────────────────────────── Health ─────────────────────────────
@@ -205,13 +250,18 @@ public class PlayerCharacter : CharacterBase
 		FindFocus();
 
 		if ( Focus.IsValid() && InputActions.Pressed( "Use", "e" ) )
-			Focus.Interact( this );
+		{
+			if ( Focus.CanInteract( this ) ) Focus.Interact( this );
+			else if ( Focus.Refusal( this ) is string why ) Toast.Warn( why );
+		}
 
 		// Bench / trader windows close when you walk away (or go outside, or take the helm).
 		bool TooFar( Interactable it ) => IsEva || !it.IsValid() || it.Ship != Ship
 			|| (new Vector2( Interior.ToShipLocal( it.GameObject ).Position.x, Interior.ToShipLocal( it.GameObject ).Position.y ) - new Vector2( LocalPosition.x, LocalPosition.y )).Length > it.Range * 1.6f;
 		if ( OpenBench is not null && TooFar( OpenBench ) ) OpenBench = null;
 		if ( OpenTrader is not null && TooFar( OpenTrader ) ) OpenTrader = null;
+		// The Cargo window also goes with the inventory (Tab).
+		if ( OpenCargo is not null && (TooFar( OpenCargo ) || inv?.IsOpen != true || !OpenCargo.CanOpen( this )) ) OpenCargo = null;
 
 		if ( Build?.IsActive != true ) UseHeldItem( dt );
 		Animate();
@@ -342,7 +392,7 @@ public class PlayerCharacter : CharacterBase
 		{
 			var p = Interior.ToShipLocal( it.GameObject ).Position;
 			float d = (new Vector2( p.x, p.y ) - me).Length;
-			if ( d > it.Range || d >= best || !it.CanInteract( this ) ) continue;
+			if ( d > it.Range || d >= best || (!it.CanInteract( this ) && it.Refusal( this ) is null) ) continue;
 			best = d;
 			Focus = it;
 		}

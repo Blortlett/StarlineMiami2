@@ -61,8 +61,14 @@ public class MineJob : NpcJob
 		Target = null;
 	}
 
+	/// <summary>Boarded (a player aboard, or the captain away from the helm): the job waits, keeping its rock.</summary>
+	public bool Paused => GetComponent<Boardable>() is Boardable b && b.HoldsControls;
+
 	protected override void Tick()
 	{
+		// Normally the pilot is switched off while boarded, so this doesn't even tick; belt and braces.
+		if ( Paused ) { Pilot.HoldFire(); Pilot.Idle(); return; }
+
 		if ( !Target.IsValid() || Target.IsDepleted )
 		{
 			Target = null;

@@ -197,6 +197,10 @@ public abstract class CharacterBase : Component
 		return ShotResult.Fired;
 	}
 
+	/// <summary>Damage one shot of <paramref name="gun"/> does when this character fires it. Default: the gun's own
+	/// <see cref="ItemDefinition.Damage"/>; a captain fires the same pistol weaker.</summary>
+	public virtual float HandWeaponDamage( ItemDefinition gun ) => gun.Damage;
+
 	/// <summary>Use one round. Default: unlimited.</summary>
 	protected virtual bool TakeRound( ItemDefinition ammo ) => true;
 

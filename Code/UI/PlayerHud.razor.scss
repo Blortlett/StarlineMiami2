@@ -186,3 +186,44 @@ ItemIcon {
 }
 /* The slot itself takes the press/release, not the icon text inside it. */
 .slot * { pointer-events: none; }
+
+/* The Cargo window: the hold's grid beside the bag. */
+.bag-row {
+	flex-direction: row;
+	align-items: flex-end;
+	gap: 10px;
+}
+
+.cargo {
+	flex-direction: column;
+	width: 392px; /* 6 columns, like the bag */
+	.cargo-head { flex-direction: row; align-items: center; justify-content: space-between; }
+	.title { font-weight: 700; font-size: 13px; color: #ffcf7a; }
+	.grid { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+	.craft {
+		padding: 3px 10px;
+		font-weight: 700; font-size: 11px;
+		background-color: rgba(255, 207, 122, 0.2);
+		border: 1px solid rgba(255, 207, 122, 0.6);
+		cursor: pointer;
+		pointer-events: all;
+		&:hover { background-color: rgba(255, 207, 122, 0.4); }
+	}
+}
+
+/* The captain's health while you fight them aboard their ship. */
+.captain {
+	position: absolute;
+	top: 24px; left: 50%;
+	width: 320px; margin-left: -160px;
+	flex-direction: column;
+	align-items: center;
+	gap: 3px;
+	.label { font-weight: 700; font-size: 12px; letter-spacing: 2px; color: #ff9d8a; text-shadow: 0 1px 2px black; }
+	.bar {
+		position: relative; width: 100%; height: 14px;
+		background-color: rgba(0, 0, 0, 0.6);
+		.fill { position: absolute; left: 0; top: 0; bottom: 0; background-color: #e2524a; }
+		label { position: relative; font-size: 10px; font-weight: 700; padding-left: 6px; text-shadow: 0 1px 2px black; }
+	}
+}

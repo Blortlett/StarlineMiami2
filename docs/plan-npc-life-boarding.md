@@ -1,6 +1,6 @@
 # Plan: NPC life, on-foot guns and boarding
 
-**Status:** approved (2026-12-03). **M1, M2, M3 and M4 built** (2026-12-03); run the rest in order, M5 next.
+**Status:** approved (2026-12-03). **M1 to M5 built** (2026-12-03); run the rest in order, M6 next. M5 as built: [meta-game.md#boarding](meta-game.md#boarding).
 **Builds on:** the meta game ([meta-game.md](meta-game.md), [plan-meta-game.md](plan-meta-game.md)), walkable ships ([walking.md](walking.md)), weapons ([weapons.md](weapons.md)), the AI pilot ([architecture.md](architecture.md#aipilot-aipilotcs)).
 
 ## The goal

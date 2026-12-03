@@ -18,6 +18,10 @@ public abstract class Interactable : Component
 
 	public virtual bool CanInteract( PlayerCharacter character ) => Active;
 
+	/// <summary>Why this is shown but can't be used (e.g. "Locked - this isn't your ship"), or null. A refused
+	/// interactable still gets the focus prompt; pressing E shows this as a toast instead of <see cref="Interact"/>.</summary>
+	public virtual string Refusal( PlayerCharacter character ) => null;
+
 	/// <summary>Prompt text for this character (e.g. the airlock says "Enter ship" from outside).</summary>
 	public virtual string GetPrompt( PlayerCharacter character ) => Prompt;
 

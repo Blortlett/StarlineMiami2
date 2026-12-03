@@ -6,7 +6,9 @@ namespace SpaceBox;
 /// Keeps the sector populated with NPC ships doing jobs. Each <see cref="Entry"/> is a job's prefab and how
 /// many of it should be alive; losses are replaced after <see cref="RefillDelay"/>. Destroyed NPC ships
 /// don't respawn in place - the wreck is cleared and a fresh ship arrives from the edge of the sector
-/// (police: near their station). Put it on the Game Manager. Host only.
+/// (police: near their station). A derelict (a boarded miner whose captain is dead) counts as alive until nobody has
+/// been aboard or near it for <see cref="DerelictDespawnTime"/>; then it's removed and replaced the same way.
+/// Put it on the Game Manager. Host only.
 ///
 /// In space.scene: 2 police (<see cref="PatrolJob"/>), 2 explorers (<see cref="ExploreJob"/>) and
 /// 3 miners (<see cref="MineJob"/>, prefabs/npcs/miner.prefab), the miners arriving from the sector edge.
@@ -43,6 +45,10 @@ public class NpcSpawner : Component
 	/// <summary>Radius of the sector rim for edge spawns. 0 = the asteroid field's radius.</summary>
 	[Property] public float SectorRadius { get; set; } = 0f;
 
+	/// <summary>A derelict (boarded ship whose captain is dead) is removed once nobody has been aboard or near it
+	/// (<see cref="Boardable.WatchDistance"/>) for this many seconds; a replacement arrives after <see cref="RefillDelay"/>.</summary>
+	[Property] public float DerelictDespawnTime { get; set; } = 45f;
+
 	/// <summary>Seconds a destroyed NPC's wreck stays (invisible) before it's removed.</summary>
 	[Property] public float WreckLifetime { get; set; } = 3f;
 
@@ -73,6 +79,14 @@ public class NpcSpawner : Component
 			for ( int i = alive.Count - 1; i >= 0; i-- )
 			{
 				var s = alive[i];
+				if ( s.IsValid() && !s.IsDead && s.GetComponent<Boardable>() is Boardable b && b.IsDerelict && b.SinceWatched > DerelictDespawnTime )
+				{
+					// Looted and left: clear it away quietly (nobody's looking) and send a new one later.
+					alive.RemoveAt( i );
+					s.GameObject.Destroy();
+					refills.Add( RefillDelay );
+					continue;
+				}
 				if ( s.IsValid() && !s.IsDead ) continue;
 				alive.RemoveAt( i );
 				if ( s.IsValid() ) _wrecks.Add( (s, WreckLifetime) );

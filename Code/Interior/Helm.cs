@@ -15,12 +15,23 @@ public class Helm : Interactable
 		Prompt = "Take helm";
 	}
 
+	/// <summary>Your own ship's helm only, and only while nobody else is flying it.</summary>
 	public override bool CanInteract( PlayerCharacter character )
 	{
 		var ship = Ship;
-		return base.CanInteract( character ) && ship.IsValid() && !ship.IsDead
+		return base.CanInteract( character ) && ship.IsValid() && !ship.IsDead && IsOwnShip( character )
 			&& !(ship.Pilot.IsValid() && ship.Pilot.Active);   // someone's already flying
 	}
+
+	/// <summary>Another ship's helm (a boarded NPC ship) can't be taken: loot only.</summary>
+	public override string Refusal( PlayerCharacter character ) =>
+		base.CanInteract( character ) && Ship.IsValid() && !Ship.IsDead && !IsOwnShip( character ) ? "Locked - this isn't your ship" : null;
+
+	public override string GetPrompt( PlayerCharacter character ) => IsOwnShip( character ) ? Prompt : "Helm (locked)";
+
+	/// <summary>Is this the character's player's home ship? (No player = e.g. the flight sandbox: not locked.)</summary>
+	bool IsOwnShip( PlayerCharacter character ) =>
+		character?.Player is not PlayerPilot p || !p.HomeShip.IsValid() || p.HomeShip == Ship;
 
 	public override void Interact( PlayerCharacter character )
 	{

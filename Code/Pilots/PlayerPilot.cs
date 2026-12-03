@@ -210,8 +210,48 @@ public class PlayerPilot : ShipPilot
 		if ( ship == HomeShip ) Die();
 	}
 
-	/// <summary>The character's health hit zero (on a spacewalk).</summary>
-	public void OnCharacterKilled() => Die();
+	/// <summary>The character's health hit zero: knocked out if it happened aboard someone else's ship
+	/// (<see cref="KnockOut"/>), otherwise a normal death.</summary>
+	public void OnCharacterKilled()
+	{
+		var ch = Character;
+		var ship = ch.IsValid() && !ch.IsEva ? ch.Ship : null;
+		if ( ship.IsValid() && ship != HomeShip && !ship.IsStatic && ship.GetComponent<ShipCargo>() is ShipCargo cargo
+			&& HomeShip.IsValid() && !HomeShip.IsDead )
+		{
+			KnockOut( ship, cargo );
+			return;
+		}
+		Die();
+	}
+
+	/// <summary>
+	/// Killed aboard an NPC ship: softer than death. What you carried goes into that ship's hold (what doesn't fit floats
+	/// outside its hull); you wake up at your own ship's spawn point at full health. Your ship and its fitted modules are
+	/// untouched. The captain heals and goes back to the helm (with your stuff aboard).
+	/// </summary>
+	void KnockOut( Ship ship, ShipCargo cargo )
+	{
+		var ch = Character;
+		var items = Inventory?.Clear() ?? new List<ItemStack>();
+		var overflow = new List<ItemStack>();
+		foreach ( var st in items )
+		{
+			int left = cargo.Add( st.Item, st.Count );
+			if ( left > 0 ) overflow.Add( new ItemStack( st.Item, left ) );
+		}
+		if ( overflow.Count > 0 )
+		{
+			var outside = ship.GetComponentInChildren<Airlock>()?.OutsidePoint ?? ship.WorldPosition;
+			CargoLoss.Scatter( Scene, outside, overflow );
+		}
+
+		if ( Inventory is not null ) Inventory.IsOpen = false;
+		ch.MoveAboard( HomeShip );
+		ch.Health = ch.MaxHealth;
+		ship.GetComponent<Boardable>()?.CaptainStandDown();
+		Toast.Warn( "Knocked out - your gear is in their hold" );
+	}
 
 	[Sync] public bool IsDead { get; private set; }
 	[Property] public float RespawnDelay { get; set; } = 4f;

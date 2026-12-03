@@ -36,15 +36,16 @@ public class Airlock : Interactable
 		&& (character?.IsEva != true || CanEnterFromOutside( character ));
 
 	/// <summary>
-	/// From outside, only your own ship and stations let you in. Other ships' airlocks are locked
-	/// (boardable NPC ships come later through a Boardable check here).
+	/// From outside: your own ship, stations, and a <see cref="Boardable"/> NPC ship while it can be boarded
+	/// (a miner holding station to mine, or a derelict). Every other ship's airlock is locked.
 	/// </summary>
 	public bool CanEnterFromOutside( PlayerCharacter character )
 	{
 		var ship = Ship;
 		if ( !ship.IsValid() ) return false;
 		if ( ship.IsStatic ) return true;   // stations
-		return character?.Player.IsValid() == true && character.Player.HomeShip == ship;
+		if ( character?.Player.IsValid() == true && character.Player.HomeShip == ship ) return true;
+		return ship.GetComponent<Boardable>() is Boardable b && b.CanBoard;
 	}
 
 	public override void Interact( PlayerCharacter character )

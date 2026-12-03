@@ -10,17 +10,18 @@ Code/
   Pilots/PlayerPilot.cs    Keyboard/mouse pilot; walkable mode (home ship, helm) or flight sandbox
   Pilots/ScriptedPilot.cs  Pilot driven from code (automated tests)
   Characters/CharacterBase.cs Shared person: citizen body, interior walking, health, hit test, registry, hand-weapon firing
-  Characters/NpcCharacter.cs An NPC body: health, death, drops its gun and rounds (no brain yet)
+  Characters/NpcCharacter.cs An NPC body: health, death, drops its gun and rounds
+  Characters/CaptainBrain.cs The captain's states on NpcCharacter: at the helm, fighting, returning, dead
   Player/PlayerCharacter.cs The player's body (CharacterBase + input, hotbar, spacewalks, building; see walking.md)
-  Interior/                ShipInterior, InteriorBox, Interactable, Helm (see walking.md)
+  Interior/                ShipInterior, InteriorBox, Interactable, Helm, CargoHold (see walking.md)
   Input/InputActions.cs    Action-with-raw-key-fallback helpers
   Pilots/AIPilot.cs        Flies flight orders (GoTo, Hold, OrbitPoint, Chase, Idle) with avoidance; fires only when engaged
-  Npc/                     NpcJob + NpcRoutine, PatrolJob (police), ExploreJob, MineJob, PoliceStation marker
+  Npc/                     NpcJob + NpcRoutine, PatrolJob (police), ExploreJob, MineJob, PoliceStation marker, Boardable
   Camera/ShipCamera.cs     Top-down camera: flying (world-aligned) and on-foot (ship-aligned) modes
   Weapons/                 Weapon base, PulseLaser, GatlingCannon, HeavyMissileLauncher,
                            Projectile, Missile, Effects, HandWeapon (on-foot guns) (see weapons.md)
   Game/SpaceGameManager.cs Spawns a player per connection
-  Game/NpcSpawner.cs       Keeps NPC counts per job prefab, refills losses
+  Game/NpcSpawner.cs       Keeps NPC counts per job prefab, refills losses, clears derelicts
   Game/AsteroidField.cs    Procedural asteroids (solid on the plane, decorative below)
   Game/Starfield.cs        Wrapping parallax stars / dust
   Game/Backdrop.cs         Nebula plane that follows the camera
@@ -99,7 +100,7 @@ A disabled pilot component means hands off: the ship gets no input from it.
   - the damage rule (`CanBeDamaged`): on a spacewalk anything lands; inside a ship only damage whose attacker is a character aboard the same ship (a hand-weapon shot);
   - hand weapons: `FireHandWeapon(aim)` checks `HeldWeapon`, the fire interval and ammo (`TakeRound`), counts `ShotsFired` and calls `HandWeapon.Fire` ([weapons.md](weapons.md#hand-weapons-on-foot)).
 - **`PlayerCharacter`** adds input (WASD, mouse aim, hotbar keys), spacewalks and the tether, the hand miner, focus/interact, the bench and trader windows and build mode. It uses the base damage rule; a hit shakes the camera, and death calls `PlayerPilot.OnCharacterKilled`. Its `HeldWeapon` is the selected hotbar item when it's a gun, rounds come from the inventory, and it can't be shot while seated at the helm.
-- **`NpcCharacter`** is an NPC body (M4): `Spawn(interior, localPos)` inside a ship or `SpawnInSpace(scene, pos)` as a spacewalker; 60 health; carries a pistol and 12 rounds and drops them on death (interior pickups inside a ship). No brain yet: the boarding captain's states come in M5 ([plan](plan-npc-life-boarding.md#characters)). Test hook: `PlaceBehindWallFrom(character)`.
+- **`NpcCharacter`** is an NPC body (M4): `Spawn(interior, localPos)` inside a ship or `SpawnInSpace(scene, pos)` as a spacewalker; 60 health; carries a pistol and 12 rounds and drops them on death (interior pickups inside a ship). With `IsCaptain` it runs the captain's brain (`CaptainBrain.cs`, a partial of the same class): `AtHelm`, `Fighting`, `Returning`, `Dead` ([boarding](meta-game.md#boarding)); a captain fires the pistol at `CaptainDamage` (8) via the `HandWeaponDamage` hook and never runs dry. Placed in a prefab it builds its body and finds its ship in `OnStart`. Test hooks: `PlaceBehindWallFrom(character)`; on the player, `TeleportAboard(ship)`.
 
 ### AIPilot (`AIPilot.cs`)
 

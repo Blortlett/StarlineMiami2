@@ -49,7 +49,7 @@ public static class HandWeapon
 
 		if ( shot.Victim.IsValid() )
 		{
-			shot.Victim.ApplyDamage( gun.Damage, shooter.GameObject );
+			shot.Victim.ApplyDamage( shooter.HandWeaponDamage( gun ), shooter.GameObject );
 			Effects.Impact( shooter.Scene, shot.To, new Color( 1f, 0.3f, 0.25f ), 14f );
 		}
 		else if ( shot.Blocked ) Effects.Impact( shooter.Scene, shot.To, gun.TracerColor, 10f );

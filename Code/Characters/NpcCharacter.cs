@@ -4,8 +4,8 @@ namespace SpaceBox;
 
 /// <summary>
 /// An NPC on foot: a citizen body with health that can be shot, dies, and drops its gun and rounds.
-/// M4 is the body only - no brain, it stands where it's put. M5 adds the captain's states (at the helm, fighting,
-/// returning) on top of this.
+/// Without <see cref="IsCaptain"/> it has no brain and stands where it's put (the M4 test dummy). A captain runs the
+/// brain in CaptainBrain.cs (at the helm, fighting, returning, dead).
 ///
 /// Inside a ship it's a child of the ship (like the player) and lives in ship-local space; it can only be hurt by
 /// hand weapons fired aboard that ship (<see cref="CharacterBase.CanBeDamaged"/>). Placed in space
@@ -13,7 +13,7 @@ namespace SpaceBox;
 /// Simulated by the host.
 /// </summary>
 [Title( "NPC Character" ), Category( "SpaceBox" ), Icon( "person" )]
-public class NpcCharacter : CharacterBase
+public partial class NpcCharacter : CharacterBase
 {
 	/// <summary>The gun it carries (and drops). Default: a Pistol.</summary>
 	[Property, Group( "Gear" )] public ItemDefinition Weapon { get; set; }
@@ -32,7 +32,8 @@ public class NpcCharacter : CharacterBase
 
 	public override ItemDefinition HeldWeapon => Weapon;
 
-	public override bool CanBeShot => !IsDead && Health > 0f;
+	/// <summary>Alive, and not tucked away at the helm (a captain there is hidden and seated).</summary>
+	public override bool CanBeShot => !IsDead && Health > 0f && !(IsCaptain && State == CaptainState.AtHelm);
 
 	TimeSince _sinceDeath;
 
@@ -59,11 +60,23 @@ public class NpcCharacter : CharacterBase
 		return c;
 	}
 
-	static NpcCharacter Create( GameObject parent )
+	/// <summary>A ship's captain, seated (hidden) at the helm of <paramref name="interior"/>'s ship.</summary>
+	public static NpcCharacter SpawnCaptain( ShipInterior interior )
+	{
+		var c = Create( interior.Ship.GameObject, captain: true );
+		c.GameObject.Name = "Captain";
+		c.Ship = interior.Ship;
+		c.Interior = interior;
+		c.SeatAtHelm();
+		return c;
+	}
+
+	static NpcCharacter Create( GameObject parent, bool captain = false )
 	{
 		var go = parent.IsValid() ? new GameObject( parent, true, "NPC Character" ) : new GameObject( true, "NPC Character" );
 		go.Flags |= GameObjectFlags.NoInterpolation;
 		var c = go.Components.Create<NpcCharacter>();
+		c.IsCaptain = captain;
 		c.Weapon ??= Items.Pistol;
 		c.MaxHealth = DefaultMaxHealth;
 		c.Health = c.MaxHealth;
@@ -74,6 +87,25 @@ public class NpcCharacter : CharacterBase
 	}
 
 	// ───────────────────────────── Update ─────────────────────────────
+
+	/// <summary>Placed in a prefab (not made by <see cref="Spawn"/>): build the body and find our ship here.</summary>
+	protected override void OnStart()
+	{
+		if ( IsProxy ) return;
+		Weapon ??= Items.Pistol;
+		if ( !Body.IsValid() )
+		{
+			CreateBody();
+			if ( Body?.GetComponent<SkinnedModelRenderer>() is SkinnedModelRenderer r ) r.Tint = Tint;
+			Health = MaxHealth;
+		}
+		if ( !IsEva && !Ship.IsValid() )
+		{
+			Ship = GetComponentInParent<Ship>();
+			Interior = Ship?.GetComponentInChildren<ShipInterior>();
+		}
+		if ( IsCaptain && State == CaptainState.AtHelm ) SeatAtHelm();
+	}
 
 	protected override void OnUpdate()
 	{
@@ -86,6 +118,7 @@ public class NpcCharacter : CharacterBase
 		}
 
 		RegenHealth();
+		if ( IsCaptain && !IsEva && Interior.IsValid() && Ship.IsValid() ) CaptainUpdate( Time.Delta );
 		if ( !IsEva && Interior.IsValid() ) LocalPosition = LocalPosition.WithZ( Interior.FloorHeight );
 		Animate();
 	}
@@ -96,6 +129,8 @@ public class NpcCharacter : CharacterBase
 	{
 		IsDead = true;
 		_sinceDeath = 0f;
+		State = CaptainState.Dead;
+		if ( Body.IsValid() ) Body.Enabled = true;
 
 		// The body falls over (no ragdoll yet).
 		if ( Body.IsValid() ) Body.LocalRotation = Rotation.FromPitch( -90f );
@@ -127,6 +162,7 @@ public class NpcCharacter : CharacterBase
 
 	protected override bool TakeRound( ItemDefinition ammo )
 	{
+		if ( IsCaptain ) return true;   // a captain never runs dry; its Rounds are what it drops
 		if ( Rounds <= 0 ) return false;
 		Rounds--;
 		return true;

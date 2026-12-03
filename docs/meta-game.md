@@ -10,10 +10,17 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 4. Back inside (E at the airlock), press **B** and place a **Smeltery** (5 Rock). E opens it: turn Rock into **Fuel** (1 Rock each) and **Metal** (2 Rock each).
 5. Open the inventory (**Tab**) and drag Fuel into the ship's **FUEL** slot. Take the **helm** (E at the nose) and fly.
 6. Build a **Crafting Station** (5 Metal), craft a **Mining Laser** (5 Metal), and drag it into a **Fire 1** slot. Mine from the ship at about 5× the hand rate. Weapons and ammo cost much more.
-   The Crafting Station also makes **hand weapons**: a **Pistol** (8 Metal), a **Rifle** (20 Metal) and **Small Rounds** (2 Metal → 30). Drag a gun into the hotbar, select it and left click to shoot, inside ships and on spacewalks ([details](weapons.md#hand-weapons-on-foot)). Boarding NPC ships with them comes next ([plan](plan-npc-life-boarding.md)).
-6b. **The sector has NPC ships doing jobs**, and none of them shoot you: **police** (blue Heavy Fighters) circle the trade station, unarmed **explorers** (Interceptors) cruise across the sector, and **miners** (Prospectors) park at asteroids and mine them into their holds. Their airlocks are locked. Blowing up a miner spills 60% of its hold as pickups. See [NPC jobs](#npc-jobs).
+   The Crafting Station also makes **hand weapons**: a **Pistol** (8 Metal), a **Rifle** (20 Metal) and **Small Rounds** (2 Metal → 30). Drag a gun into the hotbar, select it and left click to shoot, inside ships and on spacewalks ([details](weapons.md#hand-weapons-on-foot)). Use them to board NPC miners (step 6c).
+6b. **The sector has NPC ships doing jobs**, and none of them shoot you: **police** (blue Heavy Fighters) circle the trade station, unarmed **explorers** (Interceptors) cruise across the sector, and **miners** (Prospectors) park at asteroids and mine them into their holds. Their airlocks are locked, except a miner's while it sits mining. Blowing up a miner spills 60% of its hold as pickups. See [NPC jobs](#npc-jobs).
+6c. **Board a miner and loot it** (better than blowing it up, which loses 40%). See [Boarding](#boarding):
+   - park behind a miner that's sitting at a rock (your tether reaches 1,500 units from your own airlock), spacewalk to its **rear airlock** and press E;
+   - the ship stops on cruise control and the **captain** leaves the helm and shoots at you (a weak pistol: 8 damage, bursts, not very accurate). Its health shows at the top of the screen;
+   - kill the captain: it drops its **pistol and rounds** on the floor (walk over them), and the ship is **derelict**;
+   - E on the **Cargo Hold** crate by the airlock opens the hold next to your inventory: drag items across or press **Take All**. While the captain lives it says "The captain won't let you". The helm is locked ("this isn't your ship");
+   - **knocked out aboard** (killed by the captain): not death. What you carried goes into their hold (whatever doesn't fit floats outside), and you wake up in your own ship at full health. The captain heals and goes back to mining, with your stuff aboard;
+   - leave mid-fight and the captain walks back to the helm after a few seconds and the miner carries on. A looted derelict is cleared away once nobody's near it, and a new miner arrives later.
 7. Fly to the **trade station** (about 16,000 units from spawn), park near it, spacewalk to its airlock and go in. Sell to the trader for **credits**.
-8. **If you die** (ship destroyed, or killed on a spacewalk):
+8. **If you die** (ship destroyed, or killed on a spacewalk; being knocked out aboard an NPC ship is softer, see 6c):
    - the ship is gone for good;
    - of your cargo, plus the ship's fitted modules and fuel, **40% is destroyed** and the rest floats where you died as pickups. Each stack keeps `floor(count × 0.6)`; a single item (count 1) survives with a 60% chance. The same rule applies to a destroyed NPC's hold (`CargoLoss`);
    - you respawn in a fresh Fighter.
@@ -47,7 +54,8 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 | Mining Laser | `Code/Weapons/MiningLaser.cs` | Continuous synced beam; Rock goes to `Ship.OwnerInventory`, or to the ship's `ShipCargo` on an NPC ship |
 | Spacewalk, health, hand miner | `Code/Player/PlayerCharacter.cs`, `Code/Interior/Airlock.cs` | Tether to your own ship; projectiles and missiles hit spacewalkers |
 | Hand weapons | `Code/Weapons/HandWeapon.cs`, `CharacterBase.FireHandWeapon`, `ShipInterior.ClipSegment` | Pistol, Rifle, Small Rounds. Hitscan; walls block inside, asteroids and hulls outside; characters only |
-| NPC characters | `Code/Characters/NpcCharacter.cs` | A body with 60 health that drops its pistol and rounds when killed. No brain yet (M5) |
+| NPC characters | `Code/Characters/NpcCharacter.cs`, `CaptainBrain.cs` | A body with 60 health that drops its pistol and rounds when killed. With `IsCaptain` it runs the captain's brain (at the helm, fighting, returning, dead) |
+| Boarding | `Code/Npc/Boardable.cs`, `Code/Interior/CargoHold.cs` | `Boardable` on the miner prefab: `CanBoard` (mining or derelict), lets go of the AI while boarded, `IsDerelict` once the captain dies. `CargoHold` opens the Cargo window (derelict only) |
 | Asteroids | `Code/World/Mineable.cs`, `Code/Game/AsteroidField.cs` | Static; deplete; respawn. A starter cluster is guaranteed near the spawn |
 | Pickups | `Code/World/Pickup.cs` | Pulled in when you're close (on a spacewalk, or flying past). Interior pickups (`SpawnInterior`) lie on a ship's floor and are collected by walking over them |
 | Building | `Code/Building/BuildMode.cs`, `CraftingBench.cs` | Grid placement in ship space; placed pieces become walls |
@@ -69,6 +77,7 @@ The survival, mining, crafting and trading loop from [plan-meta-game.md](plan-me
 | `trade_station.cs` | Park, board, sell (50 CR), leave (tethered to your own ship), return |
 | `miner_cargo.cs` | A miner reaches an asteroid, stops and mines ~4 Rock/s into its hold; a full hold stays capped with the beam on; a destroyed miner drops 60%; the `CargoLoss` rule |
 | `character_base.cs` | The player is a `CharacterBase`; registry, damage inside vs on a spacewalk, the hit test |
+| `boarding.cs` | Board a mining miner from the rear; captain fights (helm locked, hold shut, ship on cruise control); kill it, collect its drops, Take All; knocked out aboard a second miner; leave a fight; derelict despawn and refill |
 | `hand_weapons.cs` | Craft Pistol, Rifle and rounds; pistol hits an NPC dummy inside, a wall blocks it, ship damage can't reach it inside; it drops its gun and rounds; empty clicks; rifle on a spacewalk; a hull blocks the shot; ships never hurt |
 
 ## NPC jobs
@@ -82,7 +91,17 @@ The first steps of [plan-npc-life-boarding.md](plan-npc-life-boarding.md) (M1 an
 - **Explorers** (`prefabs/npcs/explorer.prefab`, `ExploreJob`): cruise at 80% throttle between far waypoints across the asteroid field's radius, passing the station on about a quarter of legs.
 - **Miners** (`prefabs/npcs/miner.prefab`, `MineJob`): Prospectors with a Mining Laser in fire group 1 and a 24-slot `ShipCargo`. Each claims the nearest asteroid no other miner has claimed (leaving rocks within 5,000 units of a player's ship alone), flies to a standoff point just outside the rock, `Hold`s there nose-on and keeps the beam on (about 4 Rock/s into the hold). A mined-out rock means on to the next. **A full hold is capped:** the miner stays put with the beam on and nothing is added. (Later the A-life "go and sell" step starts there. Fleeing when attacked comes with Wanted, M6.)
 - **Destroyed NPCs** spill their hold: 40% is destroyed, the rest floats out as pickups (same rule as your own death).
-- **Airlocks:** from outside, only your own ship and stations let you in.
+- **Airlocks:** from outside, only your own ship, stations and a boardable miner (mining or derelict) let you in.
+
+## Boarding
+
+M5 of [plan-npc-life-boarding.md](plan-npc-life-boarding.md), as built (2026-12-03).
+
+- **`Boardable`** (on `prefabs/npcs/miner.prefab`): `CanBoard` while the `MineJob` is `Mining` or the ship is derelict. While a player is aboard, or the captain is away from the helm, it tells the `AIPilot` to `Idle` and switches it off: the ship sits on cruise control and the job pauses, keeping its rock. When the captain is seated again, both resume.
+- **The captain** is the `Captain` child of the miner prefab (`NpcCharacter`, `IsCaptain`, 60 health). States: **AtHelm** (hidden at the helm stand point), **Fighting** (appears at the stand point, faces the nearest player aboard; with line of sight it strafes, keeps 180-550 units away and fires bursts of 2-4 shots, 0.5 s apart with 1-2 s pauses, 8 damage, up to 40 units off sideways; without line of sight it slides along walls toward you), **Returning** (walks to the stand point, snapping there if stuck, then heals) and **Dead**. It never runs out of rounds; it drops 12.
+- **Killed:** the ship turns derelict (AI and job off for good), the gun and rounds drop as interior pickups, and the hold opens.
+- **Knocked out** (`PlayerPilot.OnCharacterKilled` while aboard a ship that isn't yours and has a `ShipCargo`): inventory into that hold, overflow scattered outside its airlock, you wake at your ship's spawn point at full health, the captain heals and heads back. Anywhere else, normal death.
+- **Despawn:** `NpcSpawner` removes a derelict that nobody has been aboard or within `Boardable.WatchDistance` (9,000) of for `DerelictDespawnTime` (45 s); a new miner comes after `RefillDelay`.
 
 ## Known gaps and honest notes
 

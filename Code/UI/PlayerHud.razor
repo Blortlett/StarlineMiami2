@@ -69,14 +69,35 @@
 
 			@if ( Inv.IsOpen )
 			{
-				<div class="bag panel">
-					@for ( int i = PlayerInventory.HotbarSize; i < PlayerInventory.TotalSlots; i++ )
+				<div class="bag-row">
+					@if ( Cargo is ShipCargo hold )
 					{
-						var r = new SlotRef( SlotKind.Inventory, i );
-						<div class="slot @SlotClass( r )" onmousedown=@(() => SlotDown( r )) onmouseup=@(() => SlotUp( r )) onmouseover=@(() => Over = r) onmouseout=@(() => { if ( Over == r ) Over = null; })>
-							@if ( Inv.Slots[r.Index] is ItemStack st && Held != r ) { <ItemIcon Item=@st.Item Count=@st.Count /> }
+						@* The Cargo window: the hold's grid next to your bag. Drag either way; Take All empties it into your pockets. *@
+						<div class="cargo panel">
+							<div class="cargo-head">
+								<div class="title">CARGO HOLD · @(hold.GetComponent<Ship>()?.DisplayName)</div>
+								<div class="craft" onclick=@(() => TakeAll( hold ))>TAKE ALL</div>
+							</div>
+							<div class="grid">
+								@for ( int i = 0; i < hold.SlotCount; i++ )
+								{
+									var r = new SlotRef( SlotKind.Cargo, i );
+									<div class="slot @SlotClass( r )" onmousedown=@(() => SlotDown( r )) onmouseup=@(() => SlotUp( r )) onmouseover=@(() => Over = r) onmouseout=@(() => { if ( Over == r ) Over = null; })>
+										@if ( hold.Slots[r.Index] is ItemStack st && Held != r ) { <ItemIcon Item=@st.Item Count=@st.Count /> }
+									</div>
+								}
+							</div>
 						</div>
 					}
+					<div class="bag panel">
+						@for ( int i = PlayerInventory.HotbarSize; i < PlayerInventory.TotalSlots; i++ )
+						{
+							var r = new SlotRef( SlotKind.Inventory, i );
+							<div class="slot @SlotClass( r )" onmousedown=@(() => SlotDown( r )) onmouseup=@(() => SlotUp( r )) onmouseover=@(() => Over = r) onmouseout=@(() => { if ( Over == r ) Over = null; })>
+								@if ( Inv.Slots[r.Index] is ItemStack st && Held != r ) { <ItemIcon Item=@st.Item Count=@st.Count /> }
+							</div>
+						}
+					</div>
 				</div>
 			}
 
@@ -106,6 +127,14 @@
 				@if ( Inv.Credits > 0 ) { <div class="credits">@Inv.Credits CR</div> }
 				@if ( Character.IsEva ) { <div class="chip eva">SPACEWALK</div> }
 				@if ( Character.IsEva && Character.TetherStrain > 0.2f ) { <div class="chip warn">TETHER LIMIT</div> }
+			</div>
+		}
+
+		@if ( OnFoot && FightingCaptain is NpcCharacter cap )
+		{
+			<div class="captain">
+				<div class="label">CAPTAIN</div>
+				<div class="bar"><div class="fill" style="width: @(cap.Health / cap.MaxHealth * 100f)%"></div><label>@cap.Health.CeilToInt() / @cap.MaxHealth.CeilToInt()</label></div>
 			</div>
 		}
 
@@ -210,7 +239,22 @@
 	//    click another to put it down). Click anything else to cancel. Uses only the UI's own mouse
 	//    events - the game's Attack input isn't reported while the mouse is over UI.
 
-	public enum SlotKind { Inventory, Weapon, Fuel }
+	public enum SlotKind { Inventory, Weapon, Fuel, Cargo }
+
+	/// <summary>The hold whose Cargo window is open, if any.</summary>
+	ShipCargo Cargo => Character?.OpenCargo is CargoHold h && h.IsValid() ? h.Cargo : null;
+
+	/// <summary>The captain fighting you aboard their ship (for the health bar), if any.</summary>
+	NpcCharacter FightingCaptain => Character is PlayerCharacter c && !c.IsEva && c.Ship.IsValid()
+		? c.Ship.GetComponentsInChildren<NpcCharacter>().FirstOrDefault( n => n.IsCaptain && !n.IsDead && n.State == NpcCharacter.CaptainState.Fighting )
+		: null;
+
+	void TakeAll( ShipCargo hold )
+	{
+		int moved = hold.TakeAllInto( Inv );
+		if ( moved > 0 ) Toast.Show( $"Took {moved} items" );
+		if ( !hold.IsEmpty ) Toast.Warn( "Your inventory is full" );
+	}
 	public record SlotRef( SlotKind Kind, int Index = -1, Hardpoint Hardpoint = null );
 
 	/// <summary>The slot whose item is being moved (picked up), if any.</summary>
@@ -224,6 +268,7 @@
 		SlotKind.Inventory => Inv?.Slots[r.Index]?.Item,
 		SlotKind.Weapon => r.Hardpoint?.Equipped,
 		SlotKind.Fuel => ShipSlots?.FuelCount > 0 ? Items.Fuel : null,
+		SlotKind.Cargo => Cargo?.Slots[r.Index]?.Item,
 		_ => null,
 	};
 
@@ -231,6 +276,7 @@
 	{
 		SlotKind.Inventory => Inv?.Slots[r.Index]?.Count ?? 0,
 		SlotKind.Fuel => ShipSlots?.FuelCount ?? 0,
+		SlotKind.Cargo => Cargo?.Slots[r.Index]?.Count ?? 0,
 		_ => 1,
 	};
 
@@ -270,7 +316,29 @@
 			case (SlotKind.Weapon, SlotKind.Inventory): ship?.Unequip( from.Hardpoint, Inv, to.Index ); break;
 			case (SlotKind.Weapon, SlotKind.Weapon): ship?.SwapSlots( from.Hardpoint, to.Hardpoint ); break;
 			case (SlotKind.Fuel, SlotKind.Inventory): ship?.UnloadFuel( Inv, to.Index ); break;
+			case (SlotKind.Cargo, SlotKind.Cargo): Cargo?.Move( from.Index, to.Index ); break;
+			case (SlotKind.Cargo, SlotKind.Inventory): if ( Cargo is ShipCargo c1 ) MoveBetween( c1, from.Index, Inv, to.Index ); break;
+			case (SlotKind.Inventory, SlotKind.Cargo): if ( Cargo is ShipCargo c2 ) MoveBetween( Inv, from.Index, c2, to.Index ); break;
 		}
+	}
+
+	/// <summary>Drag between two containers: into the slot dropped on if it's empty or the same item, else wherever it fits.</summary>
+	static void MoveBetween( ItemContainer a, int from, ItemContainer b, int to )
+	{
+		var st = a.Slots[from];
+		if ( st is null ) return;
+		var there = b.Slots[to];
+		if ( there is null || (there.Item == st.Item && there.Count < st.Item.MaxStack) )
+		{
+			int room = there is null ? st.Item.MaxStack : st.Item.MaxStack - there.Count;
+			int n = Math.Min( room, st.Count );
+			var moving = a.TakeSlot( from );
+			if ( moving is null ) return;
+			if ( n < moving.Count ) a.PutInSlot( from, new ItemStack( moving.Item, moving.Count - n ) );
+			if ( !b.PutInSlot( to, new ItemStack( moving.Item, n ) ) ) a.PutInSlot( from, new ItemStack( moving.Item, n ) );
+			return;
+		}
+		a.TransferSlot( from, b );
 	}
 
 	IEnumerable<ItemDefinition> Sellable() => Inv.Slots.Where( x => x?.Item is not null && x.Item.SellPrice > 0 ).Select( x => x.Item ).Distinct();
@@ -281,7 +349,7 @@
 	protected override void OnUpdate()
 	{
 		// Closing the inventory (or the ship panel going away) drops whatever was held back where it was.
-		if ( Held is not null && (Inv?.IsOpen != true || (Held.Kind != SlotKind.Inventory && ShipSlots is null)) ) Held = null;
+		if ( Held is not null && (Inv?.IsOpen != true || (Held.Kind is SlotKind.Weapon or SlotKind.Fuel && ShipSlots is null) || (Held.Kind == SlotKind.Cargo && Cargo is null)) ) Held = null;
 	}
 
 	protected override int BuildHash()
@@ -292,6 +360,7 @@
 		hash = HashCode.Combine( hash, Character?.IsEva, (int)((Character?.TetherStrain ?? 0) * 5), Character?.AimedMineable, Character?.AimedMineable?.Remaining );
 		if ( Character?.AimedMineable is not null ) hash = HashCode.Combine( hash, Mouse.Position );
 		hash = HashCode.Combine( hash, Character?.Build?.IsActive, Character?.Build?.Selected, Character?.Build?.Blocked, Character?.OpenBench, Character?.OpenTrader );
+		hash = HashCode.Combine( hash, Cargo, Cargo?.Version, FightingCaptain, FightingCaptain?.Health.CeilToInt() );
 		if ( DraggedItem is not null || (Inv?.IsOpen == true && Hovered is not null) ) hash = HashCode.Combine( hash, Mouse.Position );
 		return hash;
 	}

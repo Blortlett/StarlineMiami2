@@ -25,6 +25,9 @@ public class Pickup : Component
 
 	TimeSince _age;
 
+	/// <summary>Age starts now (a TimeSince left at its default reads as "ages ago", which skipped the pickup delay).</summary>
+	protected override void OnStart() => _age = 0f;
+
 	public static Pickup Spawn( Scene scene, Vector3 position, ItemDefinition item, int count, Vector3 velocity )
 	{
 		var go = new GameObject( true, $"Pickup ({item?.DisplayName} x{count})" );
