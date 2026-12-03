@@ -240,10 +240,14 @@ public class PlayerCharacter : CharacterBase
 
 	protected override void OnKilled( GameObject attacker ) => Player?.OnCharacterKilled();
 
+	/// <summary>The host settles the cost of dying (the drop, or a knock-out) before our machine plays it out.</summary>
+	protected override void OnHostKilled( GameObject attacker ) => Net.InventoryOf( Scene, Network.OwnerId )?.HostCharacterKilled( this );
+
 	// ───────────────────────────── Update ─────────────────────────────
 
 	protected override void OnUpdate()
 	{
+		if ( Net.IsAuthority ) RegenHealth();   // the host heals every player's character
 		if ( IsProxy ) { ProxyUpdate(); return; }
 		if ( !Ship.IsValid() || !Interior.IsValid() ) return;
 
@@ -252,7 +256,6 @@ public class PlayerCharacter : CharacterBase
 		// Top-down view into the ship while walking inside (idempotent).
 		Interior.SetLocalViewInside( IsOnFoot && !IsEva && !Ship.IsDead );
 
-		RegenHealth();
 
 		if ( !IsOnFoot || (!IsEva && Ship.IsDead) ) return;
 

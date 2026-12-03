@@ -18,6 +18,9 @@ public class MiningLaser : Weapon
 	[Property] public float MineRate { get; set; } = 4.25f;
 	/// <summary>Damage per second to ships.</summary>
 	[Property] public float ShipDamagePerSecond { get; set; } = 4f;
+	public override float MaxReach => Range;
+	public override float MaxDps => ShipDamagePerSecond;
+	public override float MaxHit => ShipDamagePerSecond * 0.25f;   // applied a frame's worth at a time
 	[Property] public Color BeamColor { get; set; } = new Color( 0.35f, 1f, 0.85f );
 
 	/// <summary>The beam, published through the hardpoint (see <see cref="Hardpoint.BeamOn"/>).</summary>

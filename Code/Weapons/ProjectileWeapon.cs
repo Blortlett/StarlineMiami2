@@ -10,6 +10,7 @@ public abstract class ProjectileWeapon : Weapon
 {
 	[Property, Group( "Projectile" )] public float Speed { get; set; } = 11810f;
 	[Property, Group( "Projectile" )] public float Range { get; set; } = 7875f;
+	public override float MaxReach => Range;
 	/// <summary>Random yaw spread per shot, degrees.</summary>
 	[Property, Group( "Projectile" )] public float Spread { get; set; } = 0.5f;
 	[Property, Group( "Projectile" )] public Color Color { get; set; } = new Color( 0.3f, 0.9f, 1f );

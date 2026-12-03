@@ -24,7 +24,7 @@ public class ShipCargo : ItemContainer
 	protected override void OnStart()
 	{
 		// Host side: the contents are the host's. Ship.Destroyed fires where the ship is simulated: for NPC ships that's
-		// the host. A player's own ship's hold is scattered with their death drop (PlayerInventory.RequestDeathDrop).
+		// the host. A player's own ship's hold is scattered with their death drop (PlayerInventory.HostShipLost).
 		if ( !Net.IsAuthority ) return;
 		_ship = GetComponent<Ship>();
 		if ( _ship.IsValid() ) _ship.Destroyed += OnShipDestroyed;

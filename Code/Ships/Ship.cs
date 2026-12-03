@@ -104,11 +104,13 @@ public class Ship : Component
 
 	[Sync] public FlightMode Mode { get; set; } = FlightMode.Strafe;
 	[Sync] public bool FlightAssist { get; set; } = true;
-	[Sync] public float Hull { get; set; }
-	[Sync] public float Shield { get; set; }
+	// Health is the host's (Phase 4 of docs/plan-multiplayer.md): the owner flies the ship, but only the host damages,
+	// heals, kills and revives it, so a modified client can't make its ship unkillable.
+	[Sync( SyncFlags.FromHost )] public float Hull { get; set; }
+	[Sync( SyncFlags.FromHost )] public float Shield { get; set; }
 	/// <summary>0..~2 engine glow intensity, synced so proxies light up too.</summary>
 	[Sync( SyncFlags.Interpolate )] public float EngineOutput { get; set; }
-	[Sync] public bool IsDead { get; set; }
+	[Sync( SyncFlags.FromHost )] public bool IsDead { get; set; }
 
 	/// <summary>True while nobody is flying: the ship brakes itself to a halt (see <see cref="ApplyCruiseControl"/>).</summary>
 	[Sync] public bool CruiseControl { get; set; }
@@ -122,7 +124,7 @@ public class Ship : Component
 
 	/// <summary>Seconds until respawn while dead.</summary>
 	public float RespawnIn => IsDead ? MathF.Max( 0f, _respawnAt ) : 0f;
-	[Sync] TimeUntil _respawnAt { get; set; }
+	[Sync( SyncFlags.FromHost )] TimeUntil _respawnAt { get; set; }
 
 	/// <summary>A player has claimed this ship as their home ship (kept by the host; see <see cref="PlayerPilot.RequestHelm"/>).</summary>
 	[Sync( SyncFlags.FromHost )] public bool IsClaimed { get; set; }
@@ -170,7 +172,7 @@ public class Ship : Component
 
 	public bool IsBoosting => LastInput.Boost && LastInput.Throttle > 0f;
 
-	[Sync] TimeSince _timeSinceDamaged { get; set; } = 999f;
+	[Sync( SyncFlags.FromHost )] TimeSince _timeSinceDamaged { get; set; } = 999f;
 	Rotation _visualBaseRotation;
 	float _bank, _pitch;
 	Vector3 _lastPos;
@@ -200,7 +202,7 @@ public class Ship : Component
 			_simulating = Body.MotionEnabled;
 		}
 
-		if ( !IsProxy )
+		if ( Net.IsAuthority || !GameObject.Network.Active )   // the host (or a local-only ship, like a station on a client)
 		{
 			Hull = MaxHull;
 			Shield = MaxShield;
@@ -232,6 +234,7 @@ public class Ship : Component
 			Body.MotionEnabled = _simulating;
 			if ( _simulating ) SetMotion( NetVelocity, NetYawRate );
 		}
+		if ( Net.IsAuthority ) HostHealthUpdate( Time.Delta );
 		if ( IsProxy ) return;
 
 		var dt = Time.Delta;
@@ -242,7 +245,6 @@ public class Ship : Component
 			Body.AngularVelocity = Vector3.Zero;
 			LastInput = ShipInput.None;
 			EngineOutput = 0f;
-			if ( RespawnAfterDeath && _respawnAt <= 0f ) Respawn();
 			return;
 		}
 
@@ -266,7 +268,6 @@ public class Ship : Component
 			ApplyCruiseControl( dt );
 		}
 		UpdateWeapons( input, dt );
-		RegenShield( dt );
 		OnShipFixedUpdate( input, dt );
 
 		var output = MathF.Max( input.Throttle, 0f ) + MathF.Abs( input.Strafe ) * 0.3f;
@@ -460,29 +461,27 @@ public class Ship : Component
 	public event Action<Ship, float, GameObject> Damaged;
 
 	/// <summary>
-	/// Deal damage to this ship from anywhere (any client). Routed to the ship's owner, who applies it.
+	/// Deal damage to this ship from anywhere (any client). Routed to the host, who applies it.
 	/// <paramref name="attacker"/> is the shooter's ship (or character); it's how crimes are pinned on the player
 	/// (<see cref="Wanted"/>) and how a miner knows what to flee from.
 	/// </summary>
-	[Rpc.Owner]
+	[Rpc.Host]
 	public void ApplyDamage( float amount, Vector3 position, GameObject attacker = null )
 	{
 		if ( IsDead || amount <= 0f ) return;
+		if ( !DamageCheck.Allow( attacker, GameObject, amount ) ) return;
 		Damaged?.Invoke( this, amount, attacker );
 		Wanted.ReportDamage( GameObject, attacker );
 		TakeDamage( amount );
 	}
 
-	/// <summary>Shields soak first, armor reduces what gets through to the hull. Owner only - use <see cref="ApplyDamage"/>.</summary>
+	/// <summary>Shields soak first, armor reduces what gets through to the hull. Host only - use <see cref="ApplyDamage"/>.</summary>
 	public virtual void TakeDamage( float amount )
 	{
-		if ( IsProxy || IsDead || amount <= 0f ) return;
+		if ( !Net.IsAuthority || IsDead || amount <= 0f ) return;
 
 		_timeSinceDamaged = 0f;
-
-		// Little kick on the local player's camera so hits are felt.
-		if ( PlayerPilot.Local?.CurrentShip == this && Scene.Camera.IsValid() )
-			Scene.Camera.AddShake( amplitude: MathF.Min( 16f, 2.6f + amount * 0.4f ), frequency: 30f, duration: 0.15f );
+		HitFeedback( amount );
 
 		float absorbed = MathF.Min( Shield, amount );
 		Shield -= absorbed;
@@ -498,34 +497,54 @@ public class Ship : Component
 		}
 	}
 
+	/// <summary>A little kick on the camera of the player flying this ship, so hits are felt.</summary>
+	[Rpc.Owner]
+	void HitFeedback( float amount )
+	{
+		if ( PlayerPilot.Local?.CurrentShip == this && Scene.Camera.IsValid() )
+			Scene.Camera.AddShake( amplitude: MathF.Min( 16f, 2.6f + amount * 0.4f ), frequency: 30f, duration: 0.15f );
+	}
+
+	/// <summary>Host: the hull hit zero.</summary>
 	void Die()
 	{
 		IsDead = true;
 		_respawnAt = RespawnDelay;
-		Body.Velocity = Vector3.Zero;
-		BroadcastExplosion( WorldPosition, Radius );
-		OnDestroyed();
-		Destroyed?.Invoke( this );
+		if ( IsClaimed ) OwnerInventory?.HostShipLost( this );   // a player's ship: they die with it, and the host takes the drop now
+		BroadcastDeath( WorldPosition, Radius );
 	}
 
+	/// <summary>Every machine: the explosion, then <see cref="Destroyed"/> for that machine's listeners (the host's cargo
+	/// spill, the owner's player death). The owner's physics stops while <see cref="IsDead"/> (see OnFixedUpdate).</summary>
 	[Rpc.Broadcast]
-	void BroadcastExplosion( Vector3 position, float radius )
+	void BroadcastDeath( Vector3 position, float radius )
 	{
 		Effects.Explosion( Scene, position, radius * 2.5f );
+		if ( !IsProxy ) OnDestroyed();
+		Destroyed?.Invoke( this );
 	}
 
 	/// <summary>Called on the owner when the hull hits zero.</summary>
 	protected virtual void OnDestroyed() { }
 
-	/// <summary>Bring the ship back with full health somewhere safe-ish. Owner only.</summary>
-	protected virtual void Respawn()
+	/// <summary>Host, every tick: shield regen, and bringing a dead ship back when it's due.</summary>
+	void HostHealthUpdate( float dt )
 	{
-		WorldPosition = GetRespawnPosition();
-		Body.Velocity = Vector3.Zero;
-		Body.AngularVelocity = Vector3.Zero;
+		if ( !IsDead ) { RegenShield( dt ); return; }
+		if ( !RespawnAfterDeath || _respawnAt > 0f ) return;
 		Hull = MaxHull;
 		Shield = MaxShield;
 		IsDead = false;
+		MoveForRespawn( GetRespawnPosition() );
+	}
+
+	/// <summary>Owner: put the revived ship somewhere safe-ish, at rest.</summary>
+	[Rpc.Owner]
+	void MoveForRespawn( Vector3 position )
+	{
+		WorldPosition = position;
+		Body.Velocity = Vector3.Zero;
+		Body.AngularVelocity = Vector3.Zero;
 	}
 
 	/// <summary>Random spot on a ring around the world origin, clear of the middle.</summary>

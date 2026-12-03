@@ -75,8 +75,17 @@ The code already funnels these through single methods ([meta-game.md](meta-game.
 - **Elevators:** check `HorizontalElevator` with a client rider. Each machine moves its own riders against its own copy of the platform.
 
 ### Phase 4: only if there's public PvP
-- **Host sanity checks:** reject a teleport or a speed over `SprintSpeed`/ship max, a fire rate over the gun's interval, or a shot range over `Range`.
-- These are cheap and need no prediction.
+**Started 2026-12-04. Done:**
+- **Health is the host's.** `CharacterBase.Health` and `Ship.Hull`/`Shield`/`IsDead` are `[Sync( SyncFlags.FromHost )]`. Both `ApplyDamage`s are `[Rpc.Host]`. Regen, death and ship respawn run on the host; the owner hears through `[Rpc.Owner]` calls (`DamageLanded`, `HitFeedback`, `MoveForRespawn`) and the `BroadcastDeath` broadcast, which raises `Ship.Destroyed` on every machine.
+- **The host settles deaths.** When the host kills a player's character or claimed ship it takes the drop (or the knock-out into an NPC hold) right then (`PlayerInventory.HostCharacterKilled`/`HostShipLost`). The player's machine only plays the death out, so skipping it saves nothing.
+- **Damage checks** (`DamageCheck.Allow`, [DamageCheck.cs](../Code/Game/DamageCheck.cs)): a client's damage must be credited to something it owns that's alive and armed, the target must be within the attacker's longest weapon reach (plus slack), and damage per target is held to the attacker's weapons' top damage per second (`Weapon.MaxDps`/`MaxHit`/`MaxReach`) with 50% slack and a two-volley burst.
+- Tested from a client: writing your own health or hull, unarmed hits, damage credited to another ship and a 5000-point hit are all refused; a legitimate hit lands; the host destroying a client's ship takes the drop and the client respawns.
+
+**Not done:**
+- **Speed and teleport checks:** the host compares synced positions and pulls back a jump faster than the max speed plus slack.
+- **Fuel:** the owner reports `FuelBurned`; the host could check a ship with no fuel isn't speeding up.
+- **Spawning ships:** `SpawnOwnShip` creates the ship on the client; ship swaps should become a host request.
+- Not tested from a client: player-vs-player hand-weapon fights, missiles, being knocked out aboard an NPC ship.
 
 ## If prediction is ever really needed
 

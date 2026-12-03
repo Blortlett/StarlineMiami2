@@ -18,6 +18,7 @@ public class HeavyMissileLauncher : Weapon
 	[Property, Group( "Missile" )] public float TurnRate { get; set; } = 150f;
 	[Property, Group( "Missile" )] public float Lifetime { get; set; } = 4f;
 	[Property, Group( "Missile" )] public float BlastRadius { get; set; } = 680f;
+	public override float MaxReach => MaxSpeed * Lifetime + BlastRadius;
 	[Property, Group( "Missile" )] public float BlastImpulse { get; set; } = 1050000f;
 	/// <summary>How close to the aim point a ship must be to get locked.</summary>
 	[Property, Group( "Missile" )] public float LockRadius { get; set; } = 2360f;

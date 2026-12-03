@@ -175,36 +175,62 @@ public partial class PlayerInventory
 		Notify( $"Removed {piece.Recipe?.DisplayName} (materials refunded)" );
 	}
 
-	// ───────────────────────────── Death ─────────────────────────────
+	// ───────────────────────────── Death (decided by the host) ─────────────────────────────
+	// The host kills you (it owns health: CharacterBase.ApplyDamage, Ship.TakeDamage), so the host also empties your
+	// pockets right then. Your own machine only plays it out (PlayerPilot.Die / KnockOut); skipping that saves nothing.
+
+	/// <summary>This player's claimed ship, if it's still alive (host view; offline, the local player's).</summary>
+	Ship HomeShip => Scene.GetAllComponents<Ship>().FirstOrDefault( s => s.IsClaimedBy( Network.OwnerId ) && !s.IsDead );
+
+	/// <summary>The NPC ship <paramref name="ch"/> would be knocked out aboard if killed now (null = a normal death).
+	/// The host and the player's machine use this same rule.</summary>
+	public static Ship KnockOutShip( PlayerCharacter ch, Ship home )
+	{
+		var ship = ch.IsValid() && !ch.IsEva ? ch.Ship : null;
+		bool npcShip = ship.IsValid() && ship != home && !ship.IsStatic && !ship.IsClaimed && ship.GetComponent<ShipCargo>().IsValid();
+		return npcShip && home.IsValid() && !home.IsDead ? ship : null;
+	}
+
+	/// <summary>Host: this player's character was killed. Aboard an NPC ship that's a knock-out (everything you carry goes
+	/// into its hold, and you wake up healed); anywhere else you die and your pockets scatter (<see cref="DeathDrop"/>).</summary>
+	internal void HostCharacterKilled( PlayerCharacter ch )
+	{
+		if ( KnockOutShip( ch, HomeShip ) is Ship npc )
+		{
+			KnockOutInto( npc );
+			ch.Health = ch.MaxHealth;
+			return;
+		}
+		DeathDrop( ch.WorldPosition, null );
+	}
+
+	/// <summary>Host: this player's claimed ship was destroyed, and they die with it.</summary>
+	internal void HostShipLost( Ship ship )
+	{
+		var ch = Body;
+		DeathDrop( ch.IsValid() && ch.IsEva ? ch.WorldPosition : ship.WorldPosition, ship );
+	}
 
 	/// <summary>
-	/// You died (see <see cref="PlayerPilot.Die(bool)"/>): the host empties your pockets and, if <paramref name="shipLost"/>,
-	/// your ship's fitted modules, fuel and hold; 40% is destroyed and the rest scatters at <paramref name="at"/>
-	/// (<see cref="CargoLoss"/>). Then the starter kit (a top-up, so asking twice gives nothing).
+	/// Empty your pockets and, if <paramref name="lostShip"/> is set, that ship's fitted modules, fuel and hold; 40% is
+	/// destroyed and the rest scatters at <paramref name="at"/> (<see cref="CargoLoss"/>). Then the starter kit (a top-up).
 	/// </summary>
-	[Rpc.Host]
-	public void RequestDeathDrop( Vector3 at, bool shipLost, GameObject homeShipObject )
+	void DeathDrop( Vector3 at, Ship lostShip )
 	{
-		if ( !Net.CallerOwns( this ) ) return;
 		var items = Clear();
-		var ship = homeShipObject?.GetComponent<Ship>();
-		if ( shipLost && ship.IsValid() && (ship.IsClaimedBy( Network.OwnerId ) || !Networking.IsActive) )
+		if ( lostShip.IsValid() )
 		{
-			if ( ship.GetComponent<ShipLoadout>() is ShipLoadout loadout ) items.AddRange( loadout.TakeAllItems() );
-			if ( ship.GetComponent<ShipCargo>() is ShipCargo hold ) items.AddRange( hold.Clear() );
+			if ( lostShip.GetComponent<ShipLoadout>() is ShipLoadout loadout ) items.AddRange( loadout.TakeAllItems() );
+			if ( lostShip.GetComponent<ShipCargo>() is ShipCargo hold ) items.AddRange( hold.Clear() );
 		}
 		CargoLoss.Scatter( Scene, at, CargoLoss.Apply( items ) );
 		GiveStarterKit();
 	}
 
-	/// <summary>Knocked out aboard an NPC ship: everything you carry goes into its hold; what doesn't fit floats outside.</summary>
-	[Rpc.Host]
-	public void RequestKnockOut( GameObject shipObject )
+	/// <summary>Everything you carry goes into <paramref name="ship"/>'s hold; what doesn't fit floats outside.</summary>
+	void KnockOutInto( Ship ship )
 	{
-		if ( !Net.CallerOwns( this ) ) return;
-		var ship = shipObject?.GetComponent<Ship>();
-		var cargo = ship.IsValid() ? ship.GetComponent<ShipCargo>() : null;
-		if ( !cargo.IsValid() || ship.IsClaimed ) return;
+		var cargo = ship.GetComponent<ShipCargo>();
 		var overflow = new List<ItemStack>();
 		foreach ( var st in Clear() )
 		{

@@ -35,7 +35,8 @@ public abstract class CharacterBase : Component
 	[Property, Group( "Health" )] public float MaxHealth { get; set; } = 100f;
 	/// <summary>Health per second, starting 5 s after the last hit.</summary>
 	[Property, Group( "Health" )] public float HealthRegen { get; set; } = 2f;
-	[Sync] public float Health { get; set; } = 100f;
+	/// <summary>Kept by the host: only the host damages, heals and kills (see <see cref="ApplyDamage"/>).</summary>
+	[Sync( SyncFlags.FromHost )] public float Health { get; set; } = 100f;
 
 	/// <summary>The ship you're inside (or, for the player on a spacewalk, tethered to).</summary>
 	public Ship Ship { get; protected set; }
@@ -161,7 +162,7 @@ public abstract class CharacterBase : Component
 	ItemDefinition _netHeld;
 
 	/// <summary>The weapon to show in the hand: our own <see cref="HeldWeapon"/>, or on a proxy the synced one.</summary>
-	ItemDefinition ShownWeapon
+	public ItemDefinition ShownWeapon
 	{
 		get
 		{
@@ -248,7 +249,7 @@ public abstract class CharacterBase : Component
 
 	// ───────────────────────────── Health ─────────────────────────────
 
-	/// <summary>Regen after 5 s without damage. Call once a frame from the owner.</summary>
+	/// <summary>Regen after 5 s without damage. Call once a frame on the host (<see cref="Net.IsAuthority"/>).</summary>
 	protected void RegenHealth()
 	{
 		if ( Health > 0f && SinceDamaged > 5f ) Health = MathF.Min( MaxHealth, Health + HealthRegen * Time.Delta );
@@ -257,17 +258,27 @@ public abstract class CharacterBase : Component
 	/// <summary>Can shots and bolts hit this character right now (alive, and for the player: on foot, not at the helm)?</summary>
 	public virtual bool CanBeShot => Health > 0f;
 
-	/// <summary>Damage from anywhere; applied by the owner. <paramref name="attacker"/> is the shooter's ship or
-	/// character (null if unknown). Whether it lands is up to <see cref="CanBeDamaged"/>.</summary>
-	[Rpc.Owner]
+	/// <summary>Damage from anywhere; applied by the host, so a modified client can't shrug it off.
+	/// <paramref name="attacker"/> is the shooter's ship or character (null if unknown). Whether it lands is up to
+	/// <see cref="CanBeDamaged"/>. The character's owner then hears about it through <see cref="DamageLanded"/>.</summary>
+	[Rpc.Host]
 	public void ApplyDamage( float amount, GameObject attacker = null )
 	{
-		if ( Health <= 0f || !CanBeDamaged( attacker ) ) return;
+		if ( amount <= 0f || Health <= 0f || !CanBeDamaged( attacker ) ) return;
+		if ( !DamageCheck.Allow( attacker, GameObject, amount ) ) return;
 		Health = MathF.Max( 0f, Health - amount );
 		SinceDamaged = 0f;
 		Wanted.ReportDamage( GameObject, attacker );   // hurting an NPC near the station is a crime
+		if ( Health <= 0f ) OnHostKilled( attacker );
+		DamageLanded( amount, attacker, Health <= 0f );
+	}
+
+	/// <summary>Owner: the host applied damage (and maybe killed us). Camera shake, NPC reactions, player death.</summary>
+	[Rpc.Owner]
+	void DamageLanded( float amount, GameObject attacker, bool killed )
+	{
 		OnDamaged( amount, attacker );
-		if ( Health <= 0f ) OnKilled( attacker );
+		if ( killed ) OnKilled( attacker );
 	}
 
 	/// <summary>The damage rule: anything hurts you on a spacewalk; inside a ship only a hand weapon fired aboard
@@ -288,6 +299,9 @@ public abstract class CharacterBase : Component
 
 	/// <summary>Health hit zero (owner side).</summary>
 	protected virtual void OnKilled( GameObject attacker ) { }
+
+	/// <summary>Health hit zero (host side, before the owner hears). What the death costs is settled here.</summary>
+	protected virtual void OnHostKilled( GameObject attacker ) { }
 
 	/// <summary>Does the segment from→to (flattened to the play plane) pass within reach of this character?
 	/// World space; used for projectile hits on spacewalkers.</summary>

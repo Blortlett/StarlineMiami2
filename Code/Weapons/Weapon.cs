@@ -100,6 +100,14 @@ public abstract class Weapon : Component
 	/// <summary>Pilot-specific damage multiplier (AI pilots, i.e. police in pursuit, hit softer: <see cref="AIPilot.EngageDamageScale"/>).</summary>
 	protected float DamageScale => Ship?.Pilot?.DamageScale ?? 1f;
 
+	// Upper bounds for the host's damage check (DamageCheck), at full damage and full rate.
+	/// <summary>Furthest this weapon can deal damage.</summary>
+	public virtual float MaxReach => 0f;
+	/// <summary>Most damage per second.</summary>
+	public virtual float MaxDps => MaxHit / MathF.Max( 0.03f, FireInterval );
+	/// <summary>Most damage one shot does.</summary>
+	public virtual float MaxHit => Damage;
+
 	/// <summary>Nose direction, swivelled toward the aim point by up to <see cref="GimbalAngle"/>.</summary>
 	protected Vector3 AimDirection( Vector3? aimPoint )
 	{

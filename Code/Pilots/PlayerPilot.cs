@@ -309,12 +309,10 @@ public class PlayerPilot : ShipPilot
 	/// (<see cref="KnockOut"/>), otherwise a normal death.</summary>
 	public void OnCharacterKilled()
 	{
-		var ch = Character;
-		var ship = ch.IsValid() && !ch.IsEva ? ch.Ship : null;
-		if ( ship.IsValid() && ship != HomeShip && !ship.IsStatic && ship.GetComponent<ShipCargo>() is ShipCargo cargo
-			&& HomeShip.IsValid() && !HomeShip.IsDead )
+		// Same rule the host used to settle the cost (PlayerInventory.HostCharacterKilled); this just plays it out.
+		if ( PlayerInventory.KnockOutShip( Character, HomeShip ) is Ship ship )
 		{
-			KnockOut( ship, cargo );
+			KnockOut( ship );
 			return;
 		}
 		Die( shipLost: false );
@@ -325,14 +323,12 @@ public class PlayerPilot : ShipPilot
 	/// outside its hull); you wake up at your own ship's spawn point at full health. Your ship and its fitted modules are
 	/// untouched. The captain heals and goes back to the helm (with your stuff aboard).
 	/// </summary>
-	void KnockOut( Ship ship, ShipCargo cargo )
+	void KnockOut( Ship ship )
 	{
 		var ch = Character;
-		Inventory?.RequestKnockOut( ship.GameObject );
 
 		if ( Inventory is not null ) Inventory.IsOpen = false;
-		ch.MoveAboard( HomeShip );
-		ch.Health = ch.MaxHealth;
+		ch.MoveAboard( HomeShip );   // the host already moved our gear and healed us
 		ship.GetComponent<Boardable>()?.CaptainStandDown();
 		Toast.Warn( "Knocked out - your gear is in their hold" );
 	}
@@ -362,11 +358,8 @@ public class PlayerPilot : ShipPilot
 
 		var ship = HomeShip;
 		var ch = Character;
-		var at = ch.IsValid() && (ch.IsEva || !shipLost) ? ch.WorldPosition : ship.IsValid() ? ship.WorldPosition : WorldPosition;
-
-		// The host empties our pockets (and, if the ship's lost, its modules, fuel and hold) and scatters what survives.
-		// Sent before the ship is destroyed below, so the host still has it.
-		Inventory?.RequestDeathDrop( at, shipLost, ship.IsValid() ? ship.GameObject : null );
+		// The host already emptied our pockets (and the lost ship's modules, fuel and hold) when it killed us:
+		// PlayerInventory.HostCharacterKilled / HostShipLost. Here we only play the death out.
 
 		if ( Ship.IsValid() ) Release();
 		ch?.GameObject.Destroy();
