@@ -243,11 +243,64 @@ public class PlayerCharacter : CharacterBase
 	/// <summary>The host settles the cost of dying (the drop, or a knock-out) before our machine plays it out.</summary>
 	protected override void OnHostKilled( GameObject attacker ) => Net.InventoryOf( Scene, Network.OwnerId )?.HostCharacterKilled( this );
 
+	// ───────────────────────────── Host: speed check ─────────────────────────────
+
+	MotionCheck _motion;
+
+	/// <summary>Host, for another player's character: did it move faster than a person can (see <see cref="MotionCheck"/>)?
+	/// Aboard: walking or sprinting, or the elevator's top speed along an elevator track. On a spacewalk: jetpack plus being
+	/// dragged by the tether, and never further from your ship than the tether reaches.</summary>
+	void CheckMotion()
+	{
+		_motion ??= new MotionCheck();
+		var home = Scene.GetAllComponents<Ship>().FirstOrDefault( s => s.IsClaimedBy( Network.OwnerId ) && !s.IsDead );
+		Vector3? back;
+		if ( IsEva )
+		{
+			if ( home.IsValid() && Net.Distance2D( WorldPosition, home.WorldPosition ) > TetherLength + home.Radius + 600f )
+			{
+				_motion.Reset();
+				var airlock = home.GetComponentInChildren<Airlock>();
+				PullBack( airlock.IsValid() ? airlock.OutsidePoint : home.WorldPosition, null );
+				MotionCheck.Warn( GameObject, "spacewalker (beyond the tether)" );
+				return;
+			}
+			float drag = home.IsValid() ? home.Speed : 0f;
+			back = _motion.Check( GameObject, true, ( a, b ) => EvaMaxSpeed + drag, 120f );
+		}
+		else
+		{
+			var lifts = Interior.IsValid() ? Interior.GetComponentsInChildren<HorizontalElevator>().ToList() : null;
+			back = _motion.Check( GameObject, false, ( a, b ) =>
+			{
+				var lift = lifts?.FirstOrDefault( e => e.OnTrack( new Vector2( a.x, a.y ) ) && e.OnTrack( new Vector2( b.x, b.y ) ) );
+				return lift.IsValid() ? MathF.Max( SprintSpeed, lift.TopSpeed ) : SprintSpeed;
+			} );
+		}
+		if ( back is Vector3 to )
+		{
+			PullBack( to, _motion.Frame is Scene ? null : _motion.Frame );   // the world goes as null
+			MotionCheck.Warn( GameObject, "character" );
+		}
+	}
+
+	/// <summary>Owner: the host refused a move; go back to <paramref name="local"/>, in <paramref name="frame"/>'s space
+	/// (null = world). Ignored if we've changed frame since (it was measured somewhere we no longer are).</summary>
+	[Rpc.Owner]
+	void PullBack( Vector3 local, GameObject frame )
+	{
+		if ( GameObject.Parent != frame && !(frame is null && GameObject.Parent == Scene) ) return;
+		LocalPosition = local;
+		LocalVelocity = Vector2.Zero;
+		EvaVelocity = Vector3.Zero;
+	}
+
 	// ───────────────────────────── Update ─────────────────────────────
 
 	protected override void OnUpdate()
 	{
 		if ( Net.IsAuthority ) RegenHealth();   // the host heals every player's character
+		if ( Net.IsAuthority && IsProxy ) CheckMotion();
 		if ( IsProxy ) { ProxyUpdate(); return; }
 		if ( !Ship.IsValid() || !Interior.IsValid() ) return;
 

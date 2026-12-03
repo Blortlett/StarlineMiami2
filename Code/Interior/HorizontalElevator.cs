@@ -149,6 +149,13 @@ public class HorizontalElevator : Component, ShipInterior.IMovingWalls
 	Vector2 Origin => new( _base.Position.x, _base.Position.y );
 
 	/// <summary>Ship-local XY → track frame (x along the track from the near end, y across).</summary>
+	/// <summary>Is ship-local point <paramref name="p"/> somewhere along the car's track (where a rider can be carried)?</summary>
+	public bool OnTrack( Vector2 p )
+	{
+		var l = ToTrack( p );
+		return l.x >= -50f && l.x <= Travel + CarLength + 50f && MathF.Abs( l.y ) <= CarWidth * 0.5f + 50f;
+	}
+
 	Vector2 ToTrack( Vector2 p ) { var d = p - Origin; return new Vector2( Vector2.Dot( d, AxisX ), Vector2.Dot( d, AxisY ) ); }
 
 	/// <summary>A door-like wall across the lane at track distance <paramref name="x"/>.</summary>

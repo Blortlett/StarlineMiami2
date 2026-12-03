@@ -235,6 +235,7 @@ public class Ship : Component
 			if ( _simulating ) SetMotion( NetVelocity, NetYawRate );
 		}
 		if ( Net.IsAuthority ) HostHealthUpdate( Time.Delta );
+		if ( Net.IsAuthority && IsProxy && !IsDead ) CheckMotion();
 		if ( IsProxy ) return;
 
 		var dt = Time.Delta;
@@ -535,7 +536,31 @@ public class Ship : Component
 		Hull = MaxHull;
 		Shield = MaxShield;
 		IsDead = false;
+		_motion?.Reset();
 		MoveForRespawn( GetRespawnPosition() );
+	}
+
+	MotionCheck _motion;
+
+	/// <summary>Host, for a ship a player flies: did it move faster than it can (boosting, plus slack for knocks)?
+	/// See <see cref="MotionCheck"/>.</summary>
+	void CheckMotion()
+	{
+		_motion ??= new MotionCheck();
+		if ( _motion.Check( GameObject, false, ( a, b ) => MaxSpeed * BoostSpeedMultiplier, 400f ) is Vector3 back )
+		{
+			PullBack( back );
+			MotionCheck.Warn( GameObject, "ship" );
+		}
+	}
+
+	/// <summary>Owner: the host refused a move; go back to <paramref name="position"/>, at rest.</summary>
+	[Rpc.Owner]
+	void PullBack( Vector3 position )
+	{
+		LocalPosition = position;
+		Body.Velocity = Vector3.Zero;
+		Body.AngularVelocity = Vector3.Zero;
 	}
 
 	/// <summary>Owner: put the revived ship somewhere safe-ish, at rest.</summary>
