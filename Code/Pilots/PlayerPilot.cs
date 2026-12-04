@@ -129,10 +129,13 @@ public class PlayerPilot : ShipPilot
 		if ( Game.IsEditor && !typing && Input.Keyboard.Pressed( AdminRockKey ) )
 			GiveAdminKit();
 
-		// Admin, editor only: numpad 4/7/8/9 teleport (slums road / housing road / hub plaza / a dock, cycling through the docks).
+		// Admin, editor only: numpad 3/4/6/7/8/9 teleport (warzone SW road / slums road / warzone NE road / housing road /
+		// hub plaza / a dock, cycling through the docks).
 		if ( Game.IsEditor && !typing )
 		{
+			if ( Input.Keyboard.Pressed( "KP_3" ) ) AdminTeleport( AdminSpot.WarzoneSW );
 			if ( Input.Keyboard.Pressed( "KP_4" ) ) AdminTeleport( AdminSpot.Slums );
+			if ( Input.Keyboard.Pressed( "KP_6" ) ) AdminTeleport( AdminSpot.WarzoneNE );
 			if ( Input.Keyboard.Pressed( "KP_7" ) ) AdminTeleport( AdminSpot.Housing );
 			if ( Input.Keyboard.Pressed( "KP_8" ) ) AdminTeleport( AdminSpot.Hub );
 			if ( Input.Keyboard.Pressed( "KP_9" ) ) AdminTeleport( AdminSpot.Dock );
@@ -200,7 +203,7 @@ public class PlayerPilot : ShipPilot
 		else Inventory?.Notify( $"Admin: {string.Join( ", ", given )}" );
 	}
 
-	public enum AdminSpot { Housing, Hub, Dock, Slums }
+	public enum AdminSpot { Housing, Hub, Dock, Slums, WarzoneNE, WarzoneSW }
 
 	/// <summary>The housing hall numpad 7 takes you to (the one being dressed).</summary>
 	[Property, Group( "Admin" )] public string AdminHousingHall { get; set; } = "Ring NW";
@@ -208,10 +211,14 @@ public class PlayerPilot : ShipPilot
 	/// <summary>The slums hall numpad 4 takes you to.</summary>
 	[Property, Group( "Admin" )] public string AdminSlumHall { get; set; } = "Ring SE";
 
+	/// <summary>The warzone halls numpad 6 and numpad 3 take you to.</summary>
+	[Property, Group( "Admin" )] public string AdminWarzoneNEHall { get; set; } = "Ring NE";
+	[Property, Group( "Admin" )] public string AdminWarzoneSWHall { get; set; } = "Ring SW";
+
 	int _adminDock = -1;
 
-	/// <summary>Admin / debug teleport (numpad 4/7/8/9, editor only), on foot in the station you're in (else the start
-	/// station): the middle of <see cref="AdminSlumHall"/>'s or <see cref="AdminHousingHall"/>'s road, the hub plaza (the station's spawn point), or a dock's
+	/// <summary>Admin / debug teleport (numpad 3/4/6/7/8/9, editor only), on foot in the station you're in (else the start
+	/// station): the middle of a housing hall's road (warzones, slums, the upper-class hall), the hub plaza (the station's spawn point), or a dock's
 	/// entry - the next dock each press. Not while at a helm.</summary>
 	public bool AdminTeleport( AdminSpot spot )
 	{
@@ -223,8 +230,16 @@ public class PlayerPilot : ShipPilot
 		{
 			case AdminSpot.Housing:
 			case AdminSpot.Slums:
+			case AdminSpot.WarzoneNE:
+			case AdminSpot.WarzoneSW:
 			{
-				var hall = spot == AdminSpot.Slums ? AdminSlumHall : AdminHousingHall;
+				var hall = spot switch
+				{
+					AdminSpot.Slums => AdminSlumHall,
+					AdminSpot.WarzoneNE => AdminWarzoneNEHall,
+					AdminSpot.WarzoneSW => AdminWarzoneSWHall,
+					_ => AdminHousingHall,
+				};
 				var street = CivStreet.FromHouses( hall, StationHouse.In( station ).Where( h => h.Hall == hall ) );
 				if ( street is null ) { Toast.Warn( $"Admin teleport: no {hall} in {station.GameObject.Name}" ); return false; }
 				Character.MoveAboard( station );

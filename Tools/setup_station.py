@@ -95,6 +95,11 @@ SLUM_TINTS = ["0.30,0.24,0.20,1", "0.22,0.26,0.24,1", "0.28,0.22,0.26,1", "0.22,
               "0.26,0.26,0.26,1"]
 RUIN_TINT = "0.15,0.14,0.13,1"
 SLUM_RUIN, SLUM_LOOTED = 0.15, 0.3      # shares of wrecked and looted houses; the rest are lived in
+# The warzone (WAR_HALLS): built like the slums but with a mix of house widths, most of them wrecked (more walls blown
+# away), the rest standing empty; nothing furnished, debris, scorch marks and small fires everywhere.
+WAR_HALLS = ("Ring NE", "Ring SW")
+WAR_HOUSE_W = (340, 720)
+WAR_RUIN = 0.6
 HOUSE_TINTS = ["0.45,0.30,0.20,1", "0.22,0.38,0.30,1", "0.40,0.24,0.36,1", "0.24,0.30,0.48,1", "0.48,0.42,0.18,1",
                "0.42,0.20,0.18,1", "0.30,0.40,0.42,1"]
 
@@ -294,7 +299,8 @@ def housing(name, mid, rng):
     """The houses, road walls and alleys of one ring hall centred on angle `mid`."""
     w = Walls(f"{name} House")
     floors = []
-    slum = name in SLUM_HALLS
+    war = name in WAR_HALLS
+    slum = name in SLUM_HALLS or war
     lo = mid - (45 - math.degrees(math.asin(W / R_IN))) + ENTRY     # blocks fit inside the inner arc's span
     hi = mid + (45 - math.degrees(math.asin(W / R_IN))) - ENTRY
     alley = math.degrees(ALLEY / ((ROAD_IN + ROAD_OUT) / 2))
@@ -399,7 +405,7 @@ def housing(name, mid, rng):
             return True
         return False
 
-    def slum_house(a0, a1, r0, r1, row, tint, ruin):
+    def slum_house(a0, a1, r0, r1, row, tint, ruin, gone=0.3):
         """Rooms one behind the other from the road back: a front room, maybe a small middle one, a back room. Each
         cross wall has a doorway; in a wreck they're wider, or the wall is gone."""
         sizes = [rng.uniform(380, 480)] if rng.random() < 0.35 else [rng.uniform(300, 360), rng.uniform(190, 250)]
@@ -416,7 +422,7 @@ def housing(name, mid, rng):
             d = door_in(a0, a1, at)
             cur["doors"].append(("a", d, at))
             if not ruin: w.arc(at, a0, a1, [d])
-            elif rng.random() > 0.3: w.arc(at, a0, a1, [(d, rng.uniform(90, 140))])
+            elif rng.random() > gone: w.arc(at, a0, a1, [(d, rng.uniform(90, 140))])
 
     def warehouse(a0, a1, r0, r1, fronts, road, row, tint):
         """Bays across the warehouse with wide openings between them, and small offices walled off at the back of one
@@ -467,7 +473,7 @@ def housing(name, mid, rng):
             b1 = b0 + block
             # Cut the block into houses of random width.
             cuts, at = [b0], b0
-            hw = SLUM_HOUSE_W if slum else HOUSE_W
+            hw = WAR_HOUSE_W if war else SLUM_HOUSE_W if slum else HOUSE_W
             while True:
                 step = math.degrees(rng.uniform(*hw) / road)
                 if b1 - (at + step) < math.degrees(hw[0] / road): break
@@ -490,13 +496,14 @@ def housing(name, mid, rng):
                 is_wh = i == wh
                 if slum:
                     roll = rng.random()
-                    state = "ruin" if roll < SLUM_RUIN else "looted" if roll < SLUM_RUIN + SLUM_LOOTED else "lived"
+                    if war: state = "ruin" if roll < WAR_RUIN else "empty"
+                    else: state = "ruin" if roll < SLUM_RUIN else "looted" if roll < SLUM_RUIN + SLUM_LOOTED else "lived"
                     tint = RUIN_TINT if state == "ruin" else rng.choice([t for t in SLUM_TINTS if t != prev_tint])
                     prev_tint = tint
                     margin = math.degrees((DOOR / 2 + 60) / road)
                     front = [rng.uniform(a0 + margin, a1 - margin)]
                     width = math.radians(a1 - a0) * road
-                    road_doors.append((front[0], rng.uniform(110, 0.42 * width)) if state == "ruin" else front[0])
+                    road_doors.append((front[0], rng.uniform(110, (0.48 if war else 0.42) * width)) if state == "ruin" else front[0])
                     cur = {"rooms": [], "doors": [], "no": house_no, "row": row, "road": road, "box": (a0, a1, r0, r1),
                            "front": list(front), "side": [], "warehouse": False, "fixed": {}, "wide": [], "slum": True,
                            "state": state}
@@ -505,9 +512,12 @@ def housing(name, mid, rng):
                             d = rng.uniform(r0 + DOOR / 2 + 50, r1 - DOOR / 2 - 50)
                             end_doors[edge] = d
                             cur["side"].append((edge, d))
-                    slum_house(a0, a1, r0, r1, row, tint, state == "ruin")
-                    if 0 < i:       # party wall; a hole through it if either side is a wreck
-                        if "ruin" in (state, prev["state"]) and rng.random() < 0.75:
+                    slum_house(a0, a1, r0, r1, row, tint, state == "ruin", 0.55 if war else 0.3)
+                    if 0 < i:       # party wall; a hole through it if either side is a wreck (in the warzone, maybe gone)
+                        if war and state == prev["state"] == "ruin" and rng.random() < 0.3:
+                            d = (r0 + r1) / 2
+                            cur["side"].append((a0, d)); prev["side"].append((a0, d))
+                        elif "ruin" in (state, prev["state"]) and rng.random() < (0.9 if war else 0.75):
                             d = rng.uniform(r0 + 170, r1 - 170)
                             w.radial(a0, r0, r1, [(d, rng.uniform(80, 160))])
                             cur["side"].append((a0, d)); prev["side"].append((a0, d))
@@ -805,7 +815,7 @@ kids.append(go("Plaza Dressing", children=dressing))
 # for it, and the road and alleys get street furniture. Done for the halls in DRESS_HALLS while the look is worked out.
 # Layout: each room is filled in its own frame (x = out from the station's middle, y = along the hall), props pushed
 # against walls with their backs to them, kept clear of every doorway and of the path between a room's doorways.
-DRESS_HALLS = ("Ring NW", "Ring SE")
+DRESS_HALLS = ("Ring NW", "Ring SE", "Ring NE", "Ring SW")
 NEON = ["0.25,0.85,1,1", "1,0.25,0.75,1", "0.65,0.35,1,1"]
 BOX = "models/dev/box.vmdl"     # 50 a side, centred
 
@@ -1368,6 +1378,48 @@ def litter(base, fill, rng, n, kinds=LITTER):
     return out
 
 
+def scorch(name, x, y, rng, s=1.0):
+    """A burn mark on the floor: a couple of overlapping black patches."""
+    out = []
+    for k in range(rng.randint(1, 3)):
+        out.append(ibox(f"{name} {k}", "Floor", x + rng.uniform(-30, 30) * s, y + rng.uniform(-30, 30) * s, rng.uniform(0, 360),
+                        rng.uniform(70, 170) * s, rng.uniform(60, 140) * s, color=rng.choice(("0.04,0.04,0.04,1", "0.07,0.06,0.05,1")),
+                        z=FLOOR - 2.2 + k * 0.1))
+    return out
+
+
+def small_fire(name, x, y, rng):
+    """A smouldering heap: rubble with a low orange glow."""
+    return go(name, children=[
+        model(f"{name} Heap", FUR + "sm_env_rubble_pile_02.vmdl", rot=quat(rng.uniform(0, 360)), scale=rng.uniform(1.2, 1.8)),
+        go(f"{name} Glow", [{"__type": "Sandbox.PointLight", "__guid": g(name + "/l"), "__enabled": True,
+                             "LightColor": rng.choice(("1,0.45,0.12,1", "1,0.55,0.2,1")), "Radius": rng.randint(220, 340),
+                             "Attenuation": 1.8, "Shadows": False}], pos="0,0,30")], pos=f"{x:.1f},{y:.1f},{FLOOR}")
+
+
+def dress_war(hall, h, rng):
+    """Warzone house: no furniture. Wrecks are full of rubble, junk and burn marks; standing houses just have debris."""
+    hd = house_doors(h)
+    ruin = h["state"] == "ruin"
+    out = []
+    for ri, room in enumerate(h["rooms"]):
+        fill = RoomFill(room, [p for p, a, b in hd if ri in (a, b)], rng)
+        base = f"{hall} H{h['no']} R{ri}"
+        kit = rng.sample(RUIN_KIT, rng.randint(3, 5)) if ruin else rng.sample(RUIN_KIT, rng.randint(0, 2))
+        for k, (build, where) in enumerate(kit):
+            fill.place(build(rng), where, f"{base} {build.__name__} {k}")
+        area = 4 * fill.hx * fill.hy / 10000
+        out += litter(base, fill, rng, round((0.7 if ruin else 0.35) * area), LITTER + ["rubble_pebbles_01", "rubble_pebbles_02"] * 2)
+        if ruin and rng.random() < 0.6:
+            (sx, sy), _ = fill.world(rng.uniform(-fill.hx / 2, fill.hx / 2), rng.uniform(-fill.hy / 2, fill.hy / 2))
+            out += scorch(f"{base} Scorch", sx, sy, rng)
+        if ruin and rng.random() < 0.12:
+            (fx, fy), _ = fill.world(rng.uniform(-fill.hx / 2, fill.hx / 2), rng.uniform(-fill.hy / 2, fill.hy / 2))
+            out.append(small_fire(f"{base} Fire", fx, fy, rng))
+        out += fill.out
+    return out
+
+
 def dress_slum(hall, h, rng):
     hd = house_doors(h)
     state = h["state"]
@@ -1404,7 +1456,16 @@ def fire_barrel(rng):   # a burning drum: a barrel with an orange glow
     return Grp(36, 36).add("barrel_01", s=2.4, tint="0.35,0.25,0.2,1").light(0, 0, 80, "1,0.5,0.15,1", 420)
 
 
-def slum_street(hall, info, rng):
+def burnt_dumpster(rng): return Grp(62, 130).box(0, 0, 62, 130, 48, "0.07,0.06,0.05,1").box(0, 0, 66, 134, 3, "0.03,0.03,0.03,1", z=48)
+def burnt_cart(rng): return single("cart_01", 1.3, tint="0.12,0.10,0.09,1")
+def barricade(rng):     # crates and bits of panel piled along the kerb
+    gp = Grp(60, 200)
+    for y in (-70, -20, 30, 75):
+        if rng.random() < 0.85: gp.add(rng.choice(("crate_wide_01", "crate_01")), y=y + rng.uniform(-8, 8), yaw=rng.uniform(-15, 15), s=1.9)
+    return gp.add("detail_panel_broken_01", x=rng.uniform(-5, 5), y=rng.uniform(-40, 40), z=46, yaw=rng.uniform(0, 360), s=1.2)
+
+
+def slum_street(hall, info, rng, war=False):
     """The slum street: faded, broken centre line; dim lamps, a few dead; heaps of rubbish bags, junk and dumpsters along
     both kerbs; burning drums; litter all over the road; alleys choked with junk."""
     out = []
@@ -1427,7 +1488,7 @@ def slum_street(hall, info, rng):
         while a < hi + ENTRY / 2:
             x, y = polar(a, r, 0)
             if clear(x, y, 150):
-                dead = rng.random() < 0.3
+                dead = rng.random() < (0.55 if war else 0.3)
                 post = lamp(f"{hall} Lamp {side}-{k}", x, y, a + face, head=180,
                             color=rng.choice(("1,0.6,0.3,1", "0.9,0.85,0.6,1", NEON[1])), radius=480)
                 if dead: post["Children"] = post["Children"][:1]       # no light
@@ -1439,13 +1500,25 @@ def slum_street(hall, info, rng):
     for side, r in ((0, ROAD_IN + 30), (1, ROAD_OUT - 30)):
         a = lo + rng.uniform(0, 1)
         while a < hi:
-            gp = rng.choice((bins, bins, bins, junk, dumpster, fire_barrel, spilled_crates))(rng)
+            gp = rng.choice((bins, junk, rubble, rubble, burnt_dumpster, burnt_cart, fire_barrel, barricade, spilled_crates)
+                            if war else (bins, bins, bins, junk, dumpster, fire_barrel, spilled_crates))(rng)
             rr = r + (gp.fx / 2 if side == 0 else -gp.fx / 2)
             x, y = polar(a, rr, 0)
             if clear(x, y, 85 + gp.fy / 2) and all(math.hypot(x - px, y - py) > 100 for px, py in placed):
                 out.append(gp.build(f"{hall} Kerb {side}-{len(placed)}", x, y, a + (0 if side == 0 else 180)))
                 placed.append((x, y))
             a += math.degrees(rng.uniform(60, 260) / r)
+    if war:     # burn marks and smouldering heaps across the road, bigger rubble scattered between them
+        for k in range(int((hi - lo) * 0.9)):
+            x, y = polar(rng.uniform(lo - ENTRY, hi + ENTRY), rng.uniform(ROAD_IN + 80, ROAD_OUT - 80), 0)
+            out += scorch(f"{hall} Road Scorch {k}", x, y, rng, rng.uniform(1.0, 1.8))
+        for k in range(int((hi - lo) * 0.25)):
+            x, y = polar(rng.uniform(lo, hi), rng.choice((ROAD_IN + 140, ROAD_OUT - 140)), 0)
+            out.append(small_fire(f"{hall} Road Fire {k}", x, y, rng))
+        for k in range(int((hi - lo) * 2)):
+            x, y = polar(rng.uniform(lo - ENTRY, hi + ENTRY), rng.uniform(ROAD_IN + 20, ROAD_OUT - 20), 0)
+            out.append(model(f"{hall} Road Rubble {k}", FUR + f"sm_env_{rng.choice(('rubble_pile_01', 'rubble_pile_02', 'rubble_pebbles_01'))}.vmdl",
+                             pos=f"{x:.1f},{y:.1f},{FLOOR + 0.5}", rot=quat(rng.uniform(0, 360)), scale=rng.uniform(1.2, 2.4)))
     # litter across the road
     for k in range(int((hi - lo) * 4)):
         a, r = rng.uniform(lo - ENTRY, hi + ENTRY), rng.uniform(ROAD_IN + 20, ROAD_OUT - 20)
@@ -1480,8 +1553,11 @@ for hall in DRESS_HALLS:
     rng = random.Random(hall + "/dressing")
     info = hall_info[hall]
     hd = []
-    for h in info["houses"]: hd += dress_slum(hall, h, rng) if h.get("slum") else dress_house(hall, h, rng)
-    kids.append(go(f"{hall} Dressing", children=hd + (slum_street if hall in SLUM_HALLS else street)(hall, info, rng)))
+    for h in info["houses"]:
+        hd += dress_war(hall, h, rng) if hall in WAR_HALLS else dress_slum(hall, h, rng) if h.get("slum") else dress_house(hall, h, rng)
+    if hall in WAR_HALLS: hd += slum_street(hall, info, rng, war=True)
+    else: hd += (slum_street if hall in SLUM_HALLS else street)(hall, info, rng)
+    kids.append(go(f"{hall} Dressing", children=hd))
 
 interior = go("Interior", [{"__type": "SpaceBox.ShipInterior", "__guid": g("interior/si"), "__enabled": True,
                             "SpawnPoint": {"_type": "gameobject", "go": g("Plaza Spawn")}, "FloorHeight": FLOOR,
