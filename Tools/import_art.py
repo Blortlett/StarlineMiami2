@@ -59,7 +59,12 @@ FURNITURE = ["SM_Prop_CornerSeat_01", "SM_Prop_Pillar_Detail_01", "SM_Prop_Barre
              "SM_Prop_Engine_Construction_01", "SM_Prop_Detail_Tank_01", "SM_Prop_Hose_01", "SM_Prop_MapTable_01",
              "SM_Prop_Detail_Machine_01", "SM_Prop_Missile_01",
              # streets
-             "SM_Prop_AirVent_Large_01", "SM_Prop_Detail_Wirebox_01", "SM_Prop_Screen_02"]
+             "SM_Prop_AirVent_Large_01", "SM_Prop_Detail_Wirebox_01", "SM_Prop_Screen_02",
+             # slums: rubble, litter, broken fittings
+             "SM_Env_Rubble_Pile_01", "SM_Env_Rubble_Pile_02", "SM_Env_Rubble_Pebbles_01", "SM_Env_Rubble_Pebbles_02",
+             "SM_Prop_FoodPacket_01", "SM_Prop_FoodPacket_02", "SM_Prop_FoodPacket_03", "SM_Prop_FoodPacket_04",
+             "SM_Prop_Detail_Pipe_Broken_01", "SM_Prop_Detail_Panel_Broken_01", "SM_Prop_Wires_01", "SM_Prop_Wires_03",
+             "SM_Prop_Detail_Box_03", "SM_Prop_Detail_Box_04", "SM_Prop_Battery_02", "SM_Prop_Crate_Ammo_02"]
 # Effect meshes (from FBX/FX_Meshes). Weapons scale these to size in code.
 FX = ["SM_MissleBody"]
 

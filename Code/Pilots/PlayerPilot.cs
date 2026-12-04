@@ -129,9 +129,10 @@ public class PlayerPilot : ShipPilot
 		if ( Game.IsEditor && !typing && Input.Keyboard.Pressed( AdminRockKey ) )
 			GiveAdminKit();
 
-		// Admin, editor only: numpad 7/8/9 teleport (housing road / hub plaza / a dock, cycling through the docks).
+		// Admin, editor only: numpad 4/7/8/9 teleport (slums road / housing road / hub plaza / a dock, cycling through the docks).
 		if ( Game.IsEditor && !typing )
 		{
+			if ( Input.Keyboard.Pressed( "KP_4" ) ) AdminTeleport( AdminSpot.Slums );
 			if ( Input.Keyboard.Pressed( "KP_7" ) ) AdminTeleport( AdminSpot.Housing );
 			if ( Input.Keyboard.Pressed( "KP_8" ) ) AdminTeleport( AdminSpot.Hub );
 			if ( Input.Keyboard.Pressed( "KP_9" ) ) AdminTeleport( AdminSpot.Dock );
@@ -199,15 +200,18 @@ public class PlayerPilot : ShipPilot
 		else Inventory?.Notify( $"Admin: {string.Join( ", ", given )}" );
 	}
 
-	public enum AdminSpot { Housing, Hub, Dock }
+	public enum AdminSpot { Housing, Hub, Dock, Slums }
 
 	/// <summary>The housing hall numpad 7 takes you to (the one being dressed).</summary>
 	[Property, Group( "Admin" )] public string AdminHousingHall { get; set; } = "Ring NW";
 
+	/// <summary>The slums hall numpad 4 takes you to.</summary>
+	[Property, Group( "Admin" )] public string AdminSlumHall { get; set; } = "Ring SE";
+
 	int _adminDock = -1;
 
-	/// <summary>Admin / debug teleport (numpad 7/8/9, editor only), on foot in the station you're in (else the start
-	/// station): the middle of <see cref="AdminHousingHall"/>'s road, the hub plaza (the station's spawn point), or a dock's
+	/// <summary>Admin / debug teleport (numpad 4/7/8/9, editor only), on foot in the station you're in (else the start
+	/// station): the middle of <see cref="AdminSlumHall"/>'s or <see cref="AdminHousingHall"/>'s road, the hub plaza (the station's spawn point), or a dock's
 	/// entry - the next dock each press. Not while at a helm.</summary>
 	public bool AdminTeleport( AdminSpot spot )
 	{
@@ -218,13 +222,15 @@ public class PlayerPilot : ShipPilot
 		switch ( spot )
 		{
 			case AdminSpot.Housing:
+			case AdminSpot.Slums:
 			{
-				var street = CivStreet.FromHouses( AdminHousingHall, StationHouse.In( station ).Where( h => h.Hall == AdminHousingHall ) );
-				if ( street is null ) { Toast.Warn( $"Admin teleport: no {AdminHousingHall} in {station.GameObject.Name}" ); return false; }
+				var hall = spot == AdminSpot.Slums ? AdminSlumHall : AdminHousingHall;
+				var street = CivStreet.FromHouses( hall, StationHouse.In( station ).Where( h => h.Hall == hall ) );
+				if ( street is null ) { Toast.Warn( $"Admin teleport: no {hall} in {station.GameObject.Name}" ); return false; }
 				Character.MoveAboard( station );
 				var p = street.MidPoint;
 				Character.LocalPosition = Character.LocalPosition.WithX( p.x ).WithY( p.y );
-				Toast.Show( $"Admin: {AdminHousingHall} road" );
+				Toast.Show( $"Admin: {hall} road" );
 				return true;
 			}
 			case AdminSpot.Hub:
