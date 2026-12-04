@@ -124,6 +124,66 @@ public class ShipLoadout : Component
 		if ( Net.IsAuthority && FuelLoaded < 0 ) FuelLoaded = Math.Min( StartingFuel, FuelCapacity );
 	}
 
+	// ───────────────────────────── Host: fuel check ─────────────────────────────
+	// FuelBurned is counted by the owner, so a modified client could simply never count it. The host keeps its own count
+	// from what it sees: fuel burns while the ship isn't on cruise control, or whenever its velocity or heading changes
+	// (that's thrust, whatever the client says). If the owner's count falls behind, the host charges the difference by
+	// lowering FuelLoaded. And an empty ship that still speeds up has that speed taken back.
+
+	const float FuelWindow = 0.5f;
+	bool _fuelWatching;
+	RealTimeSince _fuelWindow;
+	Vector3 _lastPos, _lastVel;
+	float _lastYaw;
+	bool _haveVel;
+	float _hostBurned;
+	int _charged;
+
+	protected override void OnFixedUpdate()
+	{
+		var ship = Ship;
+		if ( !Networking.IsActive || !Networking.IsHost || !IsProxy || InfiniteFuel || !MotionCheck.Enabled || !ship.IsValid() || ship.IsDead )
+		{
+			_fuelWatching = false;
+			return;
+		}
+		var pos = ship.WorldPosition;
+		float yaw = ship.WorldRotation.Yaw();
+		if ( !_fuelWatching )
+		{
+			_fuelWatching = true; _haveVel = false; _fuelWindow = 0f;
+			_lastPos = pos; _lastYaw = yaw; _hostBurned = FuelBurned + _charged;
+			return;
+		}
+		if ( _fuelWindow < FuelWindow ) return;
+		float dt = _fuelWindow;
+		_fuelWindow = 0f;
+
+		var vel = (pos - _lastPos).WithZ( 0 ) / dt;
+		bool thrusting = _haveVel && ((vel - _lastVel).Length > 80f * dt / FuelWindow || MathF.Abs( Angles.NormalizeAngle( yaw - _lastYaw ) ) > 3f);
+		bool flying = !ship.CruiseControl || thrusting;
+		if ( flying ) _hostBurned += FuelBurnPerSecond * dt;
+
+		// The owner must have burned at least what we saw (a unit of slack: it draws a whole unit at a time).
+		int owed = (int)_hostBurned - 1 - FuelBurned - _charged;
+		if ( owed > 0 )
+		{
+			_charged += owed;
+			FuelLoaded = Math.Max( 0, (FuelLoaded < 0 ? Math.Min( StartingFuel, FuelCapacity ) : FuelLoaded) - owed );
+			MotionCheck.Warn( GameObject, "ship's tank", $"charged {owed} fuel it burned without counting" );
+		}
+
+		// Empty, and still speeding up: thrust it doesn't have.
+		if ( FuelCount <= 0 && _haveVel && vel.Length > _lastVel.Length + 150f )
+		{
+			ship.SetVelocityFromHost( _lastVel );
+			vel = _lastVel;
+			MotionCheck.Warn( GameObject, "ship", "sped up on an empty tank" );
+		}
+
+		_lastPos = pos; _lastVel = vel; _lastYaw = yaw; _haveVel = true;
+	}
+
 	/// <summary>A hardpoint's fitting changed (on a client, from the host): refresh weapons and the HUD.</summary>
 	internal void OnHardpointsChanged()
 	{

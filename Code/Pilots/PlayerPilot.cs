@@ -94,16 +94,6 @@ public class PlayerPilot : ShipPilot
 		if ( announce ) Toast.Show( $"The {ship.DisplayName} is yours now" );
 	}
 
-	/// <summary>Ask the host to record a ship we spawned ourselves (walkable start, ship swaps) as ours.</summary>
-	[Rpc.Host]
-	void RegisterOwnShip( GameObject shipObject )
-	{
-		var ship = shipObject?.GetComponent<Ship>();
-		if ( !ship.IsValid() || (Networking.IsActive && ship.Network.OwnerId != Net.CallerId) ) return;
-		ship.IsClaimed = true;
-		ship.ClaimedBy = Net.CallerId;
-	}
-
 	protected override void OnDestroy()
 	{
 		if ( Local == this ) Local = null;
@@ -113,6 +103,14 @@ public class PlayerPilot : ShipPilot
 	protected override void OnUpdate()
 	{
 		if ( IsProxy ) return;
+
+		// Back to the helm after a swap mid-flight, once the old character is gone and the host has the new one aboard.
+		if ( _helmAfterSwap.IsValid() && _sinceSwap > 0.3f )
+		{
+			var helm = _helmAfterSwap;
+			_helmAfterSwap = null;
+			TakeHelm( helm );
+		}
 
 		if ( IsDead )
 		{
@@ -213,67 +211,97 @@ public class PlayerPilot : ShipPilot
 
 	// ───────────────────────────── Walkable mode ─────────────────────────────
 
-	/// <summary>Spawn the home ship and put the character on foot at its interior spawn point.</summary>
-	void SpawnHomeShip( int index )
-	{
-		var prefab = ShipPrefabs[index];
-		if ( !prefab.IsValid() ) return;
-
-		var go = prefab.Clone( WorldPosition.WithZ( 0 ), Rotation.Identity );
-		go.Name = $"{prefab.Name} (home, {Network.Owner?.DisplayName ?? "Local"})";
-		SpawnOwnShip( go );
-
-		HomeShip = go.GetComponent<Ship>();
-		HomeShip.RespawnAfterDeath = false;
-		HomeShip.Destroyed += OnHomeShipDestroyed;
-		CurrentShipIndex = index;
-
-		var interior = go.GetComponentInChildren<ShipInterior>();
-		if ( !interior.IsValid() )
-		{
-			Log.Warning( $"{prefab.Name} has no ShipInterior - flying it instead of walking." );
-			Possess( HomeShip );
-			return;
-		}
-
-		Character = PlayerCharacter.Create( this, interior );
-	}
+	/// <summary>Ask the host for a home ship (prefab <paramref name="index"/>) to start in; see <see cref="RequestShip"/>.</summary>
+	void SpawnHomeShip( int index ) => RequestShip( index, ShipRequest.Starter );
 
 	/// <summary>
 	/// Replace the home ship with prefab <paramref name="index"/> in the same spot, keeping momentum and
 	/// flight settings, and move the character aboard: back to the helm if you were flying, otherwise
-	/// to the new ship's spawn point. A stand-in for a shipyard / hangar later on.
+	/// to the new ship's spawn point. A stand-in for a shipyard / hangar later on. Testing only: the host allows it in the
+	/// editor or the flight sandbox (<see cref="SpaceGameManager.ShipSwapsAllowed"/>).
 	/// </summary>
 	public void SwapHomeShip( int index )
 	{
 		if ( index < 0 || index >= ShipPrefabs.Count || index == CurrentShipIndex ) return;
-		var prefab = ShipPrefabs[index];
+		RequestShip( index, ShipRequest.SwapHome );
+	}
+
+	// ───────────────────────────── Ships from the host ─────────────────────────────
+
+	public enum ShipRequest { Starter, SwapHome, Sandbox }
+
+	/// <summary>
+	/// Host: make ship prefab <paramref name="index"/> for the caller. Players never spawn ships themselves (a modified client
+	/// could spawn anything): the host checks the request, clones the ship (where the caller's ship is, else at the pilot),
+	/// gives the caller ownership, claims it for them and hands it over (<see cref="ShipGranted"/>).
+	/// <list type="bullet">
+	/// <item><b>Starter</b>: only without a station start (there you claim a dock ship) and while you have no ship.</item>
+	/// <item><b>SwapHome</b> / <b>Sandbox</b>: test swaps, only where <see cref="SpaceGameManager.ShipSwapsAllowed"/>. The old
+	/// ship is unclaimed here; its owner removes it.</item>
+	/// </list>
+	/// </summary>
+	[Rpc.Host]
+	void RequestShip( int index, ShipRequest kind )
+	{
+		if ( !Net.CallerOwns( this ) ) return;
+		var who = Net.CallerId;
+		var prefab = ShipPrefabs.ElementAtOrDefault( index );
 		if ( !prefab.IsValid() ) return;
 
-		var old = HomeShip;
-		bool wasFlying = Ship.IsValid();
+		var old = Scene.GetAllComponents<Ship>().FirstOrDefault( s => s.IsClaimedBy( who ) && !s.IsDead );
+		if ( kind == ShipRequest.Starter )
+		{
+			if ( SpaceGameManager.StationStartFor( Scene ).IsValid() ) { HelmRefused( "Claim a ship at the station's docks" ); return; }
+			if ( old.IsValid() ) { HelmRefused( "You already have a ship" ); return; }
+		}
+		else if ( !SpaceGameManager.ShipSwapsAllowed( Scene ) ) { HelmRefused( "Ship swaps are for testing only" ); return; }
+
 		var pos = old.IsValid() ? old.WorldPosition : WorldPosition.WithZ( 0 );
 		var rot = old.IsValid() ? old.WorldRotation : Rotation.Identity;
-
 		var go = prefab.Clone( pos, rot );
-		go.Name = $"{prefab.Name} (home, {Network.Owner?.DisplayName ?? "Local"})";
+		go.Name = kind == ShipRequest.Sandbox ? $"{prefab.Name} ({Network.Owner?.DisplayName ?? "Local"})" : $"{prefab.Name} (home, {Network.Owner?.DisplayName ?? "Local"})";
 		var ship = go.GetComponent<Ship>();
-		var interior = go.GetComponentInChildren<ShipInterior>();
-		if ( !ship.IsValid() || !interior.IsValid() )
+		bool walkable = go.GetComponentInChildren<ShipInterior>().IsValid();
+		if ( !ship.IsValid() || (kind == ShipRequest.SwapHome && !walkable) )
 		{
-			Log.Warning( $"{prefab.Name} isn't walkable (needs Ship + ShipInterior)" );
+			Log.Warning( $"{prefab.Name} can't be used that way (needs a Ship{(kind == ShipRequest.SwapHome ? " and a ShipInterior" : "")})" );
 			go.Destroy();
 			return;
 		}
 
-		if ( old.IsValid() )
+		ship.RespawnAfterDeath = false;
+		ship.IsClaimed = true;
+		ship.ClaimedBy = who;
+		if ( Networking.IsActive && Rpc.Caller is Connection caller )
 		{
-			ship.Mode = old.Mode;
-			ship.FlightAssist = old.FlightAssist;
-			ship.SetMotion( old.Velocity, old.YawRate );
+			go.NetworkSpawn( caller );
+			go.Network.SetOwnerTransfer( OwnerTransfer.Fixed );   // only the host hands ships out
 		}
-		SpawnOwnShip( go );
+		if ( old.IsValid() ) { old.IsClaimed = false; old.ClaimedBy = default; }
+		ShipGranted( go, index, kind );
+	}
 
+	/// <summary>Owner: the host made us a ship (<see cref="RequestShip"/>). Take it over the way the request meant.</summary>
+	[Rpc.Owner]
+	void ShipGranted( GameObject shipObject, int index, ShipRequest kind )
+	{
+		var ship = shipObject?.GetComponent<Ship>();
+		if ( !ship.IsValid() ) return;
+		var interior = ship.GetComponentInChildren<ShipInterior>();
+
+		if ( kind == ShipRequest.Sandbox )
+		{
+			var oldFlown = Ship;
+			CarryOver( oldFlown, ship );
+			Possess( ship );
+			CurrentShipIndex = index;
+			oldFlown?.GameObject.Destroy();
+			return;
+		}
+
+		var old = HomeShip;
+		bool wasFlying = Ship.IsValid();
+		CarryOver( old, ship );
 		if ( wasFlying ) Release();
 		var oldCharacter = Character;
 
@@ -281,23 +309,34 @@ public class PlayerPilot : ShipPilot
 		ship.RespawnAfterDeath = false;
 		ship.Destroyed += OnHomeShipDestroyed;
 		CurrentShipIndex = index;
-		Character = PlayerCharacter.Create( this, interior );
-		if ( wasFlying ) TakeHelm( go.GetComponentInChildren<Helm>() );
+		if ( !interior.IsValid() )
+		{
+			Log.Warning( $"{ship.GameObject.Name} has no ShipInterior - flying it instead of walking." );
+			Possess( ship );
+		}
+		else
+		{
+			Character = PlayerCharacter.Create( this, interior );
+			if ( wasFlying ) { _helmAfterSwap = ship.GetComponentInChildren<Helm>(); _sinceSwap = 0f; }   // see OnUpdate
+		}
 
-		oldCharacter?.GameObject.Destroy();
-		old?.GameObject.Destroy();
+		if ( old.IsValid() && old != ship )
+		{
+			oldCharacter?.GameObject.Destroy();
+			old.GameObject.Destroy();
+		}
 	}
 
-	/// <summary>Network-spawn a ship this player made (owned by us; only the host can move ownership) and have the host
-	/// record it as ours.</summary>
-	void SpawnOwnShip( GameObject go )
+	Helm _helmAfterSwap;
+	TimeSince _sinceSwap;
+
+	/// <summary>Owner: keep flight settings and momentum when swapping from <paramref name="from"/> to <paramref name="to"/>.</summary>
+	static void CarryOver( Ship from, Ship to )
 	{
-		if ( Networking.IsActive )
-		{
-			go.NetworkSpawn( Connection.Local );
-			go.Network.SetOwnerTransfer( OwnerTransfer.Fixed );
-		}
-		RegisterOwnShip( go );
+		if ( !from.IsValid() ) return;
+		to.Mode = from.Mode;
+		to.FlightAssist = from.FlightAssist;
+		to.SetMotion( from.Velocity, from.YawRate );
 	}
 
 	void OnHomeShipDestroyed( Ship ship )
@@ -460,38 +499,7 @@ public class PlayerPilot : ShipPilot
 	{
 		if ( index < 0 || index >= ShipPrefabs.Count ) return;
 		if ( index == CurrentShipIndex && Ship.IsValid() ) return;
-
-		var prefab = ShipPrefabs[index];
-		if ( !prefab.IsValid() ) return;
-
-		var old = Ship;
-		var pos = old.IsValid() ? old.WorldPosition : WorldPosition.WithZ( 0 );
-		var rot = old.IsValid() ? old.WorldRotation : Rotation.Identity;
-
-		var go = prefab.Clone( pos, rot );
-		go.Name = $"{prefab.Name} ({Network.Owner?.DisplayName ?? "Local"})";
-
-		var ship = go.GetComponent<Ship>();
-		if ( !ship.IsValid() )
-		{
-			Log.Warning( $"Prefab {prefab.Name} has no Ship component" );
-			go.Destroy();
-			return;
-		}
-
-		if ( old.IsValid() )
-		{
-			ship.Mode = old.Mode;
-			ship.FlightAssist = old.FlightAssist;
-			ship.SetMotion( old.Velocity, old.YawRate );
-		}
-
-		SpawnOwnShip( go );
-
-		Possess( ship );
-		CurrentShipIndex = index;
-
-		old?.GameObject.Destroy();
+		RequestShip( index, ShipRequest.Sandbox );
 	}
 
 	/// <summary>Project the mouse cursor onto the horizontal plane at height <paramref name="z"/>.</summary>

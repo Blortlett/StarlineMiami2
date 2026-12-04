@@ -547,11 +547,18 @@ public class Ship : Component
 	void CheckMotion()
 	{
 		_motion ??= new MotionCheck();
-		if ( _motion.Check( GameObject, false, ( a, b ) => MaxSpeed * BoostSpeedMultiplier, 400f ) is Vector3 back )
+		if ( _motion.Check( GameObject, false, ( a, b ) => MaxSpeed * BoostSpeedMultiplier, 400f ) == MotionCheck.Verdict.TooFast )
 		{
-			PullBack( back );
+			PullBack( _motion.Good );
 			MotionCheck.Warn( GameObject, "ship" );
 		}
+	}
+
+	/// <summary>Owner: the host takes back speed we couldn't have gained (no fuel: see <see cref="ShipLoadout"/>).</summary>
+	[Rpc.Owner]
+	public void SetVelocityFromHost( Vector3 velocity )
+	{
+		if ( Body.IsValid() ) Body.Velocity = velocity;
 	}
 
 	/// <summary>Owner: the host refused a move; go back to <paramref name="position"/>, at rest.</summary>

@@ -165,7 +165,7 @@ The code is written for multiplayer. It has had one two-player test (host plus o
 - **Synced state:** `[Sync]` on `Mode`, `FlightAssist`, `Hull`, `Shield`, `IsDead` and `EngineOutput` (the engine glow, so proxies light up too).
 - **Weapons:** the owner decides to fire, then a broadcast RPC spawns a local visual copy of the projectile on every client. Only the shooter's copy deals damage, and that damage goes through the host (`ApplyDamage` is `[Rpc.Host]`, checked by `DamageCheck`); health, death and respawn are the host's. See [weapons.md](weapons.md#how-its-built) and Phase 4 of [plan-multiplayer.md](plan-multiplayer.md).
 - **Banking on proxies:** comes from observed motion, so it needs no extra network data.
-- **Spawning:** `SpaceGameManager` spawns the player prefab locally when offline. When hosting, `INetworkListener.OnActive` spawns one per connection, owned by that connection. Ship swaps call `NetworkSpawn(Connection.Local)`.
+- **Spawning:** `SpaceGameManager` spawns the player prefab locally when offline. When hosting, `INetworkListener.OnActive` spawns one per connection, owned by that connection. Player ships are made by the host and handed to the player (`PlayerPilot.RequestShip`), never spawned by the client.
 - **Station start on clients:** the host sets `PlayerPilot.StartStation` before spawning a pilot, but that property isn't networked. The owner's `OnStart` fills it from `SpaceGameManager.StationStartFor(Scene)`, which each machine works out from its own copy of the scene.
 - **Local only:** the background (`AsteroidField`, `Starfield`, `Backdrop`) is generated on each client from a seed and is never networked. Asteroid depletion is the exception: mining asks the host (`AsteroidField.RequestMine`, rate- and reach-checked), and the host broadcasts each rock's state; joiners get it in `OnActive`.
 - **Characters on other machines:** a character's owner simulates it and publishes what a proxy needs to draw it: `NetVelocity` (interpolated), `NetHeldWeapon` (item resource path), and the body's visibility, pose and tint (`NetBodyShown`, `NetBodyRotation`, `NetBodyTint`). `IsEva` and `IsOnFoot` are `[Sync]` too. A proxy runs `CharacterBase.ProxyUpdate`: it finds the `Body` that came with the network spawn, works out `Ship`/`Interior` from its parent (so the shooter's hit test sees remote players and NPCs aboard), and animates from the synced values.
@@ -189,6 +189,5 @@ The code is written for multiplayer. It has had one two-player test (host plus o
 
 Likely work for the multiplayer pass (the full plan is [plan-multiplayer.md](plan-multiplayer.md)):
 - NPC ships are spawned and simulated by the host (`NpcSpawner` and jobs skip proxies). After a host migration the new host's `NpcSpawner` starts with empty lists and would likely spawn a fresh set; untested.
-- Ship swapping needs testing on a client.
 
 The editor's `network_*` tools (see [workflow.md](workflow.md)) can host and spawn a local client to test this.

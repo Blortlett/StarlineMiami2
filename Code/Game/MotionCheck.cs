@@ -31,46 +31,83 @@ public sealed class MotionCheck
 	/// <summary>The parent the last good position is in (send it with a pull-back, so the owner can ignore a stale one).</summary>
 	public GameObject Frame => _frame;
 
+	/// <summary>Host switch for test scripts that teleport things on purpose (on by default).</summary>
+	public static bool Enabled { get; set; } = true;
+
+	public enum Verdict { Ok, TooFast, BadFrameChange }
+
+	/// <summary>The last good position (in <see cref="Frame"/>'s space): where a pull-back sends it.</summary>
+	public Vector3 Good => _good;
+
+	bool _framePending;
+	RealTimeSince _framePendingFor;
+
 	/// <summary>Forget the baseline (the host moved it itself, e.g. a ship respawn).</summary>
 	public void Reset() => _started = false;
 
-	/// <summary>Host, every frame: check <paramref name="go"/>, measured in its parent's space. <paramref name="topSpeed"/>
-	/// is its fastest legit speed right now (units/s), <paramref name="extra"/> a flat allowance. Returns the last good
-	/// local position when it moved too far (the caller pulls it back), else null.</summary>
-	public Vector3? Check( GameObject go, bool eva, Func<Vector3, Vector3, float> topSpeed, float extra = 60f )
+	/// <summary>
+	/// Host, every frame: check <paramref name="go"/>, measured in its parent's space. <paramref name="topSpeed"/> is its
+	/// fastest legit speed between two local points (units/s), <paramref name="extra"/> a flat allowance.
+	/// A change of parent (or of <paramref name="eva"/>) is a fresh baseline, unless <paramref name="frameChange"/> is given:
+	/// then, once it has settled (<see cref="Grace"/>), it's asked whether the move from (old frame, last good position) to
+	/// (new frame, position) was legit. <see cref="Verdict.TooFast"/> and <see cref="Verdict.BadFrameChange"/> mean send it
+	/// back to <see cref="Good"/> in <see cref="Frame"/>.
+	/// </summary>
+	public Verdict Check( GameObject go, bool eva, Func<Vector3, Vector3, float> topSpeed, float extra = 60f,
+		Func<GameObject, Vector3, GameObject, Vector3, bool> frameChange = null )
 	{
 		var frame = go.Parent;
 		var now = go.LocalPosition;
-		if ( !_started || frame != _frame || eva != _eva )
+		if ( !_started || !Enabled )
 		{
-			_started = true; _frame = frame; _eva = eva; _good = now; _since = 0f; _suspect = false;
-			return null;
+			Baseline( frame, eva, now );
+			return Verdict.Ok;
 		}
-		if ( _since < Window ) return null;
+		if ( frame != _frame || eva != _eva )
+		{
+			if ( frameChange is null ) { Baseline( frame, eva, now ); return Verdict.Ok; }
+			if ( !_framePending ) { _framePending = true; _framePendingFor = 0f; return Verdict.Ok; }
+			if ( _framePendingFor < Grace ) return Verdict.Ok;
+			if ( frameChange( _frame, _good, frame, now ) ) { Baseline( frame, eva, now ); return Verdict.Ok; }
+			// Keep the old baseline (it's sent back there), and give the send-back a second to arrive before judging again.
+			_framePendingFor = -1f;
+			return Verdict.BadFrameChange;
+		}
+		_framePending = false;
+		if ( _since < Window ) return Verdict.Ok;
 
 		float dt = _since;
 		float allowed = topSpeed( _good, now ) * SpeedSlack * dt + extra;
 		if ( Net.Distance2D( now, _good ) > allowed )
 		{
-			if ( !_suspect ) { _suspect = true; _suspectFor = 0f; return null; }
-			if ( _suspectFor < Grace ) return null;
+			if ( !_suspect ) { _suspect = true; _suspectFor = 0f; return Verdict.Ok; }
+			if ( _suspectFor < Grace ) return Verdict.Ok;
 			_suspect = false; _since = 0f;
-			return _good;
+			return Verdict.TooFast;
 		}
 		_suspect = false;
 		_good = now; _since = 0f;
-		return null;
+		return Verdict.Ok;
 	}
+
+	void Baseline( GameObject frame, bool eva, Vector3 at )
+	{
+		_started = true; _frame = frame; _eva = eva; _good = at; _since = 0f; _suspect = false; _framePending = false;
+	}
+
+	/// <summary>World position of <paramref name="local"/> in <paramref name="frame"/> (the scene = world).</summary>
+	public static Vector3 ToWorld( GameObject frame, Vector3 local ) =>
+		frame is null || frame is Scene ? local : frame.WorldTransform.PointToWorld( local );
 
 	static readonly Dictionary<Guid, RealTimeSince> _lastWarning = new();
 
-	/// <summary>Log a pull-back, at most once a second per player.</summary>
-	public static void Warn( GameObject go, string what )
+	/// <summary>Log a correction ("Pulled back X's what: why"), at most once a second per player.</summary>
+	public static void Warn( GameObject go, string what, string why = "moved faster than it can" )
 	{
 		var owner = go.Network.Owner;
 		var id = owner?.Id ?? Guid.Empty;
 		if ( _lastWarning.TryGetValue( id, out var since ) && since < 1f ) return;
 		_lastWarning[id] = 0f;
-		Log.Warning( $"Pulled back {owner?.DisplayName}'s {what}: moved faster than it can" );
+		Log.Warning( $"Pulled back {owner?.DisplayName}'s {what}: {why}" );
 	}
 }

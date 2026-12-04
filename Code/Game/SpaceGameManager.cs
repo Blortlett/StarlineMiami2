@@ -99,6 +99,11 @@ public class SpaceGameManager : Component, Component.INetworkListener
 		return manager.IsValid() && manager.Mode == StartMode.Station ? manager.FindStartStation() : null;
 	}
 
+	/// <summary>May players swap to any ship prefab (<see cref="PlayerPilot.SwapToShip"/>, <see cref="PlayerPilot.SwapHomeShip"/>)?
+	/// Only in the flight sandbox, or while the host runs in the editor (tests). Checked by the host.</summary>
+	public static bool ShipSwapsAllowed( Scene scene ) =>
+		Game.IsEditor || scene.GetAllComponents<SpaceGameManager>().FirstOrDefault()?.Mode == StartMode.FlightSandbox;
+
 	Ship FindStartStation() => StartStation.IsValid() ? StartStation
 		: Scene.GetAllComponents<Ship>().FirstOrDefault( s => s.IsStatic && s.GetComponentInChildren<ShipInterior>().IsValid() );
 }

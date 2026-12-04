@@ -77,7 +77,7 @@ public class PlayerCharacter : CharacterBase
 	public static PlayerCharacter Create( PlayerPilot player, ShipInterior interior )
 	{
 		var ship = interior.Ship;
-		var go = new GameObject( ship.GameObject, true, "Character" );
+		var go = new GameObject( interior.GameObject, true, "Character" );   // under the interior, like EnterShip (see there)
 		go.Flags |= GameObjectFlags.NoInterpolation; // moved every frame; never smoothed
 
 		var c = go.Components.Create<PlayerCharacter>();
@@ -243,45 +243,95 @@ public class PlayerCharacter : CharacterBase
 	/// <summary>The host settles the cost of dying (the drop, or a knock-out) before our machine plays it out.</summary>
 	protected override void OnHostKilled( GameObject attacker ) => Net.InventoryOf( Scene, Network.OwnerId )?.HostCharacterKilled( this );
 
-	// ───────────────────────────── Host: speed check ─────────────────────────────
+	// ───────────────────────────── Host: speed and boarding checks ─────────────────────────────
 
 	MotionCheck _motion;
+	Ship _expectAboard;
 
-	/// <summary>Host, for another player's character: did it move faster than a person can (see <see cref="MotionCheck"/>)?
+	/// <summary>Host: we're about to move this character aboard <paramref name="ship"/> ourselves (a knock-out wakes you
+	/// in your home ship), so don't treat that as a cheat.</summary>
+	internal void ExpectAboard( Ship ship ) => _expectAboard = ship;
+
+	/// <summary>Host, for another player's character: did it move faster than a person can, or change ship without going
+	/// through a door (see <see cref="MotionCheck"/>, <see cref="BoardingAllowed"/>)?
 	/// Aboard: walking or sprinting, or the elevator's top speed along an elevator track. On a spacewalk: jetpack plus being
 	/// dragged by the tether, and never further from your ship than the tether reaches.</summary>
 	void CheckMotion()
 	{
 		_motion ??= new MotionCheck();
 		var home = Scene.GetAllComponents<Ship>().FirstOrDefault( s => s.IsClaimedBy( Network.OwnerId ) && !s.IsDead );
-		Vector3? back;
+		MotionCheck.Verdict verdict;
 		if ( IsEva )
 		{
-			if ( home.IsValid() && Net.Distance2D( WorldPosition, home.WorldPosition ) > TetherLength + home.Radius + 600f )
+			if ( MotionCheck.Enabled && home.IsValid() && Net.Distance2D( WorldPosition, home.WorldPosition ) > TetherLength + home.Radius + 600f )
 			{
 				_motion.Reset();
 				var airlock = home.GetComponentInChildren<Airlock>();
 				PullBack( airlock.IsValid() ? airlock.OutsidePoint : home.WorldPosition, null );
-				MotionCheck.Warn( GameObject, "spacewalker (beyond the tether)" );
+				MotionCheck.Warn( GameObject, "spacewalker", "beyond the tether" );
 				return;
 			}
 			float drag = home.IsValid() ? home.Speed : 0f;
-			back = _motion.Check( GameObject, true, ( a, b ) => EvaMaxSpeed + drag, 120f );
+			verdict = _motion.Check( GameObject, true, ( a, b ) => EvaMaxSpeed + drag, 120f, BoardingAllowed );
 		}
 		else
 		{
 			var lifts = Interior.IsValid() ? Interior.GetComponentsInChildren<HorizontalElevator>().ToList() : null;
-			back = _motion.Check( GameObject, false, ( a, b ) =>
+			verdict = _motion.Check( GameObject, false, ( a, b ) =>
 			{
 				var lift = lifts?.FirstOrDefault( e => e.OnTrack( new Vector2( a.x, a.y ) ) && e.OnTrack( new Vector2( b.x, b.y ) ) );
 				return lift.IsValid() ? MathF.Max( SprintSpeed, lift.TopSpeed ) : SprintSpeed;
-			} );
+			}, 60f, BoardingAllowed );
 		}
-		if ( back is Vector3 to )
+
+		if ( verdict == MotionCheck.Verdict.TooFast )
 		{
-			PullBack( to, _motion.Frame is Scene ? null : _motion.Frame );   // the world goes as null
+			PullBack( _motion.Good, _motion.Frame is Scene ? null : _motion.Frame );   // the world goes as null
 			MotionCheck.Warn( GameObject, "character" );
 		}
+		else if ( verdict == MotionCheck.Verdict.BadFrameChange )
+		{
+			// Back aboard the ship it came from, where it was. From a spacewalk, back aboard your own ship.
+			var from = ShipOfFrame( _motion.Frame );
+			if ( from.IsValid() ) SendBack( from.GameObject, _motion.Good, true );
+			else if ( home.IsValid() ) SendBack( home.GameObject, default, false );
+			MotionCheck.Warn( GameObject, "character", "changed ship without going through a door" );
+		}
+	}
+
+	static Ship ShipOfFrame( GameObject frame ) => frame is null || frame is Scene ? null : frame.GetComponentInParent<Ship>();
+
+	/// <summary>
+	/// Host: was moving from (<paramref name="oldFrame"/>, <paramref name="oldLocal"/>) to (<paramref name="newFrame"/>,
+	/// <paramref name="newLocal"/>) a real way between ships? Every one goes through a door:
+	/// <list type="bullet">
+	/// <item>out of an airlock onto a spacewalk: from the airlock, to its outer door;</item>
+	/// <item>in from a spacewalk: from an outer door, to its airlock;</item>
+	/// <item>across a dock: from one ship's airlock to the other's airlock or the dock's entry, with the two ships together.</item>
+	/// </list>
+	/// Plus a move the host made itself (<see cref="ExpectAboard"/>).
+	/// </summary>
+	bool BoardingAllowed( GameObject oldFrame, Vector3 oldLocal, GameObject newFrame, Vector3 newLocal )
+	{
+		var ship0 = ShipOfFrame( oldFrame );
+		var ship1 = ShipOfFrame( newFrame );
+		if ( _expectAboard.IsValid() && ship1 == _expectAboard ) { _expectAboard = null; return true; }
+
+		var w0 = MotionCheck.ToWorld( oldFrame, oldLocal );
+		var w1 = MotionCheck.ToWorld( newFrame, newLocal );
+		const float reach = 400f;   // door ranges, plus walking while the change settles
+		bool Near( Vector3 a, Vector3 b ) => Net.Distance2D( a, b ) <= reach;
+		IEnumerable<Airlock> Locks( Ship s ) => s.IsValid() ? s.GetComponentsInChildren<Airlock>() : Enumerable.Empty<Airlock>();
+
+		if ( ship0.IsValid() && ship0 == ship1 ) return Near( w0, w1 );   // re-parented within one ship: fine if it didn't move
+		if ( !ship1.IsValid() ) return Locks( ship0 ).Any( a => Near( w0, a.WorldPosition ) && Near( w1, a.OutsidePoint ) );
+		if ( !ship0.IsValid() ) return Locks( ship1 ).Any( a => Near( w0, a.OutsidePoint ) && Near( w1, a.WorldPosition ) );
+
+		bool left = Locks( ship0 ).Any( a => Near( w0, a.WorldPosition ) );
+		bool arrived = Locks( ship1 ).Any( a => Near( w1, a.WorldPosition ) )
+			|| ship1.GetComponentsInChildren<DockZone>().Any( d => d.Entry.IsValid() && Near( w1, d.Entry.WorldPosition ) );
+		bool together = Net.Distance2D( ship0.WorldPosition, ship1.WorldPosition ) <= ship0.Radius + ship1.Radius + 1000f;
+		return left && arrived && together;
 	}
 
 	/// <summary>Owner: the host refused a move; go back to <paramref name="local"/>, in <paramref name="frame"/>'s space
@@ -293,6 +343,17 @@ public class PlayerCharacter : CharacterBase
 		LocalPosition = local;
 		LocalVelocity = Vector2.Zero;
 		EvaVelocity = Vector3.Zero;
+	}
+
+	/// <summary>Owner: the host refused a change of ship; back aboard <paramref name="shipObject"/>, at
+	/// <paramref name="local"/> if <paramref name="atLocal"/>, else at its spawn point.</summary>
+	[Rpc.Owner]
+	void SendBack( GameObject shipObject, Vector3 local, bool atLocal )
+	{
+		var ship = shipObject?.GetComponent<Ship>();
+		if ( !ship.IsValid() ) return;
+		MoveAboard( ship );
+		if ( atLocal ) { LocalPosition = local; LocalVelocity = Vector2.Zero; }
 	}
 
 	// ───────────────────────────── Update ─────────────────────────────

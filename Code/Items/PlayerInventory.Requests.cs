@@ -199,6 +199,7 @@ public partial class PlayerInventory
 		{
 			KnockOutInto( npc );
 			ch.Health = ch.MaxHealth;
+			ch.ExpectAboard( HomeShip );   // their machine moves them home next: not a cheat
 			return;
 		}
 		DeathDrop( ch.WorldPosition, null );

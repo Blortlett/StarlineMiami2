@@ -56,7 +56,7 @@ They take over your ship while they run, so don't run them while someone is play
 & "C:\Program Files (x86)\Steam\steamapps\common\sbox\sbox.exe" -joinlocal +net_local_port 55333 +instanceid 1 -sw -w 1280 -h 720 -mcp
 ```
 
-Once `network_status` on the host shows it connected, `sbox-cli --connect <client pid> --call run_csharp ...` runs scripts inside the client. `PlayerCharacter.Local` is the client's own character there, and the host's character is a proxy. Run a host script and a client script at the same time (one in the background) to check what replicates. The client logs to `<engine>/logs/sbox.log`.
+The host pulls back client characters and ships that teleport or change ship without a door (`MotionCheck`): a script that teleports a client on purpose should run `SpaceBox.MotionCheck.Enabled = false;` on the host first. Once `network_status` on the host shows it connected, `sbox-cli --connect <client pid> --call run_csharp ...` runs scripts inside the client. `PlayerCharacter.Local` is the client's own character there, and the host's character is a proxy. Run a host script and a client script at the same time (one in the background) to check what replicates. The client logs to `<engine>/logs/sbox.log`.
 
 Both instances share one PC, and the unfocused one is capped by `fps_max_inactive`. Judge frame rate on two PCs.
 
@@ -90,7 +90,7 @@ The FBX and PNG files are about 8 MB now and will grow. Consider Git LFS for `*.
 - **New input actions:** the editor reads `ProjectSettings/Input.config` only at startup. `PlayerPilot` falls back to raw keys until you restart.
 - **Nebula artefacts:** faint blurry squares remain where bloom picks up the tiny stars in the nebula texture. Dimming the backdrop tint reduced them.
 - **Asteroid look:** asteroids are a flat grey from the atlas, which is fine for now.
-- **Multiplayer:** one two-player test so far ([architecture.md](architecture.md#two-player-test-2026-12-04)); ship swapping on a network client is untested.
+- **Multiplayer:** two-player tests with a scripted client ([architecture.md](architecture.md#two-player-test-2026-12-04), [plan-multiplayer.md](plan-multiplayer.md)); the walkable and flight-sandbox starts haven't been run with a client.
 - **Hot-reload and statics:** static fields keep their values across hot-reload. A cached asset in a static (like the glow material in `Effects`) keeps the old one unless the code checks for it.
 - **Fixed-update interpolation:** objects spawned or moved inside `OnFixedUpdate` are smoothed over the next frame. Spawned effects set `GameObjectFlags.NoInterpolation` (see [weapons.md](weapons.md)).
 - **`GetComponent<T>()` skips disabled components.** Pass `true` to include them.
