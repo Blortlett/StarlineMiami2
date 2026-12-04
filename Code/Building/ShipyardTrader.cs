@@ -29,6 +29,7 @@ public class ShipyardTrader : Interactable
 			character.OpenTrader = null;
 			character.OpenBench = null;
 			character.OpenQuestBoard = null;
+			character.OpenBlackjack = null;
 			if ( character.Player?.Inventory is PlayerInventory inv ) inv.IsOpen = false;
 		}
 	}

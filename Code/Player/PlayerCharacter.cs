@@ -44,8 +44,11 @@ public class PlayerCharacter : CharacterBase
 	/// <summary>The shipyard window (PlayerHud draws it), if open.</summary>
 	public ShipyardTrader OpenShipyard { get; set; }
 
+	/// <summary>The blackjack table (PlayerHud draws it), if you're sitting at one.</summary>
+	public BlackjackDealer OpenBlackjack { get; set; }
+
 	/// <summary>A full-screen menu (quest board, shipyard) is open: no aiming or using the held item.</summary>
-	public bool MenuOpen => OpenQuestBoard is not null || OpenShipyard is not null;
+	public bool MenuOpen => OpenQuestBoard is not null || OpenShipyard is not null || OpenBlackjack is not null;
 
 	/// <summary>Smeltery / Crafting Station whose window is open.</summary>
 	public CraftingBench OpenBench { get; set; }
@@ -156,7 +159,7 @@ public class PlayerCharacter : CharacterBase
 		var outside = airlock.OutsidePoint;
 		var leaving = airlock.Ship;
 		Interior.SetLocalViewInside( false );
-		OpenTrader = null; OpenBench = null; OpenCargo = null; OpenQuestBoard = null; OpenShipyard = null;
+		OpenTrader = null; OpenBench = null; OpenCargo = null; OpenQuestBoard = null; OpenShipyard = null; OpenBlackjack = null;
 
 		// Outside, you belong to (and are tethered to) your own ship.
 		var home = Player?.HomeShip;
@@ -198,7 +201,7 @@ public class PlayerCharacter : CharacterBase
 		var interior = ship.IsValid() ? ship.GetComponentInChildren<ShipInterior>() : null;
 		if ( !interior.IsValid() ) return;
 		if ( Interior.IsValid() && !IsProxy ) Interior.SetLocalViewInside( false );
-		OpenTrader = null; OpenBench = null; OpenCargo = null; OpenQuestBoard = null; OpenShipyard = null;
+		OpenTrader = null; OpenBench = null; OpenCargo = null; OpenQuestBoard = null; OpenShipyard = null; OpenBlackjack = null;
 		IsEva = false;
 		EvaVelocity = Vector3.Zero;
 		Ship = ship; Interior = interior;
@@ -221,7 +224,7 @@ public class PlayerCharacter : CharacterBase
 	public void OpenCargoHold( CargoHold hold )
 	{
 		OpenCargo = hold;
-		OpenBench = null; OpenTrader = null; OpenQuestBoard = null; OpenShipyard = null;
+		OpenBench = null; OpenTrader = null; OpenQuestBoard = null; OpenShipyard = null; OpenBlackjack = null;
 		if ( Player?.Inventory is PlayerInventory inv ) inv.IsOpen = true;
 	}
 
@@ -409,6 +412,8 @@ public class PlayerCharacter : CharacterBase
 		if ( OpenQuestBoard is not null && Input.EscapePressed ) { Input.EscapePressed = false; OpenQuestBoard = null; }
 		if ( OpenShipyard is not null && (TooFar( OpenShipyard ) || inv?.IsOpen == true) ) OpenShipyard = null;
 		if ( OpenShipyard is not null && Input.EscapePressed ) { Input.EscapePressed = false; OpenShipyard = null; }
+		if ( OpenBlackjack is not null && (TooFar( OpenBlackjack ) || inv?.IsOpen == true) ) OpenBlackjack = null;
+		if ( OpenBlackjack is not null && Input.EscapePressed ) { Input.EscapePressed = false; OpenBlackjack = null; }
 		// The Cargo window also goes with the inventory (Tab).
 		if ( OpenCargo is not null && (TooFar( OpenCargo ) || inv?.IsOpen != true || !OpenCargo.CanOpen( this )) ) OpenCargo = null;
 

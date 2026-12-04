@@ -1,0 +1,403 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits Panel
+
+@* The blackjack table (PlayerHud shows it while you're at a BlackjackDealer). The host deals; this plays its replies back
+   a card at a time: deal from the shoe, turn the hole card, dealer draws, then the result. *@
+
+<root onmousedown=@(() => Close()) onmouseover=@(() => BuildMode.MouseOverUi = true) onmouseout=@(() => BuildMode.MouseOverUi = false)>
+	<div class="bj-window" onmousedown=@((PanelEvent e) => e.StopPropagation())>
+		<div class="bj-head">
+			<div class="bj-title-wrap">
+				<div class="bj-kicker">@($"BAR & CASINO  ·  {(Dealer?.Station?.DisplayName ?? "Station").ToUpper()}")</div>
+				<div class="bj-title">BLACKJACK</div>
+			</div>
+			<div class="bj-limits">@($"TABLE LIMITS  {Dealer?.MinBet:N0} – {Dealer?.MaxBet:N0} CR")</div>
+			<div class="bj-credits">
+				<div class="bj-credits-k">CREDITS</div>
+				<div class="bj-credits-v">@ShownCredits.ToString( "N0" ) CR</div>
+			</div>
+			<div class="bj-close" onclick=@(() => Close())>✕</div>
+		</div>
+
+		<div class="bj-felt">
+			<div class="bj-rim"></div>
+
+			@if ( !ResultShown || V?.Phase != BlackjackPhase.Finished )
+			{
+				<div class="bj-print">
+					<div class="bj-print-main">BLACKJACK PAYS 3 TO 2</div>
+					<div class="bj-print-sub">DEALER MUST STAND ON ALL 17s</div>
+				</div>
+			}
+
+			<div class="bj-shoe">
+				<div class="bj-shoe-cards">
+					<div class="bj-shoe-card c3"></div>
+					<div class="bj-shoe-card c2"></div>
+					<div class="bj-shoe-card c1"></div>
+				</div>
+				<div class="bj-shoe-gauge"><div class="bj-shoe-fill" style="width: @((int)(ShoeLeft * 100))%;"></div></div>
+				<div class="bj-shoe-k">SHOE</div>
+			</div>
+
+			<div class="bj-hand dealer">
+				<div class="bj-hand-label">
+					<div class="bj-who">DEALER</div>
+					@if ( DealerShown.Count > 0 ) { <div class="bj-value @ValueClass( DealerShown, false )">@ValueText( DealerShown )</div> }
+				</div>
+				<div class="bj-cards">
+					@for ( int i = 0; i < ShownD; i++ )
+					{
+						bool up = i != 1 || HoleUp;
+						int card = V.Dealer[i];
+						<div class="bj-card from-d">
+							@if ( up && card >= 0 ) { <div class="bj-face @(i == 1 ? "flip" : "")"><div class="bj-sheet" style="@FaceStyle( card )"></div></div> }
+							else { <div class="bj-back"></div> }
+						</div>
+					}
+					@if ( ShownD == 0 ) { <div class="bj-slot"></div> }
+				</div>
+				<div class="bj-say">@DealerSays</div>
+			</div>
+
+			<div class="bj-hand player">
+				<div class="bj-cards">
+					@for ( int i = 0; i < ShownP; i++ )
+					{
+						<div class="bj-card from-p"><div class="bj-face"><div class="bj-sheet" style="@FaceStyle( V.Player[i] )"></div></div></div>
+					}
+					@if ( ShownP == 0 ) { <div class="bj-slot"></div> }
+				</div>
+				<div class="bj-hand-label">
+					<div class="bj-who">YOU</div>
+					@if ( PlayerShown.Count > 0 ) { <div class="bj-value @ValueClass( PlayerShown, true )">@ValueText( PlayerShown )</div> }
+				</div>
+			</div>
+
+			<div class="bj-spot @(StakeShown > 0 ? "live" : "")">
+				<div class="bj-spot-ring">
+					@{ int k = 0; }
+					@foreach ( var c in ChipsFor( StakeShown ) )
+					{
+						<div class="bj-chip mini v@(c)" style="bottom: @(16 + k * 7)px;"><div class="bj-chip-in"></div></div>
+						k++;
+					}
+				</div>
+				<div class="bj-spot-amt">@(StakeShown > 0 ? $"{StakeShown:N0} CR" : "PLACE BET")</div>
+			</div>
+
+			@if ( ResultShown && V is not null )
+			{
+				<div class="bj-result @ResultClass">
+					<div class="bj-result-title">@ResultTitle</div>
+					<div class="bj-result-sub">@ResultSub</div>
+				</div>
+			}
+		</div>
+
+		<div class="bj-controls">
+			<div class="bj-rack">
+				@foreach ( var v in ChipValues )
+				{
+					var vv = v;
+					bool can = CanBet && BetAmount + vv <= MaxAffordable;
+					<div class="bj-chip v@(vv) @(can ? "" : "off")" onclick=@(() => AddChip( vv ))>
+						<div class="bj-chip-in">@ChipLabel( vv )</div>
+						<div class="bj-dot n"></div><div class="bj-dot s"></div><div class="bj-dot e"></div><div class="bj-dot w"></div>
+					</div>
+				}
+			</div>
+
+			<div class="bj-actions">
+				@if ( InHand )
+				{
+					<div class="bj-btn hit @(Busy ? "off" : "")" onclick=@(() => Act( BlackjackAction.Hit ))>HIT</div>
+					<div class="bj-btn stand @(Busy ? "off" : "")" onclick=@(() => Act( BlackjackAction.Stand ))>STAND</div>
+				}
+				else
+				{
+					<div class="bj-btn clear @(CanBet && BetAmount > 0 ? "" : "off")" onclick=@(() => ClearBet())>CLEAR</div>
+					@if ( DealBlocked is string why )
+					{
+						<div class="bj-btn deal off">@why</div>
+					}
+					else
+					{
+						<div class="bj-btn deal" onclick=@(() => Deal())>@(V?.Phase == BlackjackPhase.Finished ? "DEAL AGAIN" : "DEAL")</div>
+					}
+				}
+			</div>
+		</div>
+	</div>
+</root>
+
+@code
+{
+	public BlackjackDealer Dealer { get; set; }
+
+	const float CardW = 144f, CardH = 192f;   // the sheet's 96 x 128 cards at 1.5x
+	static readonly int[] ChipValues = { 10, 25, 100, 500, 1000 };
+
+	PlayerInventory Inv => PlayerInventory.Local;
+	/// <summary>The hand being shown: the host's latest reply, taken in Tick so a render never sees a reply newer than the
+	/// playback counters below.</summary>
+	BlackjackView V;
+
+	// ── Playback: how much of the host's latest reply is on the table yet.
+	int _seenVersion = -1, _round = -1;
+	int ShownP, ShownD;
+	bool HoleUp, ResultShown;
+	RealTimeSince _sinceStep;
+	float _wait;
+	bool _awaiting;
+	RealTimeSince _sinceSent;
+
+	/// <summary>Stake being put together with the chips (between hands).</summary>
+	int BetAmount;
+
+	List<int> PlayerShown => V is null ? new() : V.Player.Take( ShownP ).ToList();
+	List<int> DealerShown => V is null ? new() : V.Dealer.Take( ShownD ).Where( ( c, i ) => i != 1 || HoleUp ).ToList();
+
+	/// <summary>Cards or a result still to play back.</summary>
+	bool Busy => _awaiting || NextStep() is not null;
+	bool InHand => V?.Phase == BlackjackPhase.PlayerTurn || (V?.Phase == BlackjackPhase.Finished && !ResultShown && V.Round == _round && ShownP + ShownD > 0);
+	bool CanBet => !InHand && !Busy;
+	int MaxAffordable => Math.Min( Dealer?.MaxBet ?? 0, Inv?.Credits ?? 0 );
+
+	/// <summary>Credits as the player should see them: winnings don't show until the result does.</summary>
+	int ShownCredits => (Inv?.Credits ?? 0) - (V is not null && V.Phase == BlackjackPhase.Finished && !ResultShown && V.Round == _round ? V.Payout : 0);
+
+	/// <summary>The chips on the betting spot: the hand's stake while it's being played, else the bet being built.</summary>
+	int StakeShown => InHand ? V?.Bet ?? 0 : BetAmount;
+
+	float ShoeLeft => V?.ShoeLeft ?? 1f;
+
+	string DealBlocked
+	{
+		get
+		{
+			if ( Busy ) return "DEALING…";
+			if ( BetAmount <= 0 ) return "PLACE A BET";
+			if ( BetAmount < (Dealer?.MinBet ?? 0) ) return $"MIN {Dealer.MinBet:N0}";
+			if ( BetAmount > (Inv?.Credits ?? 0) ) return "NOT ENOUGH CREDITS";
+			return null;
+		}
+	}
+
+	protected override void OnAfterTreeRender( bool firstTime )
+	{
+		if ( !firstTime || Dealer is null ) return;
+		// Opening the table: whatever's already on it is shown as it stands, no replay.
+		_seenVersion = Dealer.ViewVersion;
+		V = Dealer.View;
+		if ( V is not null ) SnapTo( V );
+	}
+
+	void SnapTo( BlackjackView v )
+	{
+		_round = v.Round;
+		ShownP = v.Player.Count;
+		ShownD = v.Dealer.Count;
+		HoleUp = v.Dealer.Count > 1 && v.Dealer[1] >= 0;
+		ResultShown = v.Phase == BlackjackPhase.Finished;
+		if ( BetAmount == 0 && v.Bet > 0 ) BetAmount = v.Bet;
+	}
+
+	public override void Tick()
+	{
+		base.Tick();
+		if ( Dealer is null ) return;
+
+		if ( Dealer.ViewVersion != _seenVersion )
+		{
+			_seenVersion = Dealer.ViewVersion;
+			_awaiting = false;
+			V = Dealer.View;
+			if ( V is not null && V.Round != _round )
+			{
+				// A fresh hand: clear the table and deal it out (after a shuffle if the shoe was renewed).
+				_round = V.Round;
+				ShownP = ShownD = 0;
+				HoleUp = ResultShown = false;
+				_sinceStep = 0;
+				_wait = 0.15f;
+				if ( V.Shuffled ) { Play( "shuffle" ); _wait = 0.85f; }
+				if ( V.Bet > 0 ) BetAmount = V.Bet;
+			}
+		}
+		if ( _awaiting && _sinceSent > 3f ) _awaiting = false;   // no answer: let them try again
+
+		if ( _sinceStep < _wait || NextStep() is not Action step ) return;
+		step();
+		_sinceStep = 0;
+	}
+
+	/// <summary>The next thing to put on the table, or null when it shows everything in the host's reply.</summary>
+	Action NextStep()
+	{
+		if ( V is null || V.Round != _round ) return null;
+		int p = V.Player.Count, d = V.Dealer.Count;
+
+		// Opening deal: player, dealer, player, dealer (the second face down).
+		if ( (ShownP < 2 || ShownD < 2) && (ShownP < p || ShownD < d) )
+			return ShownP <= ShownD && ShownP < p ? DealPlayer : ShownD < d ? DealDealer : DealPlayer;
+		if ( ShownP < p ) return DealPlayer;
+		if ( d > 1 && V.Dealer[1] >= 0 && !HoleUp ) return FlipHole;
+		if ( ShownD < d ) return DealDealer;
+		if ( V.Phase == BlackjackPhase.Finished && !ResultShown ) return ShowResult;
+		return null;
+	}
+
+	void DealPlayer() { ShownP++; _wait = 0.42f; Play( "card_deal" ); }
+	void DealDealer() { ShownD++; _wait = ShownD > 2 ? 0.7f : 0.42f; Play( "card_deal" ); }
+	void FlipHole() { HoleUp = true; _wait = 0.65f; Play( "card_flip" ); }
+
+	void ShowResult()
+	{
+		ResultShown = true;
+		_wait = 0.2f;
+		Play( V.Outcome switch
+		{
+			BlackjackOutcome.Blackjack => "blackjack",
+			BlackjackOutcome.Win or BlackjackOutcome.DealerBust => "win",
+			BlackjackOutcome.Push => "push",
+			_ => "lose",
+		} );
+		if ( V.Payout > 0 ) Play( "chip" );
+		if ( BetAmount > MaxAffordable ) BetAmount = MaxAffordable >= (Dealer?.MinBet ?? 0) ? MaxAffordable : 0;
+	}
+
+	static void Play( string name ) => Sound.Play( $"sounds/casino/{name}.sound" );
+
+	// ── Input
+
+	void AddChip( int value )
+	{
+		if ( !CanBet || BetAmount + value > MaxAffordable ) { Play( "chip" ); return; }
+		BetAmount += value;
+		Play( "chip" );
+	}
+
+	void ClearBet()
+	{
+		if ( !CanBet || BetAmount == 0 ) return;
+		BetAmount = 0;
+		Play( "chip" );
+	}
+
+	void Deal()
+	{
+		if ( DealBlocked is not null ) return;
+		Send( BlackjackAction.Deal, BetAmount );
+		Play( "chip" );
+	}
+
+	void Act( BlackjackAction action )
+	{
+		if ( Busy || V?.Phase != BlackjackPhase.PlayerTurn ) return;
+		Send( action, 0 );
+	}
+
+	void Send( BlackjackAction action, int bet )
+	{
+		if ( Inv is null || Dealer is null ) return;
+		_awaiting = true;
+		_sinceSent = 0;
+		Inv.RequestBlackjack( Dealer.GameObject, (int)action, bet );
+	}
+
+	void Close()
+	{
+		if ( PlayerCharacter.Local is PlayerCharacter c && c.IsValid() ) c.OpenBlackjack = null;
+		BuildMode.MouseOverUi = false;
+	}
+
+	// ── Drawing helpers
+
+	static string FaceStyle( int card )
+	{
+		int col = Cards.Rank( card ) - 1, row = Cards.Suit( card );
+		return $"left: {-col * CardW}px; top: {-row * CardH}px;";   // background-position px offsets don't follow the UI scale; left/top do
+	}
+
+	static string ValueText( List<int> hand )
+	{
+		var (total, soft) = Cards.Value( hand );
+		if ( Cards.IsBlackjack( hand ) ) return "BLACKJACK";
+		return soft && total < 21 ? $"{total - 10} / {total}" : total.ToString();
+	}
+
+	static string ValueClass( List<int> hand, bool player )
+	{
+		var total = Cards.Value( hand ).Total;
+		return total > 21 ? "bust" : total == 21 ? "twentyone" : "";
+	}
+
+	static string ChipLabel( int v ) => v >= 1000 ? $"{v / 1000}K" : v.ToString();
+
+	/// <summary>The chips making up <paramref name="amount"/>, biggest first (at most 8 drawn).</summary>
+	static IEnumerable<int> ChipsFor( int amount )
+	{
+		var list = new List<int>();
+		for ( int i = ChipValues.Length - 1; i >= 0; i-- )
+			for ( int v = ChipValues[i]; amount >= v && list.Count < 8; amount -= v ) list.Add( v );
+		return list;
+	}
+
+	string DealerSays
+	{
+		get
+		{
+			if ( V is null || V.Round == 0 ) return "Place your bet, friend.";
+			if ( _awaiting ) return "…";
+			if ( V.Round == _round && V.Shuffled && ShownP + ShownD == 0 ) return "Fresh shoe. Shuffling up…";
+			if ( ResultShown ) return V.Outcome switch
+			{
+				BlackjackOutcome.Blackjack => "Blackjack! Nicely played.",
+				BlackjackOutcome.DealerBust => $"Dealer busts with {Cards.Value( V.Dealer ).Total}.",
+				BlackjackOutcome.Win => $"{Cards.Value( V.Player ).Total} beats {Cards.Value( V.Dealer ).Total}. Your hand.",
+				BlackjackOutcome.Push => "Push. Your stake comes back.",
+				BlackjackOutcome.Bust => "Too many. House takes it.",
+				BlackjackOutcome.DealerBlackjack => "Dealer has blackjack.",
+				_ => $"Dealer's {Cards.Value( V.Dealer ).Total} takes it.",
+			} + " Another hand?";
+			if ( V.Phase == BlackjackPhase.PlayerTurn && !Busy ) return $"You have {ValueText( PlayerShown )}. Hit or stand?";
+			if ( HoleUp ) return "Dealer plays…";
+			return "Dealing…";
+		}
+	}
+
+	string ResultClass => V?.Outcome switch
+	{
+		BlackjackOutcome.Blackjack => "bj",
+		BlackjackOutcome.Win or BlackjackOutcome.DealerBust => "win",
+		BlackjackOutcome.Push => "push",
+		_ => "lose",
+	};
+
+	string ResultTitle => V?.Outcome switch
+	{
+		BlackjackOutcome.Blackjack => "BLACKJACK!",
+		BlackjackOutcome.Win => "YOU WIN",
+		BlackjackOutcome.DealerBust => "DEALER BUSTS",
+		BlackjackOutcome.Push => "PUSH",
+		BlackjackOutcome.Bust => "BUST",
+		BlackjackOutcome.DealerBlackjack => "DEALER BLACKJACK",
+		_ => "DEALER WINS",
+	};
+
+	string ResultSub
+	{
+		get
+		{
+			int net = V.Payout - V.Bet;
+			return net > 0 ? $"+{net:N0} CR" : net == 0 ? "STAKE RETURNED" : $"−{-net:N0} CR";
+		}
+	}
+
+	protected override int BuildHash() => HashCode.Combine(
+		HashCode.Combine( V, ShownP, ShownD, HoleUp, ResultShown, BetAmount, _awaiting, Busy ),
+		Inv?.Credits, V?.Phase );
+}

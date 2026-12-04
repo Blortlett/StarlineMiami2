@@ -597,6 +597,22 @@ kids += [
     ], pos=f"{tx:.1f},{ty:.1f},{FLOOR}", rot=yaw_rot(sq + 180)),
 ]
 
+# ── Blackjack dealer: in the Bar & Casino room's far corner, behind a felt table (a green top inside a purple rail, read
+# from above), facing the middle. E opens the blackjack table.
+bq = 315
+cx, cy = polar(bq, 1958, 0)
+tx, ty = polar(bq, 2045, 0)
+kids += [
+    ibox("Blackjack Table Rail", "Wall", cx, cy, bq, 76, 360, 68, color="0.20,0.11,0.27,1"),
+    ibox("Blackjack Table", "Wall", cx, cy, bq, 62, 344, 72, color="0.06,0.36,0.24,1"),
+    go("Blackjack Dealer", [
+        {"__type": "SpaceBox.BlackjackDealer", "__guid": g("blackjack/d"), "__enabled": True, "Prompt": "Play Blackjack",
+         "Range": 160, "MinBet": 10, "MaxBet": 2500, "Decks": 6, "ReshuffleAt": 0.25},
+        {"__type": "Sandbox.SkinnedModelRenderer", "__guid": g("blackjack/m"), "__enabled": True,
+         "Model": "models/citizen/citizen.vmdl", "BodyGroups": 18446744073709551615, "RenderType": "On", "Tint": "0.80,0.35,0.42,1"},
+    ], pos=f"{tx:.1f},{ty:.1f},{FLOOR}", rot=yaw_rot(bq + 180)),
+]
+
 # ── Plaza dressing: a mall-style walkway down the middle of each arm (lamp, bench, lamp, bench, lamp) with bins by the
 # benches, planters along the shop walls and SynCola ad kiosks; planters in the corners of the middle square.
 # Each prop is a parent at its footprint's centre holding an invisible InteriorBox wall (so you walk round it), with the
