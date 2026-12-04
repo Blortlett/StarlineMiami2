@@ -1,0 +1,64 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits Panel
+
+@* A terminal window's contents: scrollback, then the prompt and the line being typed. Commands run on the host
+   (ComputerDesktop.Run); replies print here. *@
+
+<root class="terminal" onmousedown=@(() => Entry?.Focus())>
+	<div class="term-scroll" @ref="Scroll">
+		@if ( T is not null )
+		{
+			@foreach ( var line in T.Lines )
+			{
+				<div class="tline">
+					@foreach ( var run in TermMarkup.Parse( line ) )
+					{
+						<label class="@run.Classes">@run.Text</label>
+					}
+				</div>
+			}
+			<div class="tline input-line @(T.Waiting ? "waiting" : "")">
+				@foreach ( var run in TermMarkup.Parse( Desktop.Prompt( T ) ) )
+				{
+					<label class="prompt @run.Classes">@run.Text</label>
+				}
+				<ShellInput @ref="Entry" class="term-entry" Submitted=@Submit />
+			</div>
+		}
+	</div>
+</root>
+
+@code
+{
+	public ComputerDesktop Desktop { get; set; }
+	public DesktopWindow Window { get; set; }
+
+	TerminalState T => Window?.Terminal;
+	ShellInput Entry;
+	Panel Scroll;
+	int _lastVersion = -1;
+
+	void Submit( string text )
+	{
+		if ( T is null || T.Waiting ) return;
+		Desktop.Run( T, text );
+	}
+
+	/// <summary>Put the cursor in this terminal.</summary>
+	public void FocusInput() => Entry?.Focus();
+
+	protected override void OnAfterTreeRender( bool firstTime )
+	{
+		if ( Scroll is not null ) Scroll.PreferScrollToBottom = true;
+		if ( firstTime ) Entry?.Focus();
+		if ( T is not null && T.Version != _lastVersion )
+		{
+			_lastVersion = T.Version;
+			Scroll?.TryScrollToBottom();
+		}
+	}
+
+	protected override int BuildHash() => HashCode.Combine( T?.Version, T?.Waiting, T?.Cwd );
+}

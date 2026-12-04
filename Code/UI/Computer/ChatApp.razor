@@ -1,0 +1,119 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits Panel
+
+@* Station Relay Chat: the global room. Classic layout - channel bar, scrolling log with [time] <nick> text, a nick list
+   on the right and the input along the bottom. The host keeps an hour of history (ChatRelay). *@
+
+<root class="chat" onmousedown=@(() => Entry?.Focus())>
+	<div class="chat-topic">
+		<label class="chan">@TermMarkup.NoToken( ChatRelay.Channel )</label>
+		<label class="topic">global relay · every station · history kept for 1 hour</label>
+	</div>
+	<div class="chat-body">
+		<div class="chat-log" @ref="Log">
+			@if ( !_loaded )
+			{
+				<div class="cline"><label class="t-dim">* connecting to relay…</label></div>
+			}
+			else
+			{
+				<div class="cline"><label class="t-dim">@($"* now talking in {ChatRelay.Channel}")</label></div>
+			}
+			@foreach ( var m in ChatRelay.Messages )
+			{
+				<div class="cline">
+					<label class="time">@m.LocalTime.ToString( "HH:mm" )</label>
+					<label class="nick" style="color: @NickColour( m.Name );">@TermMarkup.NoToken( m.Name )</label>
+					<label class="msg">@TermMarkup.NoToken( m.Text )</label>
+				</div>
+			}
+		</div>
+		<div class="chat-users">
+			<label class="users-head">@($"{Users.Count} online")</label>
+			@foreach ( var u in Users )
+			{
+				<label class="user" style="color: @NickColour( u );">@TermMarkup.NoToken( u )</label>
+			}
+		</div>
+	</div>
+	<div class="chat-input">
+		<label class="me" style="color: @NickColour( Me );">@TermMarkup.NoToken( Me )</label>
+		<ShellInput @ref="Entry" class="chat-entry" Placeholder="say something…" Submitted=@Send />
+		<div class="send" onclick=@(() => SendBox())><i>send</i></div>
+	</div>
+</root>
+
+@code
+{
+	public DesktopWindow Window { get; set; }
+
+	ShellInput Entry;
+	Panel Log;
+	bool _loaded;
+	int _lastVersion = -1;
+	RealTimeSince _sincePrune;
+
+	static string Me => Connection.Local?.DisplayName ?? Sandbox.Utility.Steam.PersonaName;
+
+	List<string> Users
+	{
+		get
+		{
+			var list = Connection.All.Select( c => c.DisplayName ).Where( n => !string.IsNullOrEmpty( n ) ).Distinct().ToList();
+			if ( list.Count == 0 ) list.Add( Me );
+			list.Sort( StringComparer.OrdinalIgnoreCase );
+			return list;
+		}
+	}
+
+	static readonly string[] Palette = { "#7aa2f7", "#9ece6a", "#bb9af7", "#7dcfff", "#e0af68", "#f7768e", "#73daca", "#ff9e64" };
+
+	static string NickColour( string name )
+	{
+		int h = 17;
+		foreach ( var ch in name ?? "" ) h = h * 31 + ch;
+		return Palette[(h & 0x7fffffff) % Palette.Length];
+	}
+
+	void Send( string text )
+	{
+		if ( string.IsNullOrWhiteSpace( text ) ) return;
+		PlayerPilot.Local?.Inventory?.RequestChatSend( text );
+	}
+
+	void SendBox()
+	{
+		if ( Entry is null ) return;
+		var text = Entry.Text;
+		Entry.Text = "";
+		Send( text );
+		Entry.Focus();
+	}
+
+	public void FocusInput() => Entry?.Focus();
+
+	protected override void OnAfterTreeRender( bool firstTime )
+	{
+		if ( Log is not null ) Log.PreferScrollToBottom = true;
+		if ( firstTime )
+		{
+			Entry?.Focus();
+			PlayerPilot.Local?.Inventory?.RequestChatHistory();
+		}
+		if ( ChatRelay.Version != _lastVersion )
+		{
+			_lastVersion = ChatRelay.Version;
+			Log?.TryScrollToBottom();
+		}
+	}
+
+	public override void Tick()
+	{
+		_loaded = ChatRelay.HistoryLoaded;
+		if ( _sincePrune > 30f ) { _sincePrune = 0; ChatRelay.PruneLocal(); }
+	}
+
+	protected override int BuildHash() => HashCode.Combine( ChatRelay.Version, _loaded, Connection.All.Count );
+}

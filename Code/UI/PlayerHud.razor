@@ -473,6 +473,11 @@
 			<BlackjackPanel Dealer=@bj />
 		}
 
+		@if ( Character?.OpenComputer is StationComputer pc )
+		{
+			<ComputerScreen Computer=@pc />
+		}
+
 		@if ( Quests?.Tracked is PersonalQuest tq && !QuestLogOpen )
 		{
 			<div class="quest-tracker">
@@ -725,7 +730,7 @@
 		hash = HashCode.Combine( hash, Wanted.Local?.IsWanted, Wanted.Local?.WantedFor.CeilToInt() );
 		hash = HashCode.Combine( hash, Character?.OpenQuestBoard, SelectedQuest, Quests?.Version, Quests?.Remaining, MarkerPos?.x.FloorToInt(), MarkerPos?.y.FloorToInt(), MarkerDistance );
 		hash = HashCode.Combine( hash, QuestLogOpen, SelectedKey, Quests?.TrackedKey, Character?.OpenShipyard, SelectedShip, ShipyardTrader.OwnedShip( PlayerPilot.Local ) );
-		hash = HashCode.Combine( hash, Character?.OpenBlackjack );
+		hash = HashCode.Combine( hash, Character?.OpenBlackjack, Character?.OpenComputer );
 		if ( DraggedItem is not null || (Inv?.IsOpen == true && Hovered is not null) ) hash = HashCode.Combine( hash, Mouse.Position );
 		return hash;
 	}

@@ -16,6 +16,10 @@ public static class Net
 	/// <summary>Id of the connection calling the current RPC (inside an RPC), else this machine's own.</summary>
 	public static Guid CallerId => Networking.IsActive && Rpc.Caller is Connection c ? c.Id : LocalId;
 
+	/// <summary>Display (Steam) name of the connection calling the current RPC (inside an RPC), else this machine's own.</summary>
+	public static string CallerName => Networking.IsActive && Rpc.Caller is Connection c ? c.DisplayName
+		: Connection.Local?.DisplayName ?? Sandbox.Utility.Steam.PersonaName;
+
 	/// <summary>This machine's connection id (empty offline, matching an offline object's empty owner id).</summary>
 	public static Guid LocalId => Networking.IsActive ? Connection.Local?.Id ?? Guid.Empty : Guid.Empty;
 

@@ -613,6 +613,24 @@ kids += [
     ], pos=f"{tx:.1f},{ty:.1f},{FLOOR}", rot=yaw_rot(bq + 180)),
 ]
 
+# ── Station computer (for testing; it'll move to the apartments): in the Missions room against its wall beside the +Y
+# plaza arm, past the doorway, desk facing into the room. E opens its desktop (terminal, chat).
+# The station is one generated prefab, so the computer prefab is copied in (fresh ids) rather than nested.
+def prefab_copy(name, path, pos, rot="0,0,0,1"):
+    with open(os.path.join(ROOT, "Assets", path), encoding="utf-8") as f:
+        root = json.load(f)["RootObject"]
+
+    def reid(o):
+        o["__guid"] = g(f"{name}/{o['__guid']}")
+        for c in o.get("Components", []): c["__guid"] = g(f"{name}/{c['__guid']}")
+        for k in o.get("Children", []): reid(k)
+    reid(root)
+    root.update(Name=name, Position=pos, Rotation=rot)
+    return root
+
+
+kids.append(prefab_copy("Station Computer", "prefabs/props/station_computer.prefab", f"{P + T / 2 + 24},1450,{FLOOR}"))
+
 # ── Plaza dressing: a mall-style walkway down the middle of each arm (lamp, bench, lamp, bench, lamp) with bins by the
 # benches, planters along the shop walls and SynCola ad kiosks; planters in the corners of the middle square.
 # Each prop is a parent at its footprint's centre holding an invisible InteriorBox wall (so you walk round it), with the

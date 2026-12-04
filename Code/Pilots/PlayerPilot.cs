@@ -121,15 +121,16 @@ public class PlayerPilot : ShipPilot
 		Mouse.Visibility = MouseVisibility.Visible;
 
 		// Tab: inventory (on foot or piloting).
-		if ( Inventory is not null && InputActions.Pressed( "Inventory", "tab" ) )
+		bool typing = Character?.Typing == true;
+		if ( Inventory is not null && !typing && InputActions.Pressed( "Inventory", "tab" ) )
 			Inventory.IsOpen = !Inventory.IsOpen;
 
 		// Admin, editor only: numpad 5 gives Metal, Fuel and Rock (top-row 5 is hotbar slot 5).
-		if ( Game.IsEditor && Input.Keyboard.Pressed( AdminRockKey ) )
+		if ( Game.IsEditor && !typing && Input.Keyboard.Pressed( AdminRockKey ) )
 			GiveAdminKit();
 
 		// Admin, editor only: numpad 7/8/9 teleport (housing road / hub plaza / a dock, cycling through the docks).
-		if ( Game.IsEditor )
+		if ( Game.IsEditor && !typing )
 		{
 			if ( Input.Keyboard.Pressed( "KP_7" ) ) AdminTeleport( AdminSpot.Housing );
 			if ( Input.Keyboard.Pressed( "KP_8" ) ) AdminTeleport( AdminSpot.Hub );

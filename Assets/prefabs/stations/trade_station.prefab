@@ -185229,6 +185229,151 @@
                 "Children": []
               }
             ]
+          },
+          {
+            "__guid": "4bb77afc-c167-5cc8-ab45-ec4d88aaae6b",
+            "__version": 1,
+            "Flags": 0,
+            "Name": "Station Computer",
+            "Position": "536.0,1450,-400",
+            "Rotation": "0,0,0,1",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "Components": [
+              {
+                "__type": "SpaceBox.StationComputer",
+                "__guid": "ea56a89a-b60d-5e23-bf7b-9d4162390575",
+                "__enabled": true,
+                "ComputerName": "Apartment04",
+                "Prompt": "Use computer",
+                "Range": 120
+              },
+              {
+                "__type": "SpaceBox.InteriorBox",
+                "__guid": "ffd7aaf1-9da5-5d40-bc87-882f7606c04d",
+                "__enabled": true,
+                "Kind": "Wall",
+                "Size": "40,64,60",
+                "DrawGreybox": false
+              }
+            ],
+            "Children": [
+              {
+                "__guid": "ced9cb5c-216c-5866-894a-86581a0eef18",
+                "__version": 1,
+                "Flags": 0,
+                "Name": "Desk",
+                "Position": "0,0,0",
+                "Rotation": "0,0,1.000000,0.000000",
+                "Scale": "1,1,1",
+                "Tags": "",
+                "Enabled": true,
+                "Components": [
+                  {
+                    "__type": "Sandbox.ModelRenderer",
+                    "__guid": "67a1027f-a254-5dbf-813e-172e583944e9",
+                    "__enabled": true,
+                    "Model": "models/furniture/sm_prop_desk_small_01.vmdl",
+                    "Tint": "1,1,1,1",
+                    "RenderType": "On",
+                    "BodyGroups": 18446744073709551615
+                  }
+                ],
+                "Children": []
+              },
+              {
+                "__guid": "359f90ab-1ab3-5fcf-9080-3a250de352f7",
+                "__version": 1,
+                "Flags": 0,
+                "Name": "Monitor L",
+                "Position": "-9,8.4,38.5",
+                "Rotation": "0,0.422618,0,0.906308",
+                "Scale": "1,1,1",
+                "Tags": "",
+                "Enabled": true,
+                "Components": [
+                  {
+                    "__type": "Sandbox.ModelRenderer",
+                    "__guid": "63f27dcc-348e-5976-801e-5b6a9dfd4a13",
+                    "__enabled": true,
+                    "Model": "models/furniture/sm_prop_screen_01.vmdl",
+                    "Tint": "1,1,1,1",
+                    "RenderType": "On",
+                    "BodyGroups": 18446744073709551615
+                  }
+                ],
+                "Children": []
+              },
+              {
+                "__guid": "6d84860d-1963-5ad9-ad28-029d3c2768c5",
+                "__version": 1,
+                "Flags": 0,
+                "Name": "Monitor R",
+                "Position": "-9,-8.4,38.5",
+                "Rotation": "0,0.422618,0,0.906308",
+                "Scale": "1,1,1",
+                "Tags": "",
+                "Enabled": true,
+                "Components": [
+                  {
+                    "__type": "Sandbox.ModelRenderer",
+                    "__guid": "a3969240-32fa-5666-982e-c6a767eeb518",
+                    "__enabled": true,
+                    "Model": "models/furniture/sm_prop_screen_01.vmdl",
+                    "Tint": "1,1,1,1",
+                    "RenderType": "On",
+                    "BodyGroups": 18446744073709551615
+                  }
+                ],
+                "Children": []
+              },
+              {
+                "__guid": "7f3a24fb-6461-5a3c-afab-52f70573f353",
+                "__version": 1,
+                "Flags": 0,
+                "Name": "Stool",
+                "Position": "32,0,0",
+                "Rotation": "0,0,0,1",
+                "Scale": "1,1,1",
+                "Tags": "",
+                "Enabled": true,
+                "Components": [
+                  {
+                    "__type": "Sandbox.ModelRenderer",
+                    "__guid": "97e483fc-e461-522b-84e7-b99762bed24d",
+                    "__enabled": true,
+                    "Model": "models/furniture/sm_prop_stool_01.vmdl",
+                    "Tint": "1,1,1,1",
+                    "RenderType": "On",
+                    "BodyGroups": 18446744073709551615
+                  }
+                ],
+                "Children": []
+              },
+              {
+                "__guid": "d9b7e8e3-96a7-5dab-a30f-11cddaaa9a5f",
+                "__version": 1,
+                "Flags": 0,
+                "Name": "Screen Glow",
+                "Position": "4,0,49.7",
+                "Rotation": "0,0,0,1",
+                "Scale": "1,1,1",
+                "Tags": "",
+                "Enabled": true,
+                "Components": [
+                  {
+                    "__type": "Sandbox.PointLight",
+                    "__guid": "ef011311-9d1b-5e33-a38f-8d99b06a10fe",
+                    "__enabled": true,
+                    "LightColor": "0.45,0.6,1.4,1",
+                    "Radius": 110,
+                    "Shadows": false
+                  }
+                ],
+                "Children": []
+              }
+            ]
           }
         ]
       },

@@ -1,0 +1,460 @@
+// StationOS: a dark, lightly riced desktop. Palette after Tokyo Night.
+$bg: #1a1b26;
+$bg-deep: #16161e;
+$surface: #24283b;
+$border: #414868;
+$fg: #c0caf5;
+$dim: #565f89;
+$blue: #7aa2f7;
+$cyan: #7dcfff;
+$green: #9ece6a;
+$magenta: #bb9af7;
+$red: #f7768e;
+$yellow: #e0af68;
+$mono: "Roboto Mono";
+
+ComputerScreen {
+	position: absolute;
+	top: 0; left: 0; right: 0; bottom: 0;
+	background-color: rgba(0, 0, 0, 0.45);
+	pointer-events: all;
+	font-family: Inter;
+	color: $fg;
+	font-size: 14px;
+}
+
+.monitor {
+	position: absolute;
+	left: 3%; right: 3%; top: 4%; bottom: 4%;
+	flex-direction: column;
+	background-color: $bg-deep;
+	border: 2px solid #0c0c12;
+	border-radius: 14px;
+	box-shadow: 0 30px 90px rgba(0, 0, 0, 0.9);
+	overflow: hidden;
+}
+
+// ── Desktop
+
+.desktop {
+	position: relative;
+	flex-grow: 1;
+	overflow: hidden;
+}
+
+.wallpaper {
+	position: absolute;
+	top: 0; left: 0; right: 0; bottom: 0;
+	background: linear-gradient(135deg, #1a1b26 0%, #1f2335 55%, #24203a 100%);
+
+	.blob {
+		position: absolute;
+		border-radius: 50%;
+		filter: blur(90px);
+		opacity: 0.35;
+	}
+	.b1 { width: 700px; height: 700px; left: 55%; top: -15%; background-color: #3d59a1; }
+	.b2 { width: 600px; height: 600px; left: 10%; top: 45%; background-color: #6d4a9e; }
+	.b3 { width: 380px; height: 380px; left: 72%; top: 55%; background-color: #2a7a8c; opacity: 0.22; }
+}
+
+.widget {
+	position: absolute;
+	right: 48px; top: 36px;
+	flex-direction: column;
+	align-items: flex-end;
+	.w-time { font-size: 76px; font-weight: 200; color: $fg; letter-spacing: 2px; }
+	.w-date { font-size: 16px; color: rgba(192, 202, 245, 0.7); margin-top: -6px; }
+	.w-host { font-family: $mono; font-size: 13px; color: $magenta; margin-top: 10px; opacity: 0.8; }
+}
+
+.icons {
+	position: absolute;
+	left: 20px; top: 20px; bottom: 20px;
+	flex-direction: column;
+	flex-wrap: wrap;
+	align-content: flex-start;
+}
+
+.dicon {
+	width: 92px;
+	height: 96px;
+	margin: 4px;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	border-radius: 10px;
+	border: 1px solid transparent;
+	cursor: pointer;
+
+	&:hover { background-color: rgba(122, 162, 247, 0.08); }
+	&.selected { background-color: rgba(122, 162, 247, 0.16); border: 1px solid rgba(122, 162, 247, 0.4); }
+
+	.dname { font-family: $mono; font-size: 13px; margin-top: 6px; color: $fg; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+}
+
+.glyph {
+	width: 52px;
+	height: 52px;
+	border-radius: 14px;
+	justify-content: center;
+	align-items: center;
+	background-color: $surface;
+	border: 1px solid rgba(255, 255, 255, 0.06);
+	box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+	i { font-size: 28px; }
+
+	&.terminal { background: linear-gradient(to bottom, #2b3049, #1f2335); i { color: $green; } }
+	&.chat { background: linear-gradient(to bottom, #3a2f55, #2a2440); i { color: $magenta; } }
+
+	&.small { width: 36px; height: 36px; border-radius: 10px; i { font-size: 20px; } }
+}
+
+// ── Windows
+
+.window {
+	position: absolute;
+	flex-direction: column;
+	background-color: rgba(22, 22, 30, 0.9);
+	backdrop-filter: blur(12px);
+	border: 1px solid rgba(65, 72, 104, 0.7);
+	border-radius: 10px;
+	box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+	overflow: hidden;
+
+	&.active { border: 1px solid rgba(122, 162, 247, 0.75); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7); }
+	&.hidden { display: none; }
+	&.max { left: 6px; top: 6px; right: 6px; bottom: 6px; }
+}
+
+.titlebar {
+	flex-shrink: 0;
+	height: 34px;
+	flex-direction: row;
+	align-items: center;
+	padding: 0 10px 0 12px;
+	background-color: rgba(26, 27, 38, 0.95);
+	border-bottom: 1px solid rgba(65, 72, 104, 0.5);
+	cursor: move;
+
+	.ticon { font-size: 16px; color: $dim; margin-right: 8px; }
+	.title { flex-grow: 1; font-family: $mono; font-size: 12px; color: $dim; }
+}
+
+.window.active .titlebar {
+	.ticon { color: $blue; }
+	.title { color: $fg; }
+}
+
+.wbtns {
+	flex-direction: row;
+	.wbtn {
+		width: 13px; height: 13px;
+		border-radius: 50%;
+		margin-left: 8px;
+		cursor: pointer;
+		background-color: #3b3f57;
+		&:hover { opacity: 1; }
+	}
+}
+
+.window.active .wbtns {
+	.min { background-color: $yellow; }
+	.max { background-color: $green; }
+	.close { background-color: $red; }
+}
+
+.content {
+	flex-grow: 1;
+	position: relative;
+	overflow: hidden;
+}
+
+.grip {
+	position: absolute;
+	right: 0; bottom: 0;
+	width: 16px; height: 16px;
+	cursor: nwse-resize;
+}
+
+// ── Terminal
+
+TerminalApp {
+	position: absolute;
+	top: 0; left: 0; right: 0; bottom: 0;
+	padding: 10px 4px 10px 14px;
+	font-family: $mono;
+	font-size: 14px;
+	cursor: text;
+}
+
+.term-scroll {
+	flex-grow: 1;
+	flex-direction: column;
+	overflow-y: scroll;
+}
+
+.tline {
+	flex-direction: row;
+	flex-shrink: 0;
+	min-height: 19px;
+	white-space: pre;
+	label { white-space: pre; color: $fg; }
+}
+
+.input-line {
+	align-items: center;
+	&.waiting { opacity: 0.5; }
+	.prompt { flex-shrink: 0; }
+}
+
+.term-entry {
+	flex-grow: 1;
+	padding: 0;
+	margin: 0;
+	background-color: transparent;
+	border: 0;
+	font-family: $mono;
+	font-size: 14px;
+	color: $fg;
+	min-height: 19px;
+	caret-color: $fg;
+	.content-label { white-space: pre; }
+}
+
+// Colour tags from the shell ([[blue]] etc.)
+.t-blue { color: $blue; }
+.t-green { color: $green; }
+.t-cyan { color: $cyan; }
+.t-magenta { color: $magenta; }
+.t-yellow { color: $yellow; }
+.t-red { color: $red; }
+.t-dim { color: $dim; }
+.t-bold { font-weight: 700; }
+.tline label.t-blue { color: $blue; }
+.tline label.t-green { color: $green; }
+.tline label.t-cyan { color: $cyan; }
+.tline label.t-magenta { color: $magenta; }
+.tline label.t-yellow { color: $yellow; }
+.tline label.t-red { color: $red; }
+.tline label.t-dim { color: $dim; }
+
+// ── Chat
+
+ChatApp {
+	position: absolute;
+	top: 0; left: 0; right: 0; bottom: 0;
+	flex-direction: column;
+	font-size: 14px;
+}
+
+.chat-topic {
+	flex-shrink: 0;
+	flex-direction: row;
+	align-items: center;
+	padding: 8px 14px;
+	background-color: rgba(36, 40, 59, 0.6);
+	border-bottom: 1px solid rgba(65, 72, 104, 0.5);
+	.chan { font-family: $mono; font-weight: 700; color: $magenta; margin-right: 12px; }
+	.topic { color: $dim; font-size: 12px; }
+}
+
+.chat-body {
+	flex-grow: 1;
+	flex-direction: row;
+	overflow: hidden;
+}
+
+.chat-log {
+	flex-grow: 1;
+	flex-direction: column;
+	overflow-y: scroll;
+	padding: 10px 14px;
+	font-family: $mono;
+	font-size: 13px;
+}
+
+.cline {
+	flex-direction: row;
+	flex-shrink: 0;
+	margin-bottom: 3px;
+	.time { color: $dim; margin-right: 10px; flex-shrink: 0; }
+	.nick { font-weight: 700; margin-right: 10px; flex-shrink: 0; }
+	.msg { color: $fg; flex-shrink: 1; }
+}
+
+.chat-users {
+	width: 170px;
+	flex-shrink: 0;
+	flex-direction: column;
+	padding: 10px 12px;
+	border-left: 1px solid rgba(65, 72, 104, 0.5);
+	background-color: rgba(26, 27, 38, 0.5);
+	font-family: $mono;
+	font-size: 13px;
+	.users-head { color: $dim; font-size: 11px; letter-spacing: 1px; margin-bottom: 8px; }
+	.user { margin-bottom: 4px; }
+}
+
+.chat-input {
+	flex-shrink: 0;
+	flex-direction: row;
+	align-items: center;
+	padding: 8px 10px 8px 14px;
+	border-top: 1px solid rgba(65, 72, 104, 0.5);
+	background-color: rgba(26, 27, 38, 0.8);
+	.me { font-family: $mono; font-weight: 700; margin-right: 10px; font-size: 13px; }
+	.send {
+		width: 34px; height: 30px;
+		border-radius: 8px;
+		margin-left: 8px;
+		justify-content: center;
+		align-items: center;
+		background-color: rgba(122, 162, 247, 0.15);
+		cursor: pointer;
+		i { font-size: 18px; color: $blue; }
+		&:hover { background-color: rgba(122, 162, 247, 0.3); }
+	}
+}
+
+.chat-entry {
+	flex-grow: 1;
+	height: 30px;
+	padding: 0 10px;
+	border-radius: 8px;
+	background-color: rgba(36, 40, 59, 0.9);
+	border: 1px solid rgba(65, 72, 104, 0.6);
+	font-family: $mono;
+	font-size: 13px;
+	color: $fg;
+	align-items: center;
+	&:focus { border: 1px solid rgba(122, 162, 247, 0.6); }
+}
+
+// ── Start menu
+
+.startmenu {
+	position: absolute;
+	left: 10px; bottom: 10px;
+	width: 320px;
+	flex-direction: column;
+	padding: 14px;
+	background-color: rgba(22, 22, 30, 0.94);
+	backdrop-filter: blur(14px);
+	border: 1px solid rgba(65, 72, 104, 0.8);
+	border-radius: 12px;
+	box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+	z-index: 100000;
+
+	.sm-head { flex-direction: row; align-items: center; padding-bottom: 12px; border-bottom: 1px solid rgba(65, 72, 104, 0.5); }
+	.avatar {
+		width: 40px; height: 40px; border-radius: 50%;
+		justify-content: center; align-items: center;
+		background: linear-gradient(135deg, $blue, $magenta);
+		label { font-weight: 700; font-size: 18px; color: $bg; }
+	}
+	.sm-who { flex-direction: row; margin-left: 12px; font-family: $mono; }
+	.sm-user { color: $green; font-weight: 700; }
+	.sm-host { color: $dim; }
+	.sm-section { font-size: 11px; letter-spacing: 1.5px; color: $dim; margin: 12px 0 6px 4px; }
+
+	.sm-item {
+		flex-direction: row; align-items: center;
+		padding: 8px; border-radius: 8px; cursor: pointer;
+		&:hover { background-color: rgba(122, 162, 247, 0.12); }
+		.sm-text { flex-direction: column; margin-left: 12px; }
+		.sm-name { color: $fg; font-weight: 600; }
+		.sm-path { font-family: $mono; font-size: 11px; color: $dim; }
+	}
+
+	.sm-foot { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(65, 72, 104, 0.5); justify-content: flex-end; }
+	.sm-power {
+		flex-direction: row; align-items: center; padding: 6px 10px; border-radius: 8px; cursor: pointer; color: $red;
+		i { font-size: 18px; margin-right: 6px; }
+		label { font-family: $mono; font-size: 12px; }
+		&:hover { background-color: rgba(247, 118, 142, 0.12); }
+	}
+}
+
+// ── Taskbar (floats along the bottom)
+
+.taskbar {
+	flex-shrink: 0;
+	height: 46px;
+	margin: 0 10px 10px 10px;
+	flex-direction: row;
+	align-items: center;
+	padding: 0 6px;
+	background-color: rgba(26, 27, 38, 0.92);
+	border: 1px solid rgba(65, 72, 104, 0.6);
+	border-radius: 12px;
+
+	i { font-size: 18px; }
+}
+
+.start {
+	width: 36px; height: 34px;
+	border-radius: 9px;
+	justify-content: center; align-items: center;
+	cursor: pointer;
+	i { color: $blue; font-size: 22px; }
+	&:hover, &.open { background-color: rgba(122, 162, 247, 0.16); }
+}
+
+.tasks {
+	flex-grow: 1;
+	flex-direction: row;
+	align-items: center;
+	margin-left: 8px;
+	padding-left: 8px;
+	border-left: 1px solid rgba(65, 72, 104, 0.6);
+	overflow: hidden;
+}
+
+.task {
+	flex-direction: row;
+	align-items: center;
+	height: 32px;
+	max-width: 220px;
+	padding: 0 12px;
+	margin-right: 4px;
+	border-radius: 8px;
+	cursor: pointer;
+	border-bottom: 2px solid transparent;
+	i { color: $dim; margin-right: 8px; }
+	label { font-family: $mono; font-size: 12px; color: $dim; white-space: nowrap; overflow: hidden; }
+	&:hover { background-color: rgba(122, 162, 247, 0.08); }
+	&.active {
+		background-color: rgba(122, 162, 247, 0.14);
+		border-bottom: 2px solid $blue;
+		i { color: $blue; }
+		label { color: $fg; }
+	}
+	&.minimized label { opacity: 0.6; }
+	.badge {
+		margin-left: 8px; padding: 0 6px; border-radius: 8px; font-size: 11px;
+		background-color: $red; color: $bg; font-weight: 700;
+	}
+}
+
+.tray {
+	flex-direction: row;
+	align-items: center;
+	font-family: $mono;
+	font-size: 13px;
+	padding-right: 4px;
+	.tray-chat {
+		flex-direction: row; align-items: center; margin-right: 14px; cursor: pointer;
+		i { color: $magenta; margin-right: 4px; }
+		label { color: $magenta; }
+	}
+	.tray-host { color: $magenta; margin-right: 14px; }
+	.tray-icon { color: $cyan; margin-right: 14px; }
+	.tray-clock { color: $fg; margin-right: 10px; }
+	.tray-power {
+		width: 32px; height: 32px; border-radius: 8px;
+		justify-content: center; align-items: center; cursor: pointer;
+		i { color: $red; }
+		&:hover { background-color: rgba(247, 118, 142, 0.14); }
+	}
+}

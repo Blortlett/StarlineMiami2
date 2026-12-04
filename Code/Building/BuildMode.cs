@@ -51,7 +51,7 @@ public class BuildMode : Component
 		if ( IsProxy || !ch.IsValid() ) return;
 
 		bool allowed = ch.IsOnFoot && !ch.IsEva && ch.Ship.IsValid() && !ch.Ship.IsDead && ch.Ship == ch.Player?.HomeShip;
-		if ( InputActions.Pressed( "BuildMode", "b" ) && (allowed || IsActive) ) Toggle();
+		if ( !ch.Typing && InputActions.Pressed( "BuildMode", "b" ) && (allowed || IsActive) ) Toggle();
 		if ( IsActive && !allowed ) Toggle();
 		if ( !IsActive ) return;
 

@@ -47,8 +47,25 @@ public class PlayerCharacter : CharacterBase
 	/// <summary>The blackjack table (PlayerHud draws it), if you're sitting at one.</summary>
 	public BlackjackDealer OpenBlackjack { get; set; }
 
-	/// <summary>A full-screen menu (quest board, shipyard) is open: no aiming or using the held item.</summary>
-	public bool MenuOpen => OpenQuestBoard is not null || OpenShipyard is not null || OpenBlackjack is not null;
+	/// <summary>The station computer whose screen is up (PlayerHud draws it), if any. Keys go to the computer while it is.</summary>
+	public StationComputer OpenComputer { get; set; }
+
+	/// <summary>A full-screen menu (quest board, shipyard, computer) is open: no aiming or using the held item.</summary>
+	public bool MenuOpen => OpenQuestBoard is not null || OpenShipyard is not null || OpenBlackjack is not null || OpenComputer is not null;
+
+	/// <summary>The computer screen has the keyboard: no walking, hotbar or Use key.</summary>
+	public bool Typing => OpenComputer is not null;
+
+	/// <summary>Close every window and menu except <paramref name="except"/>.</summary>
+	public void CloseMenus( object except = null )
+	{
+		if ( OpenTrader != except ) OpenTrader = null;
+		if ( OpenBench != except ) OpenBench = null;
+		if ( OpenQuestBoard != except ) OpenQuestBoard = null;
+		if ( OpenShipyard != except ) OpenShipyard = null;
+		if ( OpenBlackjack != except ) OpenBlackjack = null;
+		if ( OpenComputer != except ) OpenComputer = null;
+	}
 
 	/// <summary>Smeltery / Crafting Station whose window is open.</summary>
 	public CraftingBench OpenBench { get; set; }
@@ -159,7 +176,7 @@ public class PlayerCharacter : CharacterBase
 		var outside = airlock.OutsidePoint;
 		var leaving = airlock.Ship;
 		Interior.SetLocalViewInside( false );
-		OpenTrader = null; OpenBench = null; OpenCargo = null; OpenQuestBoard = null; OpenShipyard = null; OpenBlackjack = null;
+		OpenTrader = null; OpenBench = null; OpenCargo = null; OpenQuestBoard = null; OpenShipyard = null; OpenBlackjack = null; OpenComputer = null;
 
 		// Outside, you belong to (and are tethered to) your own ship.
 		var home = Player?.HomeShip;
@@ -201,7 +218,7 @@ public class PlayerCharacter : CharacterBase
 		var interior = ship.IsValid() ? ship.GetComponentInChildren<ShipInterior>() : null;
 		if ( !interior.IsValid() ) return;
 		if ( Interior.IsValid() && !IsProxy ) Interior.SetLocalViewInside( false );
-		OpenTrader = null; OpenBench = null; OpenCargo = null; OpenQuestBoard = null; OpenShipyard = null; OpenBlackjack = null;
+		OpenTrader = null; OpenBench = null; OpenCargo = null; OpenQuestBoard = null; OpenShipyard = null; OpenBlackjack = null; OpenComputer = null;
 		IsEva = false;
 		EvaVelocity = Vector3.Zero;
 		Ship = ship; Interior = interior;
@@ -224,7 +241,7 @@ public class PlayerCharacter : CharacterBase
 	public void OpenCargoHold( CargoHold hold )
 	{
 		OpenCargo = hold;
-		OpenBench = null; OpenTrader = null; OpenQuestBoard = null; OpenShipyard = null; OpenBlackjack = null;
+		OpenBench = null; OpenTrader = null; OpenQuestBoard = null; OpenShipyard = null; OpenBlackjack = null; OpenComputer = null;
 		if ( Player?.Inventory is PlayerInventory inv ) inv.IsOpen = true;
 	}
 
@@ -386,7 +403,7 @@ public class PlayerCharacter : CharacterBase
 
 		// Hotbar: number keys pick the held item (on foot only - they're not ship controls).
 		var inv = Player?.Inventory;
-		if ( inv is not null )
+		if ( inv is not null && !Typing )
 			for ( int i = 0; i < HotbarActions.Length; i++ )
 				if ( Input.Pressed( HotbarActions[i] ) ) inv.ActiveHotbar = i;
 
@@ -397,7 +414,7 @@ public class PlayerCharacter : CharacterBase
 		if ( inv?.IsOpen != true && !MenuOpen ) Aim();
 		FindFocus();
 
-		if ( Focus.IsValid() && InputActions.Pressed( "Use", "e" ) )
+		if ( Focus.IsValid() && !Typing && InputActions.Pressed( "Use", "e" ) )
 		{
 			if ( Focus.CanInteract( this ) ) Focus.Interact( this );
 			else if ( Focus.Refusal( this ) is string why ) Toast.Warn( why );
@@ -414,6 +431,8 @@ public class PlayerCharacter : CharacterBase
 		if ( OpenShipyard is not null && Input.EscapePressed ) { Input.EscapePressed = false; OpenShipyard = null; }
 		if ( OpenBlackjack is not null && (TooFar( OpenBlackjack ) || inv?.IsOpen == true) ) OpenBlackjack = null;
 		if ( OpenBlackjack is not null && Input.EscapePressed ) { Input.EscapePressed = false; OpenBlackjack = null; }
+		if ( OpenComputer is not null && (TooFar( OpenComputer ) || inv?.IsOpen == true) ) OpenComputer = null;
+		if ( OpenComputer is not null && Input.EscapePressed ) { Input.EscapePressed = false; OpenComputer = null; }
 		// The Cargo window also goes with the inventory (Tab).
 		if ( OpenCargo is not null && (TooFar( OpenCargo ) || inv?.IsOpen != true || !OpenCargo.CanOpen( this )) ) OpenCargo = null;
 
@@ -421,7 +440,7 @@ public class PlayerCharacter : CharacterBase
 		Animate();
 	}
 
-	Vector2 MoveInput => ScriptedMove ?? new Vector2( InputActions.Axis( "Left", "Right" ), InputActions.Axis( "Backward", "Forward" ) );
+	Vector2 MoveInput => ScriptedMove ?? (Typing ? Vector2.Zero : new Vector2( InputActions.Axis( "Left", "Right" ), InputActions.Axis( "Backward", "Forward" ) ));
 
 	Vector3 WishWorld()
 	{
@@ -437,7 +456,7 @@ public class PlayerCharacter : CharacterBase
 	void Move( float dt )
 	{
 		var wishLocal3 = Ship.WorldRotation.Inverse * WishWorld();
-		bool sprint = ScriptedSprint ?? InputActions.Down( "Run", "shift" );
+		bool sprint = ScriptedSprint ?? (!Typing && InputActions.Down( "Run", "shift" ));
 		WalkLocal( new Vector2( wishLocal3.x, wishLocal3.y ), dt, sprint );
 	}
 

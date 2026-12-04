@@ -1,0 +1,229 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits Panel
+
+@* A station computer's screen (PlayerHud shows it while PlayerCharacter.OpenComputer is set). Fills most of the screen,
+   leaving a dimmed edge of the world around it. Desktop with an icon grid, draggable windows, a floating taskbar and a
+   start menu. Clicking the edge, Escape or the power button logs off. *@
+
+<root onmousedown=@(() => Close()) onmouseup=@(() => EndDrag()) onmouseover=@(() => BuildMode.MouseOverUi = true) onmouseout=@(() => BuildMode.MouseOverUi = false)>
+	<div class="monitor" onmousedown=@((PanelEvent e) => e.StopPropagation())>
+		<div class="desktop" @ref="DesktopPanel" onmousedown=@(() => { StartOpen = false; Selected = null; })>
+			<div class="wallpaper">
+				<div class="blob b1"></div>
+				<div class="blob b2"></div>
+				<div class="blob b3"></div>
+			</div>
+
+			<div class="widget">
+				<label class="w-time">@DateTime.Now.ToString( "HH:mm" )</label>
+				<label class="w-date">@DateTime.Now.ToString( "dddd, d MMMM" ).ToLower()</label>
+				<label class="w-host">@($"{ComputerDesktop.User}@{Computer?.HostName}")</label>
+			</div>
+
+			<div class="icons">
+				@foreach ( var app in ComputerApps.All )
+				{
+					<div class="dicon @(Selected == app.Id ? "selected" : "")"
+						onmousedown=@((PanelEvent e) => { e.StopPropagation(); StartOpen = false; Selected = app.Id; })
+						ondoubleclick=@(() => Open( app.Id ))>
+						<div class="glyph @app.Id"><i>@app.Icon</i></div>
+						<label class="dname">@app.Id</label>
+					</div>
+				}
+			</div>
+
+			@if ( D is not null )
+			{
+				@foreach ( var w in D.Windows )
+				{
+					<div class="window @(w == D.Active ? "active" : "") @(w.Minimized ? "hidden" : "") @(w.Maximized ? "max" : "")"
+						style="@WinStyle( w )" onmousedown=@(() => { StartOpen = false; D.Focus( w ); })>
+						<div class="titlebar" onmousedown=@(() => BeginDrag( w, false )) ondoubleclick=@(() => ToggleMax( w ))>
+							<i class="ticon">@w.App.Icon</i>
+							<label class="title">@Title( w )</label>
+							<div class="wbtns">
+								<div class="wbtn min" onmousedown=@((PanelEvent e) => e.StopPropagation()) onclick=@(() => D.Minimize( w ))></div>
+								<div class="wbtn max" onmousedown=@((PanelEvent e) => e.StopPropagation()) onclick=@(() => ToggleMax( w ))></div>
+								<div class="wbtn close" onmousedown=@((PanelEvent e) => e.StopPropagation()) onclick=@(() => D.Close( w ))></div>
+							</div>
+						</div>
+						<div class="content">
+							@if ( w.App == ComputerApps.Terminal )
+							{
+								<TerminalApp Desktop=@D Window=@w />
+							}
+							else if ( w.App == ComputerApps.Chat )
+							{
+								<ChatApp Window=@w />
+							}
+						</div>
+						@if ( !w.Maximized )
+						{
+							<div class="grip" onmousedown=@((PanelEvent e) => { e.StopPropagation(); D.Focus( w ); BeginDrag( w, true ); })></div>
+						}
+					</div>
+				}
+			}
+
+			@if ( StartOpen )
+			{
+				<div class="startmenu" onmousedown=@((PanelEvent e) => e.StopPropagation())>
+					<div class="sm-head">
+						<div class="avatar"><label>@(ComputerDesktop.User[..1].ToUpper())</label></div>
+						<div class="sm-who">
+							<label class="sm-user">@ComputerDesktop.User</label>
+							<label class="sm-host">@($"@{Computer?.HostName}")</label>
+						</div>
+					</div>
+					<label class="sm-section">applications</label>
+					@foreach ( var app in ComputerApps.All )
+					{
+						<div class="sm-item" onclick=@(() => { StartOpen = false; Open( app.Id ); })>
+							<div class="glyph small @app.Id"><i>@app.Icon</i></div>
+							<div class="sm-text">
+								<label class="sm-name">@app.Title</label>
+								<label class="sm-path">@($"/apps/{app.Id}")</label>
+							</div>
+						</div>
+					}
+					<div class="sm-foot">
+						<div class="sm-power" onclick=@(() => Close())><i>power_settings_new</i><label>log off</label></div>
+					</div>
+				</div>
+			}
+		</div>
+
+		<div class="taskbar">
+			<div class="start @(StartOpen ? "open" : "")" onclick=@(() => StartOpen = !StartOpen)>
+				<i>change_history</i>
+			</div>
+			<div class="tasks">
+				@if ( D is not null )
+				{
+					@foreach ( var w in D.Windows )
+					{
+						<div class="task @(w == D.Active ? "active" : "") @(w.Minimized ? "minimized" : "")" onclick=@(() => TaskClick( w ))>
+							<i>@w.App.Icon</i>
+							<label>@Title( w )</label>
+							@if ( w.App == ComputerApps.Chat && ChatRelay.Unread > 0 )
+							{
+								<label class="badge">@ChatRelay.Unread</label>
+							}
+						</div>
+					}
+				}
+			</div>
+			<div class="tray">
+				@if ( ChatRelay.Unread > 0 && !(D?.Windows.Any( w => w.App == ComputerApps.Chat ) ?? false) )
+				{
+					<div class="tray-chat" onclick=@(() => Open( "chat" ))><i>forum</i><label>@ChatRelay.Unread</label></div>
+				}
+				<label class="tray-host">@Computer?.HostName</label>
+				<i class="tray-icon">wifi</i>
+				<label class="tray-clock">@DateTime.Now.ToString( "HH:mm" )</label>
+				<div class="tray-power" onclick=@(() => Close())><i>power_settings_new</i></div>
+			</div>
+		</div>
+	</div>
+</root>
+
+@code
+{
+	public StationComputer Computer { get; set; }
+
+	ComputerDesktop D => Computer?.Desktop;
+	Panel DesktopPanel;
+	bool StartOpen;
+	string Selected;
+
+	DesktopWindow _drag;
+	bool _resizing;
+	Vector2 _grabOffset, _grabSize, _grabMouse;
+
+	Vector2 LocalMouse => DesktopPanel is null ? Vector2.Zero : (Mouse.Position - DesktopPanel.Box.Rect.Position) * DesktopPanel.ScaleFromScreen;
+
+	static string Title( DesktopWindow w ) => w.Terminal is not null ? $"terminal — {w.Terminal.Cwd}" : w.App.Title;
+
+	string WinStyle( DesktopWindow w ) => w.Maximized
+		? $"z-index: {w.Z};"
+		: $"left: {w.X:0}px; top: {w.Y:0}px; width: {w.W:0}px; height: {w.H:0}px; z-index: {w.Z};";
+
+	void Open( string id )
+	{
+		Selected = null;
+		D?.Open( id );
+	}
+
+	void ToggleMax( DesktopWindow w )
+	{
+		w.Maximized = !w.Maximized;
+		D.Focus( w );
+	}
+
+	void TaskClick( DesktopWindow w )
+	{
+		if ( w == D.Active ) D.Minimize( w );
+		else D.Focus( w );
+	}
+
+	void BeginDrag( DesktopWindow w, bool resize )
+	{
+		if ( w.Maximized && !resize ) return;
+		_drag = w;
+		_resizing = resize;
+		_grabMouse = LocalMouse;
+		_grabOffset = new Vector2( w.X, w.Y );
+		_grabSize = new Vector2( w.W, w.H );
+	}
+
+	void EndDrag() => _drag = null;
+
+	void Close()
+	{
+		if ( PlayerCharacter.Local is PlayerCharacter c && c.IsValid() ) c.OpenComputer = null;
+		BuildMode.MouseOverUi = false;
+	}
+
+	public override void Tick()
+	{
+		if ( D is null || DesktopPanel is null ) return;
+		var size = DesktopPanel.Box.Rect.Size * DesktopPanel.ScaleFromScreen;
+		if ( size.x > 100 ) D.Size = size;
+
+		ChatRelay.Watching = D.Active?.App == ComputerApps.Chat;
+		if ( ChatRelay.Watching && ChatRelay.Unread > 0 ) ChatRelay.Unread = 0;
+
+		if ( _drag is null ) return;
+		if ( !D.Windows.Contains( _drag ) ) { _drag = null; return; }
+		var delta = LocalMouse - _grabMouse;
+		if ( _resizing )
+		{
+			_drag.W = Math.Clamp( _grabSize.x + delta.x, 320, size.x - _drag.X );
+			_drag.H = Math.Clamp( _grabSize.y + delta.y, 200, size.y - _drag.Y );
+		}
+		else
+		{
+			// Keep at least the title bar on the desktop.
+			_drag.X = Math.Clamp( _grabOffset.x + delta.x, -_drag.W + 120, size.x - 120 );
+			_drag.Y = Math.Clamp( _grabOffset.y + delta.y, 0, size.y - 40 );
+		}
+	}
+
+	/// <summary>s&box draws siblings in child order (z-index doesn't reorder them), so put the windows in z order after every
+	/// render, the start menu on top.</summary>
+	protected override void OnAfterTreeRender( bool firstTime )
+	{
+		DesktopPanel?.SortChildren( p => p.HasClass( "startmenu" ) ? int.MaxValue
+			: p.HasClass( "window" ) ? 1000 + (p.Style?.ZIndex ?? p.ComputedStyle?.ZIndex ?? 0)
+			: 0 );
+	}
+
+	protected override int BuildHash()
+	{
+		var hash = HashCode.Combine( D?.Version, StartOpen, Selected, ChatRelay.Unread, DateTime.Now.Minute, Computer );
+		if ( _drag is not null ) hash = HashCode.Combine( hash, _drag.X, _drag.Y, _drag.W, _drag.H );
+		return hash;
+	}
+}
