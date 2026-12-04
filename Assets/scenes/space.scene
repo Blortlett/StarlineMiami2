@@ -360,6 +360,26 @@
           "RefillDelay": 30,
           "SectorRadius": 0,
           "WreckLifetime": 3
+        },
+        {
+          "__type": "SpaceBox.CivilianSpawner",
+          "__guid": "a8df8f1f-95f6-4e44-94f5-fc0459a87be4",
+          "__enabled": true,
+          "Flags": 0,
+          "Halls": [],
+          "HomeChance": 0.5,
+          "LoiterShare": 0.4,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "PairChance": 0.15,
+          "RefillDelay": 60,
+          "RefillMinDistance": 2500,
+          "SleepDistance": 5000,
+          "StreetPerHall": 12
         }
       ],
       "Children": []

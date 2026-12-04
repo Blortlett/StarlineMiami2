@@ -92,7 +92,7 @@ public partial class NpcCharacter : CharacterBase
 	protected override void OnStart()
 	{
 		if ( IsProxy ) return;
-		Weapon ??= Items.Pistol;
+		if ( !IsCivilian ) Weapon ??= Items.Pistol;
 		if ( !Body.IsValid() )
 		{
 			CreateBody();
@@ -120,6 +120,7 @@ public partial class NpcCharacter : CharacterBase
 		RegenHealth();
 		if ( IsCaptain && !IsEva && Interior.IsValid() && Ship.IsValid() ) CaptainUpdate( Time.Delta );
 		else if ( IsHostile && !IsEva && Interior.IsValid() && Ship.IsValid() ) GangUpdate( Time.Delta );
+		else if ( IsCivilian && !IsEva && Interior.IsValid() && Ship.IsValid() ) CivilianUpdate( Time.Delta );
 		if ( !IsEva && Interior.IsValid() ) LocalPosition = LocalPosition.WithZ( Interior.FloorHeight );
 		Animate();
 	}
@@ -136,6 +137,7 @@ public partial class NpcCharacter : CharacterBase
 	protected override void OnDamaged( float amount, GameObject attacker )
 	{
 		if ( IsHostile ) GangHurt( attacker );
+		else if ( IsCivilian ) CivilianHurt( attacker );
 	}
 
 	// ───────────────────────────── Death ─────────────────────────────

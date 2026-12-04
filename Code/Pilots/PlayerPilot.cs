@@ -128,6 +128,14 @@ public class PlayerPilot : ShipPilot
 		if ( Game.IsEditor && Input.Keyboard.Pressed( AdminRockKey ) )
 			GiveAdminKit();
 
+		// Admin, editor only: numpad 7/8/9 teleport (housing road / hub plaza / a dock, cycling through the docks).
+		if ( Game.IsEditor )
+		{
+			if ( Input.Keyboard.Pressed( "KP_7" ) ) AdminTeleport( AdminSpot.Housing );
+			if ( Input.Keyboard.Pressed( "KP_8" ) ) AdminTeleport( AdminSpot.Hub );
+			if ( Input.Keyboard.Pressed( "KP_9" ) ) AdminTeleport( AdminSpot.Dock );
+		}
+
 		if ( !Ship.IsValid() ) { AimPoint = null; return; }
 
 		if ( InputActions.Pressed( "FlightMode", "c" ) ) Ship.ToggleFlightMode();
@@ -188,6 +196,51 @@ public class PlayerPilot : ShipPilot
 
 		if ( given.Count == 0 ) Inventory?.Notify( "Admin: no room in your bag", true );
 		else Inventory?.Notify( $"Admin: {string.Join( ", ", given )}" );
+	}
+
+	public enum AdminSpot { Housing, Hub, Dock }
+
+	/// <summary>The housing hall numpad 7 takes you to (the one being dressed).</summary>
+	[Property, Group( "Admin" )] public string AdminHousingHall { get; set; } = "Ring NW";
+
+	int _adminDock = -1;
+
+	/// <summary>Admin / debug teleport (numpad 7/8/9, editor only), on foot in the station you're in (else the start
+	/// station): the middle of <see cref="AdminHousingHall"/>'s road, the hub plaza (the station's spawn point), or a dock's
+	/// entry - the next dock each press. Not while at a helm.</summary>
+	public bool AdminTeleport( AdminSpot spot )
+	{
+		if ( !Character.IsValid() || !Character.IsOnFoot ) { Toast.Warn( "Admin teleport: leave the helm first" ); return false; }
+		var station = Character.Ship.IsValid() && StationHouse.In( Character.Ship ).Any() ? Character.Ship : StartStation;
+		if ( !station.IsValid() ) { Toast.Warn( "Admin teleport: no station" ); return false; }
+
+		switch ( spot )
+		{
+			case AdminSpot.Housing:
+			{
+				var street = CivStreet.FromHouses( AdminHousingHall, StationHouse.In( station ).Where( h => h.Hall == AdminHousingHall ) );
+				if ( street is null ) { Toast.Warn( $"Admin teleport: no {AdminHousingHall} in {station.GameObject.Name}" ); return false; }
+				Character.MoveAboard( station );
+				var p = street.MidPoint;
+				Character.LocalPosition = Character.LocalPosition.WithX( p.x ).WithY( p.y );
+				Toast.Show( $"Admin: {AdminHousingHall} road" );
+				return true;
+			}
+			case AdminSpot.Hub:
+				Character.MoveAboard( station );
+				Toast.Show( "Admin: hub" );
+				return true;
+			default:
+			{
+				var docks = station.GetComponentsInChildren<DockZone>().OrderBy( d => d.GameObject.Name ).ToList();
+				if ( docks.Count == 0 ) { Toast.Warn( "Admin teleport: no docks" ); return false; }
+				_adminDock = (_adminDock + 1) % docks.Count;
+				var dock = docks[_adminDock];
+				Character.MoveAboard( station, dock.Entry.IsValid() ? dock.Entry : dock.GameObject );
+				Toast.Show( $"Admin: {dock.GameObject.Name}" );
+				return true;
+			}
+		}
 	}
 
 	/// <summary>Add up to <paramref name="amount"/> Rock, as much as fits, and toast it. Returns how many were added.</summary>
