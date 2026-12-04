@@ -83,7 +83,10 @@ HOUSE_W = (950, 1500)       # house width along the hall (at its road-side wall)
 ROOM_MIN = 360              # smallest room side
 DOOR = 140                  # doorway width (characters have radius 16)
 WALL_STEP = 2.0             # degrees per straight piece of a curved wall
-WAREHOUSE_TINT = "0.27,0.27,0.25,1"   # one warehouse per block (two front doors, one or two big rooms)
+WAREHOUSE_TINT = "0.27,0.27,0.25,1"   # one warehouse per block (two front doors, bays with wide openings, back offices)
+HALL_HOUSE_W = 1150         # houses at least this wide get a hallway down the middle instead of random splits
+HALL_W = 160                # hallway width
+WIDE = 280                  # opening between warehouse bays
 HOUSE_TINTS = ["0.45,0.30,0.20,1", "0.22,0.38,0.30,1", "0.40,0.24,0.36,1", "0.24,0.30,0.48,1", "0.48,0.42,0.18,1",
                "0.42,0.20,0.18,1", "0.30,0.40,0.42,1"]
 
@@ -272,9 +275,9 @@ class Walls:
             pts = [polar(b0 + (b1 - b0) * i / n, r, 0) for i in range(n + 1)]
             for i in range(n): self._seg(*pts[i], *pts[i + 1])
 
-    def radial(self, a, r0, r1, doors=()):
-        """Wall at angle a from radius r0 to r1; doors = radii of doorway centres."""
-        for b0, b1 in self._solid(r0, r1, [(d, DOOR / 2) for d in doors]):
+    def radial(self, a, r0, r1, doors=(), half=DOOR / 2):
+        """Wall at angle a from radius r0 to r1; doors = radii of doorway centres (half = half the doorway's width)."""
+        for b0, b1 in self._solid(r0, r1, [(d, half) for d in doors]):
             self._seg(*polar(a, b0, 0), *polar(a, b1, 0))
 
 
@@ -320,11 +323,114 @@ def housing(name, mid, rng):
                 split(a0, a1, r0, at, [x for x in doors if x[0] == 'a' or x[1] < at] + [('a', d)], levels - 1, tint)
                 split(a0, a1, at, r1, [x for x in doors if x[0] == 'a' or x[1] > at] + [('a', d)], levels - 1, tint)
                 return
-        # A room: a tinted floor tile (a box on the chord: the curve's bulge over a room is a few units).
+        add_room(a0, a1, r0, r1, tint)
+
+    def add_room(a0, a1, r0, r1, tint, role=None):
+        """A room: a tinted floor tile (a box on the chord: the curve's bulge over a room is a few units)."""
         cur["rooms"].append((a0, a1, r0, r1))
+        if role: cur["fixed"][len(cur["rooms"]) - 1] = role
+        rm = (r0 + r1) / 2
         x, y = polar((a0 + a1) / 2, rm, 0)
-        floors.append(ibox(f"{name} Room {len(floors)}", "Floor", x, y, (a0 + a1) / 2, depth - T,
+        floors.append(ibox(f"{name} Room {len(floors)}", "Floor", x, y, (a0 + a1) / 2, r1 - r0 - T,
                            2 * rm * math.sin(math.radians(a1 - a0) / 2) - T, color=tint, z=FLOOR - 3))
+
+    def door_in(a0, a1, r):
+        """A doorway angle in an arc wall at radius r spanning a0..a1, clear of both ends."""
+        m = math.degrees((DOOR / 2 + 50) / r)
+        return rng.uniform(a0 + m, a1 - m)
+
+    def hall_house(a0, a1, r0, r1, fronts, road, row, tint):
+        """A bigger house: a front band of one or two rooms on the road, a hallway along the middle, two back rooms off
+        it, and a full-depth room at the hallway's far end. False (and nothing built) if it can't fit round the doors."""
+        rm = (r0 + r1) / 2
+        clear = DOOR / 2 + 70
+        front = rng.uniform(290, 340)
+        f_at = r1 - front if row == 0 else r0 + front              # front band / hallway
+        h_at = f_at - HALL_W if row == 0 else f_at + HALL_W         # hallway / back band
+        fb = (f_at, r1) if row == 0 else (r0, f_at)                 # radial extent of each band
+        hb = tuple(sorted((f_at, h_at)))
+        bb = (r0, h_at) if row == 0 else (h_at, r1)
+        hc = (hb[0] + hb[1]) / 2
+        sides = dict(cur["side"])
+        ends = [0, 1]
+        rng.shuffle(ends)
+        for end in ends:
+            fw = math.degrees(rng.uniform(380, 470) / rm)
+            a_far = a0 + fw if end == 0 else a1 - fw
+            s0, s1 = (a_far, a1) if end == 0 else (a0, a_far)       # the hallway's span
+            near = a1 if end == 0 else a0                            # the house edge the hallway starts at
+            rem = math.radians(s1 - s0) * rm
+            if rem < 2 * (ROOM_MIN - 20): continue
+            if any(abs(math.radians(f - a_far)) * road < clear for f in fronts): continue
+            if near in sides and min(abs(sides[near] - f_at), abs(sides[near] - h_at)) < DOOR / 2 + 30: continue
+            # The back band splits in two; the front band too if it's long, keeping clear of the front doors.
+            m = math.degrees((ROOM_MIN - 20) / rm)
+            ab = rng.uniform(s0 + m, s1 - m)
+            fsplit = []
+            if rem >= 840:
+                for _ in range(10):
+                    af = rng.uniform(s0 + math.degrees(400 / rm), s1 - math.degrees(400 / rm))
+                    if all(abs(math.radians(f - af)) * road >= clear for f in fronts): fsplit = [af]; break
+            # Build it.
+            w.radial(a_far, r0, r1, [hc])
+            cur["doors"].append(("r", a_far, hc))
+            far = (a0, a_far) if end == 0 else (a_far, a1)
+            add_room(far[0], far[1], r0, r1, tint)
+            add_room(s0, s1, hb[0], hb[1], tint, "hall")
+            for band, at in ((fb, f_at), (bb, h_at)):
+                cuts = [s0] + (fsplit if band is fb else [ab]) + [s1]
+                for c in cuts[1:-1]: w.radial(c, *band)
+                ds = []
+                for k in range(len(cuts) - 1):
+                    add_room(cuts[k], cuts[k + 1], band[0], band[1], tint)
+                    ds.append(door_in(cuts[k], cuts[k + 1], at))
+                    cur["doors"].append(("a", ds[-1], at))
+                w.arc(at, s0, s1, ds)
+            return True
+        return False
+
+    def warehouse(a0, a1, r0, r1, fronts, road, row, tint):
+        """Bays across the warehouse with wide openings between them, and small offices walled off at the back of one
+        or two bays (a bay at least 760 wide gets two offices side by side)."""
+        rm = (r0 + r1) / 2
+        width = math.radians(a1 - a0) * rm
+        k = max(2, round(width / 720))
+        cuts = [a0]
+        for i in range(1, k):
+            for _ in range(20):
+                c = a0 + (a1 - a0) * (i / k + rng.uniform(-0.06, 0.06))
+                if all(abs(math.radians(f - c)) * road >= WIDE / 2 + 40 for f in fronts): cuts.append(c); break
+        cuts.append(a1)
+        bays = list(range(len(cuts) - 1))
+        od = rng.uniform(300, 350)
+        o_at = r0 + od if row == 0 else r1 - od                    # office wall radius
+        sides = dict(cur["side"])
+        ok = [b for b in bays if not any(abs(sides.get(e, -1e9) - o_at) < DOOR / 2 + 30 for e in (cuts[b], cuts[b + 1]))]
+        offices = set(rng.sample(ok, min(len(ok), rng.choice((1, 2, 2)))))
+        for b in bays:
+            ba0, ba1 = cuts[b], cuts[b + 1]
+            main = (o_at, r1) if row == 0 and b in offices else (r0, o_at) if b in offices else (r0, r1)
+            add_room(ba0, ba1, main[0], main[1], tint)
+            if b in offices:
+                ob = (r0, o_at) if row == 0 else (o_at, r1)
+                oc = [ba0, ba1]
+                if math.radians(ba1 - ba0) * rm >= 760:
+                    oc.insert(1, rng.uniform(ba0 + (ba1 - ba0) * 0.4, ba0 + (ba1 - ba0) * 0.6))
+                    w.radial(oc[1], *ob)
+                ds = []
+                for j in range(len(oc) - 1):
+                    add_room(oc[j], oc[j + 1], ob[0], ob[1], tint, "office" if j == 0 else "bathroom")
+                    ds.append(door_in(oc[j], oc[j + 1], o_at))
+                    cur["doors"].append(("a", ds[-1], o_at))
+                w.arc(o_at, ba0, ba1, ds)
+        for b in range(1, len(cuts) - 1):       # the walls between bays: one wide opening, kept off any office
+            c = cuts[b]
+            if {b - 1, b} & offices: lo_r, hi_r = (o_at, r1) if row == 0 else (r0, o_at)
+            else: lo_r, hi_r = r0 + 60, r1 - 60
+            d = rng.uniform(lo_r + WIDE / 2 + 30, hi_r - WIDE / 2 - 30)
+            w.radial(c, r0, r1, [d], WIDE / 2)
+            cur["doors"].append(("r", c, d))
+            cur["wide"] += [polar(c, d - 100, 0), polar(c, d + 100, 0)]    # so the dressing keeps the whole opening clear
 
     for row, (r0, r1, road) in enumerate(((R_IN, ROAD_IN, ROAD_IN), (ROAD_OUT, R_OUT, ROAD_OUT))):
         for b in range(3):
@@ -365,14 +471,16 @@ def housing(name, mid, rng):
                 road_doors += front
                 doors = [('a', f) for f in front]
                 cur = {"rooms": [], "doors": [], "no": house_no, "row": row, "road": road, "box": (a0, a1, r0, r1),
-                       "front": list(front), "side": [], "warehouse": is_wh}
+                       "front": list(front), "side": [], "warehouse": is_wh, "fixed": {}, "wide": []}
                 # A house at a block's end may also open onto the alley (or the entry space by the dock).
                 for edge, first in ((a0, i == 0), (a1, i == len(cuts) - 2)):
                     if first and rng.random() < 0.5:
                         d = rng.uniform(r0 + DOOR / 2 + 50, r1 - DOOR / 2 - 50)
                         end_doors[edge] = d; doors.append(('r', d))
                         cur["side"].append((edge, d))
-                split(a0, a1, r0, r1, doors, 1 if is_wh else rng.choice((1, 2, 2)), tint)
+                if is_wh: warehouse(a0, a1, r0, r1, front, road, row, tint)
+                elif not (math.radians(a1 - a0) * road >= HALL_HOUSE_W and hall_house(a0, a1, r0, r1, front, road, row, tint)):
+                    split(a0, a1, r0, r1, doors, rng.choice((1, 2, 2)), tint)
                 houses.append(house_tag(name, cur))
                 info["houses"].append(cur)
                 info["front"] += [(f, road) for f in front]
@@ -809,6 +917,8 @@ ROOM_KIT = {
     "kitchen": [(counter, "wall"), (fridge, "wall"), (sink, "wall"), (dining, "middle"), (plant, "corner")],
     "bedroom": [(bed_rug, "wall"), (nightstand, "wall"), (wardrobe, "wall"), (desk, "wall"), (plant, "corner")],
     "bathroom": [(toilet, "wall"), (sink, "wall"), (shower, "corner"), (bathtub, "wall")],
+    "hall": [(plant, "corner")],
+    "office": [(desk, "wall"), (panel, "wall"), (cabinet, "wall"), (plant, "corner")],
     "storage": [(battery, "wall"), (oxygen, "corner"), (long_crates, "wall"), (tank, "wall"), (cart, "wall"),
                 (crate_stack, "middle+")],
     "workshop": [(panel, "wall"), (workbench, "wall"), (engine, "wall"), (missiles, "wall"), (machine, "wall"),
@@ -824,8 +934,10 @@ ROOM_FILL = {
     "studio": (0.15, [(plant, "corner"), (side_table, "wall"), (cabinet, "wall"), (dresser, "wall")]),
     "workshop": (0.16, [(crate_stack, "middle"), (cart, "wall"), (oxygen, "corner"), (long_crates, "wall"), (tank, "wall")]),
     "storage": (0.2, [(long_crates, "wall"), (cart, "middle"), (missiles, "wall"), (oxygen, "corner")]),
+    "hall": (0.0, []),
+    "office": (0.15, [(cabinet, "wall"), (bookshelf, "wall"), (side_table, "wall"), (crate_stack, "corner")]),
 }
-ROOM_FLOOR = {"bathroom": "0.55,0.62,0.66,1", "kitchen": "0.50,0.48,0.42,1"}
+ROOM_FLOOR = {"bathroom": "0.55,0.62,0.66,1", "kitchen": "0.50,0.48,0.42,1", "hall": "0.20,0.18,0.17,1"}
 ROOM_LIGHT = {"bathroom": "0.85,0.95,1,1", "storage": "0.85,0.92,1,1", "workshop": "0.85,0.92,1,1"}
 
 
@@ -833,20 +945,27 @@ def room_roles(h, hd):
     """Room roles by importance: living room (the biggest room off the road), kitchen next to it, bathroom (small, never
     opening onto the kitchen or the road), bedrooms for the rest. Warehouses: storage, and a workshop if there are two."""
     rooms = h["rooms"]
-    n = len(rooms)
+    fixed = h.get("fixed", {})      # hallways and warehouse offices are decided by the layout
+    free = [i for i in range(len(rooms)) if i not in fixed]
+    n = len(free)
     area = [math.radians(a1 - a0) * (r0 + r1) / 2 * (r1 - r0) for a0, a1, r0, r1 in rooms]
+    roles = dict(fixed)
     if h["warehouse"]:
-        if n == 1: return ["storage+workshop"]
-        big = max(range(n), key=area.__getitem__)
-        return ["storage" if i == big else "workshop" for i in range(n)]
+        if n == 1: roles[free[0]], free = "storage+workshop", []
+        for k, i in enumerate(sorted(free, key=lambda i: -area[i])): roles[i] = "storage" if k % 2 == 0 else "workshop"
+        return [roles[i] for i in range(len(rooms))]
     entry = {a for _, a, b in hd if b == -1} | {b for _, a, b in hd if a == -1}
     adj = {frozenset((a, b)) for _, a, b in hd if a >= 0 and b >= 0 and a != b}
+    near = set(adj)                 # rooms off the same hallway count as next to each other (but don't open onto each other)
+    for hl in (i for i, role in fixed.items() if role == "hall"):
+        off = [x for p in adj if hl in p for x in p if x != hl]
+        near |= {frozenset((a, b)) for a in off for b in off if a != b}
     want = {1: ["studio"], 2: ["living", "bedroom"], 3: ["living", "bedroom", "bathroom"],
             4: ["living", "kitchen", "bedroom", "bathroom"]}.get(n, ["living", "kitchen", "bathroom"] + ["bedroom"] * (n - 3))
-    top = max(area)
+    top = max(area[i] for i in free)
 
     def score(p):
-        r = {role: i for i, role in enumerate(p)}
+        r = {role: free[i] for i, role in enumerate(p)}
         s = 0.0
         if "living" in r:
             s += (0 if r["living"] in entry else 50) - 20 * area[r["living"]] / top
@@ -854,12 +973,13 @@ def room_roles(h, hd):
             b = r["bathroom"]
             s += 30 * (b in entry) + 60 * area[b] / top
             if "kitchen" in r and frozenset((b, r["kitchen"])) in adj: s += 100
-        if "kitchen" in r and "living" in r and frozenset((r["kitchen"], r["living"])) not in adj: s += 20
-        s += sum(10 for i, role in enumerate(p) if role == "bedroom" and i in entry)
+        if "kitchen" in r and "living" in r and frozenset((r["kitchen"], r["living"])) not in near: s += 20
+        s += sum(10 for i, role in enumerate(p) if role == "bedroom" and free[i] in entry)
         return s
 
     import itertools
-    return list(min(set(itertools.permutations(want)), key=score))
+    for i, role in zip(free, min(set(itertools.permutations(want)), key=score)): roles[i] = role
+    return [roles[i] for i in range(len(rooms))]
 
 
 class RoomFill:
@@ -931,6 +1051,8 @@ def dress_house(hall, h, rng):
     out = []
     for ri, (room, role) in enumerate(zip(h["rooms"], roles)):
         fill = RoomFill(room, [p for p, a, b in hd if ri in (a, b)], rng)
+        fill.doors += [fill.local(p) for p in h.get("wide", ()) if abs(fill.local(p)[0]) <= fill.hx + 40
+                       and abs(fill.local(p)[1]) <= fill.hy + 40]
         base = f"{hall} H{h['no']} R{ri}"
         kit = []
         for part in role.split("+"):
