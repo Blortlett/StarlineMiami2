@@ -46,7 +46,20 @@ NEBULAS = ["01", "02", "03", "04"]
 WEAPONS = ["SM_Wep_Pistol_01", "SM_Wep_Rifle_01"]
 # Interior furniture / set dressing (the station plaza's mall-style props; placed by Tools/setup_station.py).
 FURNITURE = ["SM_Prop_CornerSeat_01", "SM_Prop_Pillar_Detail_01", "SM_Prop_Barrel_01", "SM_Prop_Plant_Vase_01",
-             "SM_Prop_Plant_Vase_02", "SM_Prop_Detail_SynCola_01", "SM_Prop_Detail_SynCola_02"]
+             "SM_Prop_Plant_Vase_02", "SM_Prop_Detail_SynCola_01", "SM_Prop_Detail_SynCola_02",
+             # housing (homes): bedroom, bathroom, kitchen, living room
+             "SM_Prop_Bed_01", "SM_Prop_Bed_02", "SM_Prop_Bed_03", "SM_Prop_Toilet_01", "SM_Prop_Sink_01",
+             "SM_Prop_Decontamination_Shower_01", "SM_Prop_Table_01", "SM_Prop_SquareTable_01", "SM_Prop_CornerTable_01",
+             "SM_Prop_Stool_01", "SM_Prop_Stool_02", "SM_Prop_Screen_01", "SM_Prop_Desk_Small_01", "SM_Prop_Desk_End_01",
+             "SM_Prop_FoodTray_01", "SM_Prop_Plant_Container_01", "SM_Prop_Detail_Box_01", "SM_Prop_Detail_Box_02",
+             # housing (warehouses): crates, carts, workstations, tools
+             "SM_Prop_Crate_01", "SM_Prop_Crate_02", "SM_Prop_Crate_Wide_01", "SM_Prop_Crate_Ammo_01",
+             "SM_Prop_Crate_Shield_01", "SM_Prop_Crate_health_01", "SM_Prop_Cart_01", "SM_Prop_Cart_Filled_01",
+             "SM_Prop_Battery_01", "SM_Prop_Oxygen_Tank", "SM_Prop_Oxygen_Tank_Large", "SM_Prop_ControlPanel_01",
+             "SM_Prop_Engine_Construction_01", "SM_Prop_Detail_Tank_01", "SM_Prop_Hose_01", "SM_Prop_MapTable_01",
+             "SM_Prop_Detail_Machine_01", "SM_Prop_Missile_01",
+             # streets
+             "SM_Prop_AirVent_Large_01", "SM_Prop_Detail_Wirebox_01", "SM_Prop_Screen_02"]
 # Effect meshes (from FBX/FX_Meshes). Weapons scale these to size in code.
 FX = ["SM_MissleBody"]
 

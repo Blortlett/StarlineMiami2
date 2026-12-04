@@ -83,6 +83,7 @@ HOUSE_W = (950, 1500)       # house width along the hall (at its road-side wall)
 ROOM_MIN = 360              # smallest room side
 DOOR = 140                  # doorway width (characters have radius 16)
 WALL_STEP = 2.0             # degrees per straight piece of a curved wall
+WAREHOUSE_TINT = "0.27,0.27,0.25,1"   # one warehouse per block (two front doors, one or two big rooms)
 HOUSE_TINTS = ["0.45,0.30,0.20,1", "0.22,0.38,0.30,1", "0.40,0.24,0.36,1", "0.24,0.30,0.48,1", "0.48,0.42,0.18,1",
                "0.42,0.20,0.18,1", "0.30,0.40,0.42,1"]
 
@@ -288,6 +289,7 @@ def housing(name, mid, rng):
     house_no = 0
     prev_tint = None
     houses = []
+    info = {"lo": lo, "hi": hi, "block": block, "alley": alley, "houses": [], "front": [], "side": []}
     cur = None      # the house being split: its rooms (a0, a1, r0, r1) and doors, for the StationHouse tag
 
     def split(a0, a1, r0, r1, doors, levels, tint):
@@ -335,39 +337,55 @@ def housing(name, mid, rng):
                 if b1 - (at + step) < math.degrees(HOUSE_W[0] / road): break
                 at += step; cuts.append(at)
             cuts.append(b1)
+            # One warehouse per block, in the inner row for blocks 0 and 2 and the outer row for block 1, so the three
+            # are spread down the hall: the block's widest house merged with its narrower neighbour.
+            wh = None
+            if row == b % 2:
+                widths = [cuts[k + 1] - cuts[k] for k in range(len(cuts) - 1)]
+                wh = max(range(len(widths)), key=widths.__getitem__)
+                if len(widths) > 1:
+                    j = wh - 1 if wh == len(widths) - 1 or (wh > 0 and widths[wh - 1] < widths[wh + 1]) else wh + 1
+                    del cuts[max(wh, j)]
+                    wh = min(wh, j)
             road_doors, end_doors = [], {}
             for i in range(len(cuts) - 1):
                 a0, a1 = cuts[i], cuts[i + 1]
                 house_no += 1
-                tint = rng.choice([t for t in HOUSE_TINTS if t != prev_tint])    # neighbours never share a colour
+                is_wh = i == wh
+                tint = WAREHOUSE_TINT if is_wh else rng.choice([t for t in HOUSE_TINTS if t != prev_tint])   # neighbours never share a colour
                 prev_tint = tint
                 margin = math.degrees((DOOR / 2 + 60) / road)
-                front = [rng.uniform(a0 + margin, a1 - margin)]
-                if math.radians(a1 - a0) * road > 1250 and rng.random() < 0.3:   # a wide house may get a second front door
-                    other = rng.uniform(a0 + margin, a1 - margin)
-                    if abs(math.radians(other - front[0])) * road > 400: front.append(other)
+                if is_wh:       # two front doors, a quarter of the way in from each end
+                    front = [a0 + (a1 - a0) * rng.uniform(0.2, 0.3), a1 - (a1 - a0) * rng.uniform(0.2, 0.3)]
+                else:
+                    front = [rng.uniform(a0 + margin, a1 - margin)]
+                    if math.radians(a1 - a0) * road > 1250 and rng.random() < 0.3:   # a wide house may get a second front door
+                        other = rng.uniform(a0 + margin, a1 - margin)
+                        if abs(math.radians(other - front[0])) * road > 400: front.append(other)
                 road_doors += front
                 doors = [('a', f) for f in front]
                 cur = {"rooms": [], "doors": [], "no": house_no, "row": row, "road": road, "box": (a0, a1, r0, r1),
-                       "front": list(front), "side": []}
+                       "front": list(front), "side": [], "warehouse": is_wh}
                 # A house at a block's end may also open onto the alley (or the entry space by the dock).
                 for edge, first in ((a0, i == 0), (a1, i == len(cuts) - 2)):
                     if first and rng.random() < 0.5:
                         d = rng.uniform(r0 + DOOR / 2 + 50, r1 - DOOR / 2 - 50)
                         end_doors[edge] = d; doors.append(('r', d))
                         cur["side"].append((edge, d))
-                split(a0, a1, r0, r1, doors, rng.choice((1, 2, 2)), tint)
+                split(a0, a1, r0, r1, doors, 1 if is_wh else rng.choice((1, 2, 2)), tint)
                 houses.append(house_tag(name, cur))
+                info["houses"].append(cur)
+                info["front"] += [(f, road) for f in front]
+                info["side"] += cur["side"]
                 if 0 < i: w.radial(a0, r0, r1)       # party wall
             w.arc(road, b0, b1, road_doors)          # the block's road-side wall
             for edge in (b0, b1):                    # block ends
                 w.radial(edge, r0, r1, [end_doors[edge]] if edge in end_doors else [])
-    return w.out + floors + houses
+    return w.out + floors + houses, info
 
 
-def house_tag(hall, h):
-    """A SpaceBox.StationHouse marker for one house: its room centres, and every doorway with the two rooms it joins
-    (-1 = outside: the road or an alley). All station-local (= ship-local). Missions put gangs in these."""
+def house_doors(h):
+    """Every doorway of a house: (station-local xy, room on one side, room on the other); -1 = outside."""
     rooms = h["rooms"]
 
     def room_at(a, r):
@@ -391,6 +409,16 @@ def house_tag(hall, h):
     for edge, d in h["side"]:
         inside = edge + eps(d) if edge == a0 else edge - eps(d)
         doors.append(polar(edge, d, 0)); links += [room_at(inside, d), -1]
+    return [(doors[i], links[2 * i], links[2 * i + 1]) for i in range(len(doors))]
+
+
+def house_tag(hall, h):
+    """A SpaceBox.StationHouse marker for one house: its room centres, and every doorway with the two rooms it joins
+    (-1 = outside: the road or an alley). All station-local (= ship-local). Missions put gangs in these."""
+    rooms = h["rooms"]
+    hd = house_doors(h)
+    doors = [d[0] for d in hd]
+    links = [x for d in hd for x in d[1:]]
 
     def v(xy): return f"{xy[0]:.1f},{xy[1]:.1f},{FLOOR}"
     a0, a1, r0, r1 = h["box"]
@@ -402,6 +430,7 @@ def house_tag(hall, h):
                       "Doors": [v(d) for d in doors], "DoorRooms": links}])
 
 
+hall_info = {}
 for mid, name in RING_NAMES.items():
     for r, tag in ((R_IN, "Inner"), (R_OUT, "Outer")):
         half = 45 - math.degrees(math.asin(W / r))      # each end on the neighbouring dock's end-wall line
@@ -417,7 +446,8 @@ for mid, name in RING_NAMES.items():
         kids.append(ibox(f"{name} Floor {i}", "Floor", x, y, a, R_OUT - R_IN, chord, color=RING_TINT, z=FLOOR - 5 - (i % 2) * 0.3))
     lx, ly = polar(mid, (R_IN + R_OUT) / 2, 0)
     kids.append(label(name, "HOUSING", lx, ly, 1.4))
-    kids += housing(name, mid, random.Random(name))
+    objs, hall_info[name] = housing(name, mid, random.Random(name))
+    kids += objs
 
 # ── Trader: behind a counter in the trader room's far corner, facing the middle.
 tq = 225
@@ -513,11 +543,11 @@ def bench(name, x, y, yaw, seats_u, plants):
     return go(name, children=kids, pos=f"{x:.4f},{y:.4f},{FLOOR}", rot=yaw_rot(yaw))
 
 
-def lamp(name, x, y, yaw=0, head=0):
+def lamp(name, x, y, yaw=0, head=0, color="1,0.8,0.55,1", radius=520):
     """A pillar lamp post (sunk 39 below its origin) with a warm light at the top. head: the post's yaw within the
     lamp (its lamp head is off-centre, so this picks the way it leans)."""
     light = go(f"{name} Light", [{"__type": "Sandbox.PointLight", "__guid": g(name + "/l"), "__enabled": True,
-                                  "LightColor": "1,0.8,0.55,1", "Radius": 520, "Attenuation": 1.2, "Shadows": False}],
+                                  "LightColor": color, "Radius": radius, "Attenuation": 1.2, "Shadows": False}],
                pos="0,0,215")
     c, s_ = math.cos(math.radians(head)), math.sin(math.radians(head))
     ox, oy = 2 * c + 1 * s_, 2 * s_ - 1 * c                 # the model's centring offset (2, -1), turned with it
@@ -570,6 +600,480 @@ for theta, dock in DOCKS.items():
 for i, a in enumerate((45, 135, 225, 315)):
     dressing.append(planter(f"Plaza Planter Centre {i}", *polar(a, 600, 0), a + 90))
 kids.append(go("Plaza Dressing", children=dressing))
+
+# ── Housing dressing (editor set dressing only, nothing runtime): every room of every house gets a role and the props
+# for it, and the road and alleys get street furniture. Done for the halls in DRESS_HALLS while the look is worked out.
+# Layout: each room is filled in its own frame (x = out from the station's middle, y = along the hall), props pushed
+# against walls with their backs to them, kept clear of every doorway and of the path between a room's doorways.
+DRESS_HALLS = ("Ring NW",)
+NEON = ["0.25,0.85,1,1", "1,0.25,0.75,1", "0.65,0.35,1,1"]
+BOX = "models/dev/box.vmdl"     # 50 a side, centred
+
+# Model bounds at scale 1 (size x, size y, min x, min y, min z) and back = which way the model's back faces (degrees,
+# model space: 0 = +X), measured in the editor.
+MB = {
+    "bed_01": (75, 133, -38, -66, 0, 90), "bed_02": (75, 133, -38, -66, -6, 90), "bed_03": (67, 130, -37, -65, 0, 90),
+    "toilet_01": (32, 24, -16, -12, 0, 180), "sink_01": (14, 22, -7, -11, 0, 180),
+    "decontamination_shower_01": (61, 91, -30, -46, 0, 0), "table_01": (61, 141, -30, -70, 0, 0),
+    "squaretable_01": (77, 77, -39, -39, 0, 0), "stool_01": (18, 21, -9, -11, 0, 0), "stool_02": (28, 20, -8, -10, 0, 180),
+    "desk_small_01": (37, 61, -19, -30, 0, 0), "straightseat_02": (29, 162, 0, -81, 0, 180),
+    "plant_vase_01": (35, 36, -20, -19, 0, 0), "plant_vase_02": (88, 37, -44, -19, 0, 0),
+    "plant_container_01": (70, 31, -35, -16, 0, 90),
+    "crate_01": (26, 29, -13, -14, 0, 0), "crate_wide_01": (26, 49, -13, -24, 0, 0), "crate_02": (55, 28, -19, -14, 0, 0),
+    "crate_ammo_01": (13, 21, -6, -10, 0, 0), "crate_health_01": (13, 21, -6, -10, 0, 0), "crate_shield_01": (13, 21, -6, -10, 0, 0),
+    "battery_01": (93, 86, -47, -43, 0, 0), "cart_filled_01": (86, 34, -43, -17, 0, 90), "cart_01": (99, 34, -50, -17, 0, 90),
+    "controlpanel_01": (100, 209, 0, 0, 0, 0), "engine_construction_01": (101, 60, -50, -30, 0, 90),
+    "detail_tank_01": (31, 36, -15, -18, 0, 0), "maptable_01": (106, 106, -53, -53, 0, 0),
+    "detail_machine_01": (47, 63, -23, -32, -26, 0), "oxygen_tank": (13, 13, -7, -7, 0, 0),
+    "oxygen_tank_large": (13, 13, -7, -7, 0, 0), "missile_01": (13, 13, -7, -7, 0, 0), "hose_01": (55, 55, -28, -27, 0, 0),
+    "barrel_01": (14, 14, -7, -7, 0, 0), "foodtray_01": (15, 23, -7, -11, 0, 0), "screen_01": (16, 16, -8, -8, 0, 0), "detail_wirebox_01": (18, 14, -9, -7, 0, 180),
+}
+
+
+class Grp:
+    """A prop group in its own frame: +X points into the room (its back, -X, goes against a wall); fx by fy footprint."""
+
+    def __init__(self, fx, fy, block=True):
+        self.fx, self.fy, self.block, self.parts = fx, fy, block, []
+
+    def add(self, m, x=0.0, y=0.0, z=0.0, yaw=None, s=1.0, tint=None, pitch=0.0):
+        """Model m (an MB key) with its footprint centred at (x, y). yaw None = back to the group's back."""
+        sx, sy, mx, my, mz, back = MB[m]
+        if yaw is None: yaw = 180 - back
+        ss = s if isinstance(s, tuple) else (s, s, s)
+        cx, cy = -(mx + sx / 2) * ss[0], -(my + sy / 2) * ss[1]
+        c, sn = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        self.parts.append(("m", FUR + f"sm_prop_{m}.vmdl", x + cx * c - cy * sn, y + cx * sn + cy * c, z - mz * ss[2],
+                           yaw, pitch, ss, tint))
+        return self
+
+    def box(self, x, y, sx, sy, sz, tint, z=0.0, yaw=0.0):
+        self.parts.append(("m", BOX, x, y, z + sz / 2, yaw, 0, (sx / 50, sy / 50, sz / 50), tint))
+        return self
+
+    def rug(self, x, y, sx, sy, tint):
+        self.parts.append(("f", None, x, y, -2.5, 0, 0, (sx, sy, 8), tint))
+        return self
+
+    def light(self, x, y, z, color, radius):
+        self.parts.append(("l", None, x, y, z, 0, 0, radius, color))
+        return self
+
+    def build(self, name, x, y, yaw):
+        kids = []
+        for i, (k, m, px, py, pz, pyaw, pitch, ss, tint) in enumerate(self.parts):
+            n = f"{name} {i}"
+            if k == "m":
+                kids.append(model(n, m, pos=f"{px:.2f},{py:.2f},{pz:.2f}", rot=quat(pyaw, pitch),
+                                  scale=f"{ss[0]:.3f},{ss[1]:.3f},{ss[2]:.3f}", tint=tint))
+            elif k == "f":
+                kids.append(go(n, [{"__type": "SpaceBox.InteriorBox", "__guid": g(n + "/b"), "__enabled": True,
+                                    "Kind": "Floor", "Size": f"{ss[0]:.1f},{ss[1]:.1f},8", "GreyboxColor": tint}],
+                               pos=f"{px:.2f},{py:.2f},{pz}"))
+            else:
+                kids.append(go(n, [{"__type": "Sandbox.PointLight", "__guid": g(n + "/l"), "__enabled": True,
+                                    "LightColor": tint, "Radius": ss, "Attenuation": 1.2, "Shadows": False}],
+                               pos=f"{px:.2f},{py:.2f},{pz}"))
+        if self.block:
+            return prop(name, x, y, yaw, (round(self.fx), round(self.fy)), kids)
+        return go(name, children=kids, pos=f"{x:.1f},{y:.1f},{FLOOR}", rot=yaw_rot(yaw))
+
+
+def single(m, s=1.0, tint=None, block=True):
+    sx, sy, *_, back = MB[m]
+    deep = back % 180 == 0
+    return Grp((sx if deep else sy) * s, (sy if deep else sx) * s, block).add(m, s=s, tint=tint)
+
+
+# ── Home props
+WOOD, DARK, PALE = "0.38,0.27,0.18,1", "0.10,0.11,0.13,1", "0.78,0.80,0.82,1"
+RUGS = ["0.45,0.18,0.22,1", "0.16,0.30,0.38,1", "0.40,0.34,0.20,1", "0.24,0.20,0.36,1"]
+
+
+def sofa_set(rng):      # sofa against the wall, a coffee table in front, on a rug
+    gp = Grp(29 + 30 + 40, 162).add("straightseat_02", x=-49.5 + 14.5)
+    gp.box(-49.5 + 29 + 30 + 20, 0, 40, 90, 16, WOOD)
+    return gp.rug(0, 0, 150, 220, rng.choice(RUGS))
+
+
+def tv_unit(rng):       # a low cabinet with a screen lying on top (reads from above)
+    return Grp(30, 100).box(0, 0, 30, 100, 22, DARK).add("screen_01", z=22.5, yaw=0, s=(1.6, 5.6, 1))
+
+
+def counter(rng):       # kitchen counter with a food tray
+    return Grp(61, 141).add("table_01").add("foodtray_01", x=5, y=rng.uniform(-40, 40), z=33.5, yaw=90, s=1.5)
+
+
+def fridge(rng): return Grp(40, 45).box(0, 0, 40, 45, 85, PALE)
+def wardrobe(rng): return Grp(32, 95).box(0, 0, 32, 95, 90, WOOD)
+def nightstand(rng): return Grp(28, 28).box(0, 0, 28, 28, 26, WOOD)
+
+
+def dining(rng):        # a square table with stools round it
+    gp = Grp(140, 140).add("squaretable_01")
+    for k, (x, y) in enumerate(((52, 0), (-52, 0), (0, 52), (0, -52))):
+        if k < 2 or rng.random() < 0.6: gp.add("stool_01", x=x, y=y, yaw=0)
+    return gp
+
+
+def bed(rng):
+    gp = Grp(133, 75).add(rng.choice(("bed_01", "bed_02", "bed_03")))
+    return gp
+
+
+def desk(rng):          # a desk against the wall and a stool in front of it
+    return Grp(37 + 26, 61).add("desk_small_01", x=-13).add("stool_01", x=31.5 - 9, yaw=0)
+
+
+def armchair(rng): return Grp(29, 66).add("straightseat_02", s=(1, 0.41, 1))
+def bookshelf(rng): return Grp(30, 110).box(0, 0, 30, 110, 100, WOOD).box(2, 0, 22, 100, 2, "0.22,0.15,0.10,1", z=100)
+def dresser(rng): return Grp(30, 80).box(0, 0, 30, 80, 50, WOOD)
+def cabinet(rng):
+    w = rng.choice((70, 100))
+    return Grp(36, w).box(0, 0, 36, w, 44, PALE).box(0, 0, 38, w + 2, 3, "0.25,0.25,0.27,1", z=44)
+def bathtub(rng): return Grp(52, 112).box(0, 0, 52, 112, 28, PALE).box(0, 0, 40, 98, 1, "0.40,0.62,0.75,1", z=28)
+
+
+def side_table(rng):    # a little table with a lamp glowing on it
+    return Grp(40, 40).box(0, 0, 40, 40, 28, WOOD).add("plant_vase_01", z=28, s=0.6).light(0, 0, 60, "1,0.75,0.5,1", 160)
+
+
+def bed_rug(rng):       # bed on a rug
+    return bed(rng).rug(30, 0, 120, 150, rng.choice(RUGS))
+
+
+def plant(rng): return single("plant_vase_01", 1.3)
+def toilet(rng): return single("toilet_01", 1.2)
+def sink(rng): return single("sink_01", 1.4)
+def shower(rng): return single("decontamination_shower_01", 1.0)
+def planter_box(rng): return single("plant_container_01", 1.0)
+
+
+# ── Warehouse props
+CRATES = ["crate_01", "crate_wide_01"]
+
+
+def crate_stack(rng):   # a 2 x 2 pallet of big crates, some stacked two high, now and then small crates on top
+    gp = Grp(116, 116).box(0, 0, 116, 116, 6, "0.36,0.28,0.18,1")
+    for x in (-29, 29):
+        for y in (-29, 29):
+            if rng.random() < 0.85:
+                gp.add("crate_01", x=x, y=y, z=6, yaw=rng.choice((0, 90, 180, 270)), s=2.0)
+                if rng.random() < 0.45: gp.add("crate_01", x=x, y=y, z=54, yaw=rng.choice((0, 90)), s=1.8)
+    if rng.random() < 0.4: gp.add(rng.choice(("crate_ammo_01", "crate_health_01", "crate_shield_01")), z=54, yaw=rng.uniform(0, 360), s=1.6)
+    return gp
+
+
+def long_crates(rng):   # a row of wide crates along the wall
+    gp = Grp(56, 210)
+    for y in (-52, 52):
+        gp.add("crate_wide_01", y=y, yaw=0, s=2.1)
+    return gp
+
+
+def oxygen(rng):        # a cluster of gas bottles
+    gp = Grp(60, 60)
+    for k in range(rng.randint(3, 6)):
+        gp.add(rng.choice(("oxygen_tank", "oxygen_tank_large")), x=rng.uniform(-20, 20), y=rng.uniform(-20, 20), s=1.6)
+    return gp
+
+
+def workbench(rng):     # a workbench with small crates and tools on it, and a stool
+    gp = Grp(48 + 26, 150).box(-13, 0, 48, 150, 34, "0.30,0.29,0.26,1")
+    for y in rng.sample((-55, -20, 20, 55), 2):
+        gp.add(rng.choice(("crate_ammo_01", "crate_health_01", "crate_shield_01")), x=-13, y=y, z=34, yaw=rng.uniform(0, 360), s=1.4)
+    return gp.add("stool_02", x=24, y=rng.uniform(-40, 40), yaw=180)
+
+
+def missiles(rng):      # a rack of missiles stood on end
+    gp = Grp(40, 130).box(0, 0, 40, 130, 8, DARK)
+    for y in (-45, -15, 15, 45): gp.add("missile_01", y=y, z=8, s=1.8)
+    return gp
+
+
+def battery(rng): return single("battery_01", 1.0)
+def tank(rng): return single("detail_tank_01", 1.6)
+def cart(rng): return single(rng.choice(("cart_filled_01", "cart_01")), 1.3)
+def panel(rng): return single("controlpanel_01", 0.9)
+def engine(rng): return single("engine_construction_01", 1.2)
+def machine(rng): return single("detail_machine_01", 1.3)
+def maptable(rng): return single("maptable_01", 1.0)
+def hose(rng): return single("hose_01", 1.6, block=False)
+
+
+# What goes in each kind of room, most important first: (builder, where) with where = wall, corner or middle; "+" = keep
+# placing it until it no longer fits.
+ROOM_KIT = {
+    "living": [(sofa_set, "wall"), (tv_unit, "wall"), (armchair, "wall"), (plant, "corner"), (bookshelf, "wall")],
+    "kitchenette": [(counter, "wall"), (fridge, "wall")],
+    "kitchen": [(counter, "wall"), (fridge, "wall"), (sink, "wall"), (dining, "middle"), (plant, "corner")],
+    "bedroom": [(bed_rug, "wall"), (nightstand, "wall"), (wardrobe, "wall"), (desk, "wall"), (plant, "corner")],
+    "bathroom": [(toilet, "wall"), (sink, "wall"), (shower, "corner"), (bathtub, "wall")],
+    "storage": [(battery, "wall"), (oxygen, "corner"), (long_crates, "wall"), (tank, "wall"), (cart, "wall"),
+                (crate_stack, "middle+")],
+    "workshop": [(panel, "wall"), (workbench, "wall"), (engine, "wall"), (missiles, "wall"), (machine, "wall"),
+                 (maptable, "middle"), (hose, "middle"), (crate_stack, "middle"), (oxygen, "corner")],
+}
+# Extras added at random after the kit until the room's floor is about this full (by footprint), so big rooms get more.
+ROOM_FILL = {
+    "living": (0.15, [(plant, "corner"), (side_table, "wall"), (armchair, "wall"), (bookshelf, "wall"), (planter_box, "wall"),
+                      (cabinet, "wall")]),
+    "kitchen": (0.17, [(counter, "wall"), (cabinet, "wall"), (cabinet, "wall"), (plant, "corner"), (fridge, "wall")]),
+    "bedroom": (0.15, [(dresser, "wall"), (plant, "corner"), (side_table, "wall"), (bookshelf, "wall"), (armchair, "wall")]),
+    "bathroom": (0.14, [(cabinet, "wall"), (plant, "corner"), (sink, "wall")]),
+    "studio": (0.15, [(plant, "corner"), (side_table, "wall"), (cabinet, "wall"), (dresser, "wall")]),
+    "workshop": (0.16, [(crate_stack, "middle"), (cart, "wall"), (oxygen, "corner"), (long_crates, "wall"), (tank, "wall")]),
+    "storage": (0.2, [(long_crates, "wall"), (cart, "middle"), (missiles, "wall"), (oxygen, "corner")]),
+}
+ROOM_FLOOR = {"bathroom": "0.55,0.62,0.66,1", "kitchen": "0.50,0.48,0.42,1"}
+ROOM_LIGHT = {"bathroom": "0.85,0.95,1,1", "storage": "0.85,0.92,1,1", "workshop": "0.85,0.92,1,1"}
+
+
+def room_roles(h, hd):
+    """Room roles by importance: living room (the biggest room off the road), kitchen next to it, bathroom (small, never
+    opening onto the kitchen or the road), bedrooms for the rest. Warehouses: storage, and a workshop if there are two."""
+    rooms = h["rooms"]
+    n = len(rooms)
+    area = [math.radians(a1 - a0) * (r0 + r1) / 2 * (r1 - r0) for a0, a1, r0, r1 in rooms]
+    if h["warehouse"]:
+        if n == 1: return ["storage+workshop"]
+        big = max(range(n), key=area.__getitem__)
+        return ["storage" if i == big else "workshop" for i in range(n)]
+    entry = {a for _, a, b in hd if b == -1} | {b for _, a, b in hd if a == -1}
+    adj = {frozenset((a, b)) for _, a, b in hd if a >= 0 and b >= 0 and a != b}
+    want = {1: ["studio"], 2: ["living", "bedroom"], 3: ["living", "bedroom", "bathroom"],
+            4: ["living", "kitchen", "bedroom", "bathroom"]}.get(n, ["living", "kitchen", "bathroom"] + ["bedroom"] * (n - 3))
+    top = max(area)
+
+    def score(p):
+        r = {role: i for i, role in enumerate(p)}
+        s = 0.0
+        if "living" in r:
+            s += (0 if r["living"] in entry else 50) - 20 * area[r["living"]] / top
+        if "bathroom" in r:
+            b = r["bathroom"]
+            s += 30 * (b in entry) + 60 * area[b] / top
+            if "kitchen" in r and frozenset((b, r["kitchen"])) in adj: s += 100
+        if "kitchen" in r and "living" in r and frozenset((r["kitchen"], r["living"])) not in adj: s += 20
+        s += sum(10 for i, role in enumerate(p) if role == "bedroom" and i in entry)
+        return s
+
+    import itertools
+    return list(min(set(itertools.permutations(want)), key=score))
+
+
+class RoomFill:
+    """Fills one room. Local frame: x out from the station's middle, y along the hall (arc length), origin at its centre."""
+
+    def __init__(self, room, doors, rng):
+        a0, a1, r0, r1 = room
+        self.am, self.rm, self.rng = (a0 + a1) / 2, (r0 + r1) / 2, rng
+        self.hx = (r1 - r0) / 2 - T / 2 - 2
+        self.hy = math.radians(a1 - a0) / 2 * r0 - T / 2 - 2
+        self.doors = [self.local(p) for p in doors]
+        self.rects, self.out = [], []
+
+    def local(self, xy):
+        r, a = math.hypot(*xy), math.degrees(math.atan2(xy[1], xy[0]))
+        return r - self.rm, math.radians((a - self.am + 180) % 360 - 180) * self.rm
+
+    def world(self, x, y):
+        ang = self.am + math.degrees(y / (self.rm + x))
+        return polar(ang, self.rm + x, 0), ang
+
+    def _ok(self, x, y, ex, ey, margin, middle):
+        if abs(x) + ex > self.hx + 0.5 or abs(y) + ey > self.hy + 0.5: return False
+        for (qx, qy, qex, qey) in self.rects:
+            if abs(x - qx) < ex + qex + margin and abs(y - qy) < ey + qey + margin: return False
+
+        def dist(px, py): return math.hypot(max(abs(px - x) - ex, 0), max(abs(py - y) - ey, 0))
+        if any(dist(*d) < 100 for d in self.doors): return False
+        if middle:      # keep the walk between any two doorways (and through the room's middle to them) open
+            pts = self.doors + ([(0.0, 0.0)] if len(self.doors) == 1 else [])
+            for i in range(len(pts)):
+                for j in range(i + 1, len(pts)):
+                    for k in range(11):
+                        t = k / 10
+                        if dist(pts[i][0] + (pts[j][0] - pts[i][0]) * t, pts[i][1] + (pts[j][1] - pts[i][1]) * t) < 60:
+                            return False
+        return True
+
+    def place(self, gp, where, name):
+        rng = self.rng
+        for _ in range(60):
+            if where in ("wall", "corner"):
+                n = rng.choice((0, 90, 180, 270))   # the wall's outward direction in the room frame
+                ex, ey = (gp.fx / 2, gp.fy / 2) if n % 180 == 0 else (gp.fy / 2, gp.fx / 2)
+                if n % 180 == 0:
+                    x = (self.hx - ex) * (1 if n == 0 else -1)
+                    y = rng.choice((-1, 1)) * (self.hy - ey) if where == "corner" else rng.uniform(-self.hy + ey, self.hy - ey)
+                else:
+                    y = (self.hy - ey) * (1 if n == 90 else -1)
+                    x = rng.choice((-1, 1)) * (self.hx - ex) if where == "corner" else rng.uniform(-self.hx + ex, self.hx - ex)
+                yaw, margin, middle = n + 180, 4, False
+            else:
+                yaw = rng.choice((0, 90))
+                ex, ey = (gp.fx / 2, gp.fy / 2) if yaw == 0 else (gp.fy / 2, gp.fx / 2)
+                if self.hx < ex or self.hy < ey: return False
+                x, y = rng.uniform(-self.hx + ex + 70, self.hx - ex - 70), rng.uniform(-self.hy + ey + 70, self.hy - ey - 70)
+                margin, middle = 50, True
+            if self._ok(x, y, ex, ey, margin, middle):
+                self.rects.append((x, y, ex, ey))
+                (wx, wy), ang = self.world(x, y)
+                self.out.append(gp.build(name, wx, wy, ang + yaw))
+                return True
+        return False
+
+
+def dress_house(hall, h, rng):
+    hd = house_doors(h)
+    roles = room_roles(h, hd)
+    out = []
+    for ri, (room, role) in enumerate(zip(h["rooms"], roles)):
+        fill = RoomFill(room, [p for p, a, b in hd if ri in (a, b)], rng)
+        base = f"{hall} H{h['no']} R{ri}"
+        kit = []
+        for part in role.split("+"):
+            if part == "studio": kit += [(bed, "wall"), (sofa_set, "wall"), (counter, "wall"), (fridge, "wall"), (tv_unit, "wall")]
+            else: kit += ROOM_KIT[part]
+        if role == "living" and "kitchen" not in roles: kit = kit[:2] + ROOM_KIT["kitchenette"] + kit[2:]
+        k = 0
+        for build, where in kit:
+            more = where.endswith("+")
+            while True:
+                k += 1
+                if not fill.place(build(rng), where.rstrip("+"), f"{base} {build.__name__} {k}") or not more: break
+        target, extras = ROOM_FILL[role.split("+")[0]]
+        fails = 0
+        while fails < 6 and sum(4 * ex * ey for _, _, ex, ey in fill.rects) < target * 4 * fill.hx * fill.hy:
+            build, where = rng.choice(extras)
+            k += 1
+            if not fill.place(build(rng), where, f"{base} {build.__name__} {k}"): fails += 1
+        (cx, cy), ang = fill.world(0, 0)
+        if role in ROOM_FLOOR:      # tiled floor over the house colour
+            out.append(ibox(f"{base} Tiles", "Floor", cx, cy, ang, 2 * fill.hx, 2 * fill.hy, color=ROOM_FLOOR[role], z=FLOOR - 2.5))
+        out.append(go(f"{base} Light", [{"__type": "Sandbox.PointLight", "__guid": g(base + "/light"), "__enabled": True,
+                                         "LightColor": ROOM_LIGHT.get(role.split("+")[0], "1,0.82,0.6,1"),
+                                         "Radius": round(1.4 * max(fill.hx, fill.hy, 200)), "Attenuation": 1.4,
+                                         "Shadows": False}], pos=f"{cx:.1f},{cy:.1f},{FLOOR + 190}"))
+        out += fill.out
+    return out
+
+
+# ── Street props (cyberpunk housing street): neon lamp posts down both kerbs, a dashed centre line, ad stands, loading
+# bays outside the warehouses, and the alleys full of bins, dumpsters and junk.
+def dumpster(rng):
+    gp = Grp(62, 130).box(0, 0, 62, 130, 52, rng.choice(("0.14,0.26,0.18,1", "0.30,0.18,0.10,1", "0.16,0.18,0.28,1")))
+    return gp.box(0, 0, 66, 134, 4, DARK, z=52)
+
+
+def bins(rng):          # a couple of bins with rubbish bags dumped round them
+    gp = Grp(90, 90)
+    for k in range(rng.randint(1, 3)):
+        gp.add("barrel_01", x=rng.uniform(-25, 25), y=rng.uniform(-25, 25), s=2.3)
+    for k in range(rng.randint(1, 4)):
+        gp.box(rng.uniform(-30, 30), rng.uniform(-30, 30), rng.uniform(16, 24), rng.uniform(18, 28), rng.uniform(10, 16),
+               rng.choice(("0.05,0.06,0.06,1", "0.12,0.20,0.12,1", "0.18,0.18,0.20,1")), yaw=rng.uniform(0, 90))
+    return gp
+
+
+def junk(rng):          # a pile of loose crates
+    gp = Grp(80, 80)
+    for k in range(rng.randint(2, 4)):
+        gp.add(rng.choice(("crate_01", "crate_02", "crate_wide_01")), x=rng.uniform(-15, 15), y=rng.uniform(-15, 15),
+               z=0 if k < 2 else 42, yaw=rng.uniform(0, 360), s=1.8)
+    return gp
+
+
+def street(hall, info, rng):
+    out = []
+    doors = [polar(a, r, 0) for a, r in info["front"]] + [polar(e, d, 0) for e, d in info["side"]]
+
+    def clear(x, y, d): return all(math.hypot(x - px, y - py) > d for px, py in doors)
+
+    lo, hi, block, alley = info["lo"], info["hi"], info["block"], info["alley"]
+    rmid = (ROAD_IN + ROAD_OUT) / 2
+    # centre line dashes
+    a, k = lo - ENTRY, 0
+    while a < hi + ENTRY:
+        x, y = polar(a, rmid, 0)
+        out.append(ibox(f"{hall} Dash {k}", "Floor", x, y, a + 90, 120, 10, color="0.85,0.68,0.15,1", z=FLOOR - 4.5))
+        a += math.degrees(320 / rmid); k += 1
+    # neon lamp posts on both kerbs, staggered
+    for side, r, face in ((0, ROAD_IN + 45, 0), (1, ROAD_OUT - 45, 180)):
+        step = math.degrees(900 / r)
+        a, k = lo - ENTRY / 2 + side * step / 2, 0
+        while a < hi + ENTRY / 2:
+            x, y = polar(a, r, 0)
+            if clear(x, y, 150):
+                post = lamp(f"{hall} Lamp {side}-{k}", x, y, a + face, head=180, color=NEON[k % len(NEON)], radius=650)
+                out.append(post)
+                if k % 2 == 0:      # a bin on the kerb beside every other lamp
+                    ba = a + math.degrees(70 / r)
+                    bx, by = polar(ba, r, 0)
+                    if clear(bx, by, 130):
+                        out.append(prop(f"{hall} Kerb Bin {side}-{k}", bx, by, 0, (36, 36),
+                                        [model(f"{hall} Kerb Bin {side}-{k} Can", FUR + "sm_prop_barrel_01.vmdl", scale=2.3)]))
+            a += step; k += 1
+    # ad stands and loading bays along the kerbs, one try per block front
+    for h in info["houses"]:
+        a0, a1, r0, r1 = h["box"]
+        road = h["road"]
+        r, face = (road + 40, 180) if h["row"] == 0 else (road - 40, 0)
+        if h["warehouse"]:       # a loading bay between the two doors: a hazard pad with a cart and crates on it
+            am = (h["front"][0] + h["front"][1]) / 2
+            x, y = polar(am, road + (70 if h["row"] == 0 else -70), 0)
+            out.append(ibox(f"{hall} H{h['no']} Bay", "Floor", x, y, am, 120, 300, color="0.55,0.45,0.08,1", z=FLOOR - 4))
+            bay = Grp(116, 116 + 30 + 44)
+            bay.box(0, -37, 116, 116, 6, "0.36,0.28,0.18,1")
+            for yy in (-66, -8):
+                bay.add("crate_wide_01", x=-29, y=yy + 0, z=6, yaw=90, s=2.0).add("crate_01", x=29, y=yy, z=6, s=2.0)
+            bay.add("cart_filled_01", x=0, y=58, yaw=0, s=1.3)
+            x, y = polar(am, road + (75 if h["row"] == 0 else -75), 0)
+            out.append(bay.build(f"{hall} H{h['no']} Bay Load", x, y, am + (0 if h["row"] == 0 else 180)))
+        elif rng.random() < 0.35:
+            for _ in range(8):
+                am = rng.uniform(a0, a1)
+                x, y = polar(am, r, 0)
+                if clear(x, y, 170):
+                    out.append(kiosk(f"{hall} H{h['no']} Ad", x, y, am + face, rng.choice((1, 2))))
+                    nx, ny = polar(am, r + (60 if face == 180 else -60), 0)
+                    out.append(go(f"{hall} H{h['no']} Ad Glow", [{"__type": "Sandbox.PointLight", "__guid": g(f"{hall}/{h['no']}/adglow"),
+                               "__enabled": True, "LightColor": rng.choice(NEON), "Radius": 300, "Attenuation": 1.5,
+                               "Shadows": False}], pos=f"{nx:.1f},{ny:.1f},{FLOOR + 80}"))
+                    break
+    # alleys: junk against both walls of each alley, in both rows, and a dim neon light
+    for k in range(2):
+        e0 = lo + (k + 1) * block + k * alley      # the alley runs from angle e0 to e0 + alley
+        e1 = e0 + alley
+        for row, (r0, r1) in enumerate(((R_IN, ROAD_IN), (ROAD_OUT, R_OUT))):
+            items = [dumpster(rng)] + [bins(rng) for _ in range(rng.randint(3, 5))] + [junk(rng) for _ in range(rng.randint(1, 3))]
+            for i, gp in enumerate(items):
+                for _ in range(20):
+                    edge, sgn = rng.choice(((e0, 1), (e1, -1)))       # sgn: into the alley from that wall
+                    r = rng.uniform(r0 + 30 + gp.fy / 2, r1 - 30 - gp.fy / 2)
+                    off = T / 2 + gp.fx / 2 + 2
+                    a = edge + sgn * math.degrees(off / r)
+                    x, y = polar(a, r, 0)
+                    near = [o for o in out if o["Name"].startswith(f"{hall} Alley {k}{row}")]
+                    if clear(x, y, 130 + gp.fy / 2) and all(
+                            math.hypot(x - float(o["Position"].split(",")[0]), y - float(o["Position"].split(",")[1])) > 95
+                            for o in near):
+                        out.append(gp.build(f"{hall} Alley {k}{row} {i}", x, y, a + 90 * sgn))
+                        break
+            x, y = polar(e0 + alley / 2, (r0 + r1) / 2, 0)
+            out.append(go(f"{hall} Alley {k}{row} Light", [{"__type": "Sandbox.PointLight", "__guid": g(f"{hall}/alley/{k}{row}"),
+                          "__enabled": True, "LightColor": rng.choice(NEON[1:]), "Radius": 520, "Attenuation": 1.6,
+                          "Shadows": False}], pos=f"{x:.1f},{y:.1f},{FLOOR + 170}"))
+    return out
+
+
+for hall in DRESS_HALLS:
+    rng = random.Random(hall + "/dressing")
+    info = hall_info[hall]
+    hd = []
+    for h in info["houses"]: hd += dress_house(hall, h, rng)
+    kids.append(go(f"{hall} Dressing", children=hd + street(hall, info, rng)))
 
 interior = go("Interior", [{"__type": "SpaceBox.ShipInterior", "__guid": g("interior/si"), "__enabled": True,
                             "SpawnPoint": {"_type": "gameobject", "go": g("Plaza Spawn")}, "FloorHeight": FLOOR,
