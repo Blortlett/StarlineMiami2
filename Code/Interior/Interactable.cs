@@ -14,7 +14,14 @@ public abstract class Interactable : Component
 	[Property] public float Range { get; set; } = 110f;
 
 	/// <summary>The ship this belongs to (if any).</summary>
-	public Ship Ship => GetComponentInParent<Ship>();
+	public Ship Ship => _ship.IsValid() ? _ship : _ship = GetComponentInParent<Ship>();
+	Ship _ship;
+
+	/// <summary>Every enabled interactable (so finding what's in reach doesn't search a whole station's tree each frame).</summary>
+	public static readonly List<Interactable> All = new();
+
+	protected override void OnEnabled() { _ship = null; All.Add( this ); }
+	protected override void OnDisabled() => All.Remove( this );
 
 	public virtual bool CanInteract( PlayerCharacter character ) => Active;
 

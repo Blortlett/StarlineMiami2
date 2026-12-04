@@ -302,7 +302,7 @@ public class PlayerCharacter : CharacterBase
 		}
 		else
 		{
-			var lifts = Interior.IsValid() ? Interior.GetComponentsInChildren<HorizontalElevator>().ToList() : null;
+			var lifts = Interior.IsValid() ? Interior.MovingWallsOf<HorizontalElevator>().ToList() : null;
 			verdict = _motion.Check( GameObject, false, ( a, b ) =>
 			{
 				var lift = lifts?.FirstOrDefault( e => e.OnTrack( new Vector2( a.x, a.y ) ) && e.OnTrack( new Vector2( b.x, b.y ) ) );
@@ -562,8 +562,9 @@ public class PlayerCharacter : CharacterBase
 
 		float best = float.MaxValue;
 		var me = new Vector2( LocalPosition.x, LocalPosition.y );
-		foreach ( var it in Ship.GetComponentsInChildren<Interactable>() )
+		foreach ( var it in Interactable.All )
 		{
+			if ( !it.IsValid() || it.Ship != Ship ) continue;
 			var p = Interior.ToShipLocal( it.GameObject ).Position;
 			float d = (new Vector2( p.x, p.y ) - me).Length;
 			if ( d > it.Range || d >= best || (!it.CanInteract( this ) && it.Refusal( this ) is null) ) continue;

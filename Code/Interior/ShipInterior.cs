@@ -46,6 +46,21 @@ public class ShipInterior : Component
 	public IReadOnlyList<WallRect> Walls => _walls;
 	readonly List<WallRect> _walls = new();
 
+	/// <summary>Walkable floor panels (same rectangle shape as walls; the boxes' own and every <see cref="StationSection"/>'s).</summary>
+	public IReadOnlyList<WallRect> Floors => _floors;
+	readonly List<WallRect> _floors = new();
+
+	/// <summary>Streamed sections of this interior (stations), found on <see cref="Rebuild"/>.</summary>
+	public IReadOnlyList<StationSection> Sections => _sections;
+	readonly List<StationSection> _sections = new();
+
+	// Walls bucketed on a grid, so walking and shots only test the walls near them (a station has thousands).
+	const float CellSize = 400f;
+	readonly Dictionary<long, List<int>> _grid = new();
+	int[] _stamp = Array.Empty<int>();
+	int _stampNo;
+	readonly List<int> _near = new();
+
 	/// <summary>Walls that move or come and go (elevator doors and gates), owned by children. Not rebuilt: each provider
 	/// keeps its own list current, and walking and shots read it live.</summary>
 	public interface IMovingWalls
@@ -54,6 +69,9 @@ public class ShipInterior : Component
 	}
 
 	readonly List<IMovingWalls> _moving = new();
+
+	/// <summary>The moving-wall providers of a kind (e.g. the <see cref="HorizontalElevator"/>s), without searching the tree.</summary>
+	public IEnumerable<T> MovingWallsOf<T>() where T : class => _moving.OfType<T>();
 
 	/// <summary>Tag on the hidden objects, unique per ship, so a camera can exclude exactly this ship's hull.</summary>
 	public string HideTag => _hideTag ??= $"hidein{GameObject.Id.ToString( "N" )[..8]}";
@@ -108,29 +126,102 @@ public class ShipInterior : Component
 	public void Rebuild()
 	{
 		_walls.Clear();
+		_floors.Clear();
+		_sections.Clear();
 		_moving.Clear();
 		var ship = Ship;
-		if ( !ship.IsValid() ) return;
+		if ( !ship.IsValid() ) { BuildGrid(); return; }
 		_moving.AddRange( GetComponentsInChildren<IMovingWalls>() );
+		Collect( GameObject );
+		BuildGrid();
+	}
 
-		foreach ( var box in GetComponentsInChildren<InteriorBox>() )
+	/// <summary>Walls and floors from the boxes under <paramref name="go"/>; a <see cref="StationSection"/> gives its baked
+	/// rectangles instead, and its streamed content (if loaded) isn't searched.</summary>
+	void Collect( GameObject go )
+	{
+		foreach ( var child in go.Children )
 		{
-			if ( !box.IsValid() || box.GameObject.IsDestroyed ) continue;
-			var rel = ToShipLocal( box.GameObject );
-			var size = box.Size * rel.Scale;
-
-			if ( box.Kind == InteriorBox.BoxKind.Wall )
+			if ( !child.Active ) continue;
+			if ( child.Components.Get<StationSection>() is StationSection section )
 			{
-				var ax = new Vector2( rel.Rotation.Forward.x, rel.Rotation.Forward.y ).Normal;
-				var ay = new Vector2( -ax.y, ax.x );
-				_walls.Add( new WallRect( new Vector2( rel.Position.x, rel.Position.y ), ax, ay, size.x * 0.5f, size.y * 0.5f ) );
+				_sections.Add( section );
+				_walls.AddRange( section.Walls );
+				_floors.AddRange( section.Floors );
+				continue;
 			}
-
-			if ( ShowGreybox && box.DrawGreybox && !box.GameObject.Children.Any( c => c.Name == "Greybox" ) )
-				CreateGreybox( box, box.GreyboxColor.a > 0f ? box.GreyboxColor
-					: box.Kind == InteriorBox.BoxKind.Wall ? GreyboxWallColor : GreyboxFloorColor );
+			if ( child.Components.Get<InteriorBox>() is InteriorBox box && box.Enabled )
+			{
+				var rel = ToShipLocal( box.GameObject );
+				var size = box.Size * rel.Scale;
+				var ax = new Vector2( rel.Rotation.Forward.x, rel.Rotation.Forward.y ).Normal;
+				var rect = new WallRect( new Vector2( rel.Position.x, rel.Position.y ), ax, new Vector2( -ax.y, ax.x ), size.x * 0.5f, size.y * 0.5f );
+				(box.Kind == InteriorBox.BoxKind.Wall ? _walls : _floors).Add( rect );
+				AddGreybox( box );
+			}
+			Collect( child );
 		}
 	}
+
+	/// <summary>Grey-box the boxes of newly streamed-in content (their walls are already known, baked into the section).</summary>
+	public void AddGreyboxes( GameObject root )
+	{
+		foreach ( var box in root.GetComponentsInChildren<InteriorBox>() )
+			AddGreybox( box );
+	}
+
+	void AddGreybox( InteriorBox box )
+	{
+		if ( ShowGreybox && box.DrawGreybox && !box.GameObject.Children.Any( c => c.Name == "Greybox" ) )
+			CreateGreybox( box, box.GreyboxColor.a > 0f ? box.GreyboxColor
+				: box.Kind == InteriorBox.BoxKind.Wall ? GreyboxWallColor : GreyboxFloorColor );
+	}
+
+	static long CellKey( int x, int y ) => ((long)x << 32) | (uint)y;
+	static int Cell( float v ) => (int)MathF.Floor( v / CellSize );
+
+	void BuildGrid()
+	{
+		_grid.Clear();
+		if ( _stamp.Length < _walls.Count ) _stamp = new int[_walls.Count];
+		for ( int i = 0; i < _walls.Count; i++ )
+		{
+			var w = _walls[i];
+			// The rectangle's XY extent.
+			float ex = MathF.Abs( w.AxisX.x ) * w.HalfX + MathF.Abs( w.AxisY.x ) * w.HalfY;
+			float ey = MathF.Abs( w.AxisX.y ) * w.HalfX + MathF.Abs( w.AxisY.y ) * w.HalfY;
+			for ( int cx = Cell( w.Center.x - ex ); cx <= Cell( w.Center.x + ex ); cx++ )
+				for ( int cy = Cell( w.Center.y - ey ); cy <= Cell( w.Center.y + ey ); cy++ )
+				{
+					var key = CellKey( cx, cy );
+					if ( !_grid.TryGetValue( key, out var list ) ) _grid[key] = list = new List<int>();
+					list.Add( i );
+				}
+		}
+	}
+
+	/// <summary>Indices of the walls whose cells overlap a box (each once), into <see cref="_near"/>.</summary>
+	void Query( Vector2 min, Vector2 max )
+	{
+		_near.Clear();
+		if ( ++_stampNo == int.MaxValue ) { Array.Clear( _stamp ); _stampNo = 1; }
+		int x0 = Cell( min.x ), x1 = Cell( max.x ), y0 = Cell( min.y ), y1 = Cell( max.y );
+		if ( (long)(x1 - x0 + 1) * (y1 - y0 + 1) > _grid.Count )
+		{
+			// Bigger than the whole grid: just take everything.
+			for ( int i = 0; i < _walls.Count; i++ ) _near.Add( i );
+			return;
+		}
+		for ( int cx = x0; cx <= x1; cx++ )
+			for ( int cy = y0; cy <= y1; cy++ )
+				if ( _grid.TryGetValue( CellKey( cx, cy ), out var list ) )
+					foreach ( var i in list )
+						if ( _stamp[i] != _stampNo ) { _stamp[i] = _stampNo; _near.Add( i ); }
+		_near.Sort();    // wall order, like testing every wall: a point wedged in a corner resolves the same way
+	}
+
+	/// <summary>Is the local camera looking in (this interior's hull hidden for it)?</summary>
+	public bool LocalViewInside => Scene.Camera.IsValid() && _tagged && Scene.Camera.RenderExcludeTags.Has( HideTag );
 
 	/// <summary>A child object's transform relative to the ship root (composed from local transforms, so it's exact).</summary>
 	public Transform ToShipLocal( GameObject go )
@@ -148,10 +239,16 @@ public class ShipInterior : Component
 	/// </summary>
 	public Vector2 ResolveCircle( Vector2 p, float radius )
 	{
+		// Each pass usually moves the point by under a radius, so one query covers all four; a point deep inside a big
+		// wall can be thrown further, and then the walls round where it landed are fetched again.
+		float r = radius * 6f + 50f;
+		var queried = p;
+		Query( p - new Vector2( r ), p + new Vector2( r ) );
 		for ( int pass = 0; pass < 4; pass++ )
 		{
+			if ( (p - queried).Length > r - radius * 2f ) { queried = p; Query( p - new Vector2( r ), p + new Vector2( r ) ); }
 			bool moved = false;
-			foreach ( var w in _walls ) moved |= PushOut( ref p, w, radius );
+			foreach ( var i in _near ) { var w = _walls[i]; moved |= PushOut( ref p, w, radius ); }
 			foreach ( var m in _moving )
 				if ( m is Component c && c.IsValid() && c.Active )
 					foreach ( var w in m.MovingWalls ) moved |= PushOut( ref p, w, radius );
@@ -198,7 +295,8 @@ public class ShipInterior : Component
 	{
 		var d = to - from;
 		float best = 1f;
-		foreach ( var w in _walls ) Clip( from, d, w, ref best );
+		Query( Vector2.Min( from, to ), Vector2.Max( from, to ) );
+		foreach ( var i in _near ) Clip( from, d, _walls[i], ref best );
 		foreach ( var m in _moving )
 			if ( m is Component c && c.IsValid() && c.Active )
 				foreach ( var w in m.MovingWalls ) Clip( from, d, w, ref best );

@@ -82,7 +82,11 @@ public partial class NpcCharacter : CharacterBase
 		c.Health = c.MaxHealth;
 		c.CreateBody();
 		if ( c.Body?.GetComponent<SkinnedModelRenderer>() is SkinnedModelRenderer r ) r.Tint = c.Tint;
-		if ( Networking.IsActive && Networking.IsHost ) go.NetworkSpawn();
+		if ( Networking.IsActive && Networking.IsHost )
+		{
+			go.NetworkSpawn();
+			if ( !captain ) go.Network.AlwaysTransmit = false;   // sent only to players near it (IsVisibleToConnection)
+		}
 		return c;
 	}
 
@@ -237,17 +241,6 @@ public partial class NpcCharacter : CharacterBase
 		}
 	}
 
-	List<Rect2> FloorRects()
-	{
-		var list = new List<Rect2>();
-		foreach ( var box in Interior.GetComponentsInChildren<InteriorBox>() )
-		{
-			if ( box.Kind != InteriorBox.BoxKind.Floor ) continue;
-			var rel = Interior.ToShipLocal( box.GameObject );
-			var size = box.Size * rel.Scale;
-			var ax = new Vector2( rel.Rotation.Forward.x, rel.Rotation.Forward.y ).Normal;
-			list.Add( new Rect2( new Vector2( rel.Position.x, rel.Position.y ), ax, new Vector2( -ax.y, ax.x ), size.x * 0.5f, size.y * 0.5f ) );
-		}
-		return list;
-	}
+	/// <summary>The interior's floor panels (baked for streamed station sections, so they're there even when not drawn).</summary>
+	List<Rect2> FloorRects() => Interior.Floors.Select( f => new Rect2( f.Center, f.AxisX, f.AxisY, f.HalfX, f.HalfY ) ).ToList();
 }

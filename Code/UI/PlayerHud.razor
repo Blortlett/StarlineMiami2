@@ -544,7 +544,7 @@
 
 	/// <summary>The captain fighting you aboard their ship (for the health bar), if any.</summary>
 	NpcCharacter FightingCaptain => Character is PlayerCharacter c && !c.IsEva && c.Ship.IsValid()
-		? c.Ship.GetComponentsInChildren<NpcCharacter>().FirstOrDefault( n => n.IsCaptain && !n.IsDead && n.State == NpcCharacter.CaptainState.Fighting )
+		? CharacterBase.All.OfType<NpcCharacter>().FirstOrDefault( n => n.IsValid() && n.Ship == c.Ship && n.IsCaptain && !n.IsDead && n.State == NpcCharacter.CaptainState.Fighting )
 		: null;
 
 	// Every change below is a request to the host (PlayerInventory.Request*); the slots update when its answer arrives.

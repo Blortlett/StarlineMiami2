@@ -21,7 +21,7 @@ hands out quests; the ship dealer sells ships.
 
 Usage (editor open):  python Tools/setup_station.py
 """
-import json, math, os, random, subprocess, sys, uuid
+import json, math, os, random, re, subprocess, sys, uuid
 
 ENGINE = os.environ.get("FACEPUNCH_ENGINE", r"C:\Program Files (x86)\Steam\steamapps\common\sbox")
 CLI = os.path.join(ENGINE, "bin", "managed", "sbox-cli.exe")
@@ -1559,9 +1559,131 @@ for hall in DRESS_HALLS:
     else: hd += (slum_street if hall in SLUM_HALLS else street)(hall, info, rng)
     kids.append(go(f"{hall} Dressing", children=hd))
 
+# ── Streaming sections. Everything purely visual (models, lights, labels, wall and floor boxes) is cut into sections - the
+# hub, each spoke corridor, each dock, each ring hall in 6 chunks - and written as its own prefab, which SpaceBox.SectionStreamer
+# clones in only while it's on (or near) your screen. Gameplay objects (houses, docks, lifts, traders...) stay in the station
+# prefab, always loaded. The walls and floors of each section are baked into its always-loaded StationSection marker, so
+# walking, NPCs and shots work the same whether a section is drawn or not.
+SECTION_DIR = "prefabs/stations/trade_station"
+VISUAL = {"Sandbox.ModelRenderer", "SpaceBox.InteriorBox", "Sandbox.PointLight", "Sandbox.TextRenderer"}
+RING_CHUNKS = 6
+
+
+def vec(s):
+    p = [float(t) for t in str(s).split(",")]
+    return p * 3 if len(p) == 1 else p
+
+
+def qmul(a, b):
+    x1, y1, z1, w1 = a; x2, y2, z2, w2 = b
+    return [w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2, w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
+            w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2, w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2]
+
+
+def qrot(q, v):
+    x, y, z, w = q
+    r = qmul(qmul(q, [v[0], v[1], v[2], 0]), [-x, -y, -z, w])
+    return r[:3]
+
+
+def compose(parent, o):
+    """o's transform in the frame `parent` is in ((pos, rot, scale) of o's parent), like s&box's Transform.ToWorld."""
+    pp, pq, ps = parent
+    lp, lq, ls = vec(o["Position"]), vec(o["Rotation"]), vec(o["Scale"])
+    pos = [a + b for a, b in zip(pp, qrot(pq, [ps[i] * lp[i] for i in range(3)]))]
+    return pos, qmul(pq, lq), [ps[i] * ls[i] for i in range(3)]
+
+
+IDENT = ([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0])
+refs = set(re.findall(r'"go": "([0-9a-f-]{36})"', json.dumps(kids)))
+
+
+def gameplay(o):
+    """Must stay loaded: a non-visual component anywhere in it, something refers to it, or it's a bare marker."""
+    if o["__guid"] in refs or (not o["Components"] and not o["Children"]): return True
+    return any(c["__type"] not in VISUAL for c in o["Components"]) or any(gameplay(k) for k in o["Children"])
+
+
+def container(o):
+    return not o["Components"] and o["Children"] and vec(o["Position"]) == [0, 0, 0] and vec(o["Rotation"]) == [0, 0, 0, 1] \
+        and vec(o["Scale"]) == [1, 1, 1]
+
+
+def section_of(o):
+    x, y = vec(o["Position"])[:2]
+    if math.hypot(x, y) <= A + 100: return "Hub", ""
+    for theta, dock in DOCKS.items():
+        c, s = math.cos(math.radians(theta)), math.sin(math.radians(theta))
+        u, v = x * c + y * s, -x * s + y * c
+        n = dock.split()[-1]
+        if U0 - 100 <= u <= DOCK_ZONE_OUT + 500 and abs(v) <= W + 100: return dock, ""
+        if A - 100 <= u < U0 - 100 and abs(v) <= C + 200: return f"Spoke {n}", ""
+    ang = math.degrees(math.atan2(y, x))
+    mid, hall = min(RING_NAMES.items(), key=lambda kv: abs((ang - kv[0] + 180) % 360 - 180))
+    half = 45 - math.degrees(math.asin(W / R_IN))
+    rel = (ang - mid + 180) % 360 - 180
+    i = min(RING_CHUNKS - 1, max(0, int((rel + half) / (2 * half / RING_CHUNKS))))
+    return f"{hall} {i}", hall
+
+
+keep, sections = [], {}
+
+
+def place(o):
+    if gameplay(o): keep.append(o)
+    elif container(o):
+        for k in o["Children"]: place(k)
+    else:
+        key, hall = section_of(o)
+        sections.setdefault(key, (hall, []))[1].append(o)
+
+
+for k in kids: place(k)
+
+
+def bake(objs):
+    """Wall and floor rectangles (cx, cy, axis x, axis y, half x, half y in Interior space) and the bounds of everything."""
+    walls, floors, lo, hi = [], [], [1e9, 1e9], [-1e9, -1e9]
+
+    def walk(o, parent):
+        pos, rot, scl = compose(parent, o)
+        reach = 150
+        for c in o["Components"]:
+            if c["__type"] != "SpaceBox.InteriorBox": continue
+            size = [a * b for a, b in zip(vec(c.get("Size", "100,16,120")), scl)]
+            f = qrot(rot, [1, 0, 0])
+            ln = math.hypot(f[0], f[1]) or 1
+            rect = (pos[0], pos[1], f[0] / ln, f[1] / ln, size[0] / 2, size[1] / 2)
+            (floors if c.get("Kind") == "Floor" else walls).append(rect)
+            reach = max(reach, math.hypot(size[0], size[1]) / 2)
+        for i in range(2):
+            lo[i] = min(lo[i], pos[i] - reach); hi[i] = max(hi[i], pos[i] + reach)
+        for k in o["Children"]: walk(k, (pos, rot, scl))
+
+    for o in objs: walk(o, IDENT)
+
+    def text(rects): return ";".join(f"{a:.1f},{b:.1f},{c:.5f},{d:.5f},{e:.1f},{f:.1f}" for a, b, c, d, e, f in rects)
+    return text(walls), text(floors), lo, hi
+
+
+def slug(key): return key.lower().replace(" ", "_")
+
+
+anchors = []
+for key, (hall, objs) in sorted(sections.items()):
+    walls, floors, lo, hi = bake(objs)
+    path = f"{SECTION_DIR}/{slug(key)}.prefab"
+    anchors.append(go(f"Section {key}", [{
+        "__type": "SpaceBox.StationSection", "__guid": g(f"section/{key}"), "__enabled": True,
+        "Content": path, "Hall": hall, "BoundsMin": f"{lo[0]:.0f},{lo[1]:.0f}", "BoundsMax": f"{hi[0]:.0f},{hi[1]:.0f}",
+        "BakedWalls": walls, "BakedFloors": floors}]))
+    sections[key] = (hall, objs, path)
+
 interior = go("Interior", [{"__type": "SpaceBox.ShipInterior", "__guid": g("interior/si"), "__enabled": True,
                             "SpawnPoint": {"_type": "gameobject", "go": g("Plaza Spawn")}, "FloorHeight": FLOOR,
-                            "ShowGreybox": True}], kids)
+                            "ShowGreybox": True},
+                           {"__type": "SpaceBox.SectionStreamer", "__guid": g("interior/streamer"), "__enabled": True}],
+              keep + anchors)
 
 # ── Hull collider pieces (all on the flight plane): hub cylinder, spokes, ring segments with a gap at each dock's mouth,
 # and a back wall behind each dock so the gap is a pocket, not a way through the ring.
@@ -1626,6 +1748,23 @@ def cli(t, a, ok=False):
     return not failed
 
 
-if not cli("create_asset", {"type": "prefab", "path": PATH, "json": json.dumps(doc)}, ok=True):
-    cli("asset_write", {"path": PATH, "json": json.dumps(doc)})
+def write(path, root):
+    d = {"RootObject": root, "ResourceVersion": 2, "ShowInMenu": False, "MenuPath": None, "MenuIcon": None,
+         "DontBreakAsTemplate": False, "__references": [], "__version": 2}
+    if not cli("create_asset", {"type": "prefab", "path": path, "json": json.dumps(d)}, ok=True):
+        cli("asset_write", {"path": path, "json": json.dumps(d)})
+
+
+def count(o): return 1 + sum(count(k) for k in o["Children"])
+
+
+print(f"kept in the station prefab: {sum(count(o) for o in keep)} objects; {len(sections)} sections:")
+for key, (hall, objs, path) in sorted(sections.items()):
+    print(f"  {key:12} {sum(count(o) for o in objs):5} objects -> {path}")
+if "--dry" in sys.argv: sys.exit(0)
+
+# Sections first: the station prefab refers to them.
+for key, (hall, objs, path) in sorted(sections.items()):
+    write(path, go(f"{key} Content", children=objs))
+write(PATH, root)
 print(PATH)

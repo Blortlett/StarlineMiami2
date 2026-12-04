@@ -9,6 +9,9 @@ namespace SpaceBox;
 ///    (<see cref="LoiterShare"/>), the rest walking up and down.
 /// The halls' roads aren't stored anywhere, so they're worked out from the houses' front doors (<see cref="StationHouse"/>
 /// tags from Tools/setup_station.py). The dead are replaced after <see cref="RefillDelay"/>, out of sight of players.
+/// A station with a <see cref="SectionStreamer"/> only has people in a hall while a player is near it
+/// (<see cref="SectionStreamer.IsHallActive"/>): the hall fills when someone comes close and empties a while after the last
+/// player leaves, so an empty station costs nothing. Civilians are ambient: nothing about them is kept.
 /// Put it on the Game Manager. Host only.
 /// </summary>
 [Title( "Civilian Spawner" ), Category( "SpaceBox" ), Icon( "groups" )]
@@ -33,6 +36,11 @@ public class CivilianSpawner : Component
 
 	[Property] public float RefillDelay { get; set; } = 60f;
 
+	/// <summary>A hall's people appear over a few frames, this many a frame (each costs ~0.5 ms), not in one hitch.</summary>
+	[Property] public int SpawnsPerFrame { get; set; } = 4;
+
+	readonly Queue<(Slot Slot, float Angle)> _toSpawn = new();
+
 	/// <summary>Replacements only appear at least this far from every player.</summary>
 	[Property] public float RefillMinDistance { get; set; } = 2500f;
 
@@ -40,6 +48,7 @@ public class CivilianSpawner : Component
 
 	class Slot
 	{
+		public string Hall;
 		public NpcCharacter.CivRole Role;
 		public CivStreet Street;
 		public StationHouse House;      // Home: its house. Loiter: the house it stands outside.
@@ -50,7 +59,20 @@ public class CivilianSpawner : Component
 	}
 
 	readonly List<Slot> _slots = new();
-	readonly HashSet<Ship> _populated = new();
+	/// <summary>A station's halls, worked out once: its houses and road per hall.</summary>
+	class HallInfo
+	{
+		public Ship Station;
+		public ShipInterior Interior;
+		public SectionStreamer Streamer;
+		public string Name;
+		public List<StationHouse> Houses;
+		public CivStreet Street;
+		public bool Populated;
+	}
+
+	readonly HashSet<Ship> _known = new();
+	readonly List<HallInfo> _halls = new();
 	TimeUntil _nextCheck;
 
 	public IReadOnlyList<NpcCharacter> Civilians => _slots.Select( s => s.Npc ).Where( n => n.IsValid() ).ToList();
@@ -79,68 +101,104 @@ public class CivilianSpawner : Component
 
 	protected override void OnUpdate()
 	{
-		if ( !Net.IsAuthority || _nextCheck > 0f ) return;
+		if ( !Net.IsAuthority ) return;
+		for ( int i = 0; i < SpawnsPerFrame && _toSpawn.Count > 0; i++ )
+		{
+			var (slot, angle) = _toSpawn.Dequeue();
+			if ( _slots.Contains( slot ) && slot.Interior.IsValid() ) Spawn( slot, angle );
+		}
+		if ( _nextCheck > 0f ) return;
 		_nextCheck = 2f;
 
 		// New stations (the scene's one shows up on the first check).
 		foreach ( var ship in Scene.GetAllComponents<StationHouse>().Select( h => h.Ship ).Where( s => s.IsValid() ).Distinct().ToList() )
-			if ( _populated.Add( ship ) ) Populate( ship );
+			if ( _known.Add( ship ) ) FindHalls( ship );
+
+		foreach ( var hall in _halls )
+		{
+			if ( !hall.Station.IsValid() || !hall.Interior.IsValid() ) continue;
+			bool wanted = !hall.Streamer.IsValid() || hall.Streamer.IsHallActive( hall.Name );
+			if ( wanted && !hall.Populated ) Populate( hall );
+			else if ( !wanted && hall.Populated ) Empty( hall );
+		}
 
 		Refill();
 	}
 
-	// ───────────────────────────── Populating ─────────────────────────────
-
-	void Populate( Ship station )
+	void FindHalls( Ship station )
 	{
 		var interior = station.GetComponentInChildren<ShipInterior>();
 		if ( !interior.IsValid() ) return;
-
-		int people = 0;
+		var streamer = interior.GetComponent<SectionStreamer>();
 		foreach ( var group in StationHouse.In( station ).GroupBy( h => h.Hall ) )
 		{
 			if ( Halls.Count > 0 && !Halls.Contains( group.Key ) ) continue;
 			var houses = group.Where( h => h.Rooms.Count > 0 ).ToList();
 			var street = StreetFrom( group.Key, houses );
 			if ( street is null ) { Log.Warning( $"CivilianSpawner: couldn't work out the road in {group.Key}" ); continue; }
-
-			// At home: exactly HomeChance of the houses (random which), and PairChance of those get two.
-			var homes = houses.OrderBy( _ => Random.Shared.Next() ).Take( (int)MathF.Round( houses.Count * HomeChance ) ).ToList();
-			int pairs = (int)MathF.Round( homes.Count * PairChance );
-			foreach ( var h in homes )
-			{
-				int n = pairs > 0 && h.Rooms.Count > 1 ? 2 : 1;
-				if ( n == 2 ) pairs--;
-				for ( int i = 0; i < n; i++ ) { Add( NpcCharacter.CivRole.Home, street, h, interior ); people++; }
-			}
-
-			// On the street: evenly spaced along it (with a little jitter), loiterers at the nearest house.
-			int loiter = (int)MathF.Round( StreetPerHall * LoiterShare );
-			var fronts = houses.Where( h => FrontDoor( h ) is not null ).ToList();
-			for ( int i = 0; i < StreetPerHall; i++ )
-			{
-				// Loiterers spread evenly among the walkers: i is one when the running share ticks over.
-				bool isLoiter = fronts.Count > 0 && (i + 1) * loiter / StreetPerHall > i * loiter / StreetPerHall;
-				float t = (i + 0.5f) / StreetPerHall;
-				float a = street.Lo + (street.Hi - street.Lo) * t;
-				if ( isLoiter )
-				{
-					var near = fronts.OrderBy( h => MathF.Abs( street.AngleOf( FrontDoor( h ).Value ) - a ) ).First();
-					fronts.Remove( near );
-					Add( NpcCharacter.CivRole.Loiter, street, near, interior );
-				}
-				else Add( NpcCharacter.CivRole.Walker, street, null, interior, a );
-				people++;
-			}
+			_halls.Add( new HallInfo { Station = station, Interior = interior, Streamer = streamer, Name = group.Key, Houses = houses, Street = street } );
 		}
-		Log.Info( $"CivilianSpawner: {people} civilians in {station.GameObject.Name}" );
 	}
 
-	void Add( NpcCharacter.CivRole role, CivStreet street, StationHouse house, ShipInterior interior, float angle = float.NaN )
+	/// <summary>A hall nobody's near any more: its people go (they're ambient; a fresh lot arrive next time).</summary>
+	void Empty( HallInfo hall )
 	{
-		var slot = new Slot { Role = role, Street = street, House = house, Interior = interior };
+		hall.Populated = false;
+		int n = 0;
+		foreach ( var s in _slots.Where( s => s.Hall == hall.Name && s.Interior == hall.Interior ).ToList() )
+		{
+			if ( s.Npc.IsValid() ) { s.Npc.GameObject.Destroy(); n++; }
+			_slots.Remove( s );
+		}
+		Log.Info( $"CivilianSpawner: {hall.Name} emptied ({n} civilians)" );
+	}
+
+	// ───────────────────────────── Populating ─────────────────────────────
+
+	void Populate( HallInfo hall )
+	{
+		hall.Populated = true;
+		var houses = hall.Houses.Where( h => h.IsValid() ).ToList();
+		var street = hall.Street;
+		var interior = hall.Interior;
+		int people = 0;
+
+		// At home: exactly HomeChance of the houses (random which), and PairChance of those get two. Not where a gang is.
+		var homes = houses.Where( h => !h.Occupied ).OrderBy( _ => Random.Shared.Next() ).Take( (int)MathF.Round( houses.Count * HomeChance ) ).ToList();
+		int pairs = (int)MathF.Round( homes.Count * PairChance );
+		foreach ( var h in homes )
+		{
+			int n = pairs > 0 && h.Rooms.Count > 1 ? 2 : 1;
+			if ( n == 2 ) pairs--;
+			for ( int i = 0; i < n; i++ ) { Add( hall.Name, NpcCharacter.CivRole.Home, street, h, interior ); people++; }
+		}
+
+		// On the street: evenly spaced along it (with a little jitter), loiterers at the nearest house.
+		int loiter = (int)MathF.Round( StreetPerHall * LoiterShare );
+		var fronts = houses.Where( h => FrontDoor( h ) is not null ).ToList();
+		for ( int i = 0; i < StreetPerHall; i++ )
+		{
+			// Loiterers spread evenly among the walkers: i is one when the running share ticks over.
+			bool isLoiter = fronts.Count > 0 && (i + 1) * loiter / StreetPerHall > i * loiter / StreetPerHall;
+			float t = (i + 0.5f) / StreetPerHall;
+			float a = street.Lo + (street.Hi - street.Lo) * t;
+			if ( isLoiter )
+			{
+				var near = fronts.OrderBy( h => MathF.Abs( street.AngleOf( FrontDoor( h ).Value ) - a ) ).First();
+				fronts.Remove( near );
+				Add( hall.Name, NpcCharacter.CivRole.Loiter, street, near, interior );
+			}
+			else Add( hall.Name, NpcCharacter.CivRole.Walker, street, null, interior, a );
+			people++;
+		}
+		Log.Info( $"CivilianSpawner: {people} civilians in {hall.Name} ({hall.Station.GameObject.Name})" );
+	}
+
+	void Add( string hall, NpcCharacter.CivRole role, CivStreet street, StationHouse house, ShipInterior interior, float angle = float.NaN )
+	{
+		var slot = new Slot { Hall = hall, Role = role, Street = street, House = house, Interior = interior };
 		_slots.Add( slot );
-		Spawn( slot, angle );
+		_toSpawn.Enqueue( (slot, angle) );
 	}
 
 	void Spawn( Slot s, float angle = float.NaN )
@@ -183,6 +241,7 @@ public class CivilianSpawner : Component
 		foreach ( var s in _slots )
 		{
 			if ( s.Npc.IsValid() && !s.Npc.IsDead ) continue;
+			if ( s.Npc is null ) continue;     // still queued to spawn
 			if ( !s.Gone ) { s.Gone = true; s.SinceGone = 0f; continue; }
 			if ( s.SinceGone < RefillDelay || !s.Interior.IsValid() ) continue;
 			if ( s.Role == NpcCharacter.CivRole.Home && (!s.House.IsValid() || s.House.Occupied) ) continue;   // a gang's in
