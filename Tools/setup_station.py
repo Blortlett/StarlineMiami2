@@ -444,6 +444,118 @@ kids += [
     ], pos=f"{tx:.1f},{ty:.1f},{FLOOR}", rot=yaw_rot(mq + 180)),
 ]
 
+# ── Plaza dressing: a mall-style walkway down the middle of each arm (lamp, bench, lamp, bench, lamp) with bins by the
+# benches, planters along the shop walls and SynCola ad kiosks; planters in the corners of the middle square.
+# Each prop is a parent at its footprint's centre holding an invisible InteriorBox wall (so you walk round it), with the
+# model(s) as children. The camera looks straight down, so everything is picked to read from above.
+FUR = "models/furniture/"
+
+
+def quat(yaw, pitch=0.0):
+    """'x,y,z,w' for yaw (about Z) then pitch (about the local Y; positive tips +X down)."""
+    cy, sy = math.cos(math.radians(yaw) / 2), math.sin(math.radians(yaw) / 2)
+    cp, sp = math.cos(math.radians(pitch) / 2), math.sin(math.radians(pitch) / 2)
+    return f"{-sy * sp:.6f},{cy * sp:.6f},{sy * cp:.6f},{cy * cp:.6f}"
+
+
+def model(name, path, pos="0,0,0", rot="0,0,0,1", scale=1.0, tint=None):
+    """A ModelRenderer child. scale: a number, or an 'x,y,z' string."""
+    c = {"__type": "Sandbox.ModelRenderer", "__guid": g(name + "/r"), "__enabled": True, "Model": path,
+         "BodyGroups": 18446744073709551615, "RenderType": "On", "Tint": tint or "1,1,1,1"}
+    return go(name, [c], pos=pos, rot=rot, scale=scale if isinstance(scale, str) else f"{scale},{scale},{scale}")
+
+
+def prop(name, x, y, yaw, block, children):
+    """A prop at (x, y) on the floor, yawed; block = (along, across) footprint of its invisible wall."""
+    wall = {"__type": "SpaceBox.InteriorBox", "__guid": g(name + "/b"), "__enabled": True, "Kind": "Wall",
+            "Size": f"{block[0]},{block[1]},60", "DrawGreybox": False}
+    return go(name, [wall], children, pos=f"{x:.1f},{y:.1f},{FLOOR}", rot=yaw_rot(yaw))
+
+
+def blocker(name, x, y, yaw, size, children=()):
+    """An invisible InteriorBox wall at (x, y) in its parent's frame, size = (along, across) before any scale."""
+    return go(name, [{"__type": "SpaceBox.InteriorBox", "__guid": g(name + "/b"), "__enabled": True, "Kind": "Wall",
+                      "Size": f"{size[0]},{size[1]},60", "DrawGreybox": False}], children,
+              pos=f"{x:.4f},{y:.4f},0", rot=yaw_rot(yaw))
+
+
+def bench(name, x, y, yaw, seats_u, plants):
+    """A bench (the user's design): two straight seats back to back, facing out to the shops on either side, with
+    planters at the ends. The parent is yawed along the walkway, so children sit in the spoke frame (u along, v across).
+    seats_u: where along the bench the seat pair is centred; plants: (u, v, yaw, big) per planter."""
+    seat = FUR + "sm_prop_straightseat_02.vmdl"   # 29 deep (its back at x 0, facing +X) by 161 long, 40 tall
+    kids = [model(f"{name} Seat L", seat, pos=f"{seats_u:.4f},31.728,0", rot=yaw_rot(90)),
+            model(f"{name} Seat R", seat, pos=f"{seats_u:.4f},-32.323,0", rot=yaw_rot(-90)),
+            # one block over both seats and the gap between their backs
+            blocker(f"{name} Seats Block", seats_u, -0.3, 0, (162, 124))]
+    for i, (pu, pv, pyaw, big) in enumerate(plants):
+        vase, scale, size = (("sm_prop_plant_vase_02", 1.6, (88, 37)) if big else ("sm_prop_plant_vase_01", 1.9, (36, 36)))
+        pn = f"{name} Plant {i}"
+        blk = blocker(pn, pu, pv, pyaw, size)            # blocker carries the scale, so its box scales with the pot
+        blk["Scale"] = f"{scale},{scale},{scale}"
+        blk["Children"] = [model(f"{pn} Pot", FUR + vase + ".vmdl")]
+        kids.append(blk)
+    return go(name, children=kids, pos=f"{x:.4f},{y:.4f},{FLOOR}", rot=yaw_rot(yaw))
+
+
+def lamp(name, x, y, yaw=0, head=0):
+    """A pillar lamp post (sunk 39 below its origin) with a warm light at the top. head: the post's yaw within the
+    lamp (its lamp head is off-centre, so this picks the way it leans)."""
+    light = go(f"{name} Light", [{"__type": "Sandbox.PointLight", "__guid": g(name + "/l"), "__enabled": True,
+                                  "LightColor": "1,0.8,0.55,1", "Radius": 520, "Attenuation": 1.2, "Shadows": False}],
+               pos="0,0,215")
+    c, s_ = math.cos(math.radians(head)), math.sin(math.radians(head))
+    ox, oy = 2 * c + 1 * s_, 2 * s_ - 1 * c                 # the model's centring offset (2, -1), turned with it
+    return prop(name, x, y, yaw, (50, 50), [model(f"{name} Post", FUR + "sm_prop_pillar_detail_01.vmdl",
+                                                  pos=f"{ox:.3f},{oy:.3f},39", rot=yaw_rot(head)), light])
+
+
+def bin_(name, x, y):
+    return prop(name, x, y, 0, (24, 24), [model(f"{name} Can", FUR + "sm_prop_barrel_01.vmdl", scale=1.5)])
+
+
+def planter(name, x, y, yaw, big=True):
+    if big:
+        return prop(name, x, y, yaw, (120, 55), [model(f"{name} Pot", FUR + "sm_prop_plant_vase_02.vmdl", scale=1.35)])
+    return prop(name, x, y, yaw, (50, 50), [model(f"{name} Pot", FUR + "sm_prop_plant_vase_01.vmdl", scale=1.4)])
+
+
+def kiosk(name, x, y, yaw, ad):
+    """An ad stand: a dark plinth with a SynCola poster leaning back on top. yaw = the way the poster's top points
+    (towards the wall behind it), so it reads upright to someone in the walkway."""
+    return prop(name, x, y, yaw, (40, 150), [
+        model(f"{name} Plinth", "models/dev/box.vmdl", pos="0,0,30", scale="0.6,2.8,1.2", tint="0.12,0.13,0.16,1"),  # box is 50 a side
+        # poster model: text top = its -X, so yaw it 180 within the stand; pitch tips its top edge up
+        model(f"{name} Poster", FUR + f"sm_prop_detail_syncola_0{ad}.vmdl", pos="0,0,64", rot=quat(180, 35), scale=2.6),
+    ])
+
+
+dressing = []
+for theta, dock in DOCKS.items():
+    n = dock.split()[-1]
+    # walkway centre line (the user's layout, made in the Dock 1 hallway): lamp, bin, bench, bench, bin, lamp.
+    # Positions are (u along the arm from the middle, v across it) in the spoke frame.
+    dressing.append(lamp(f"Plaza Lamp {n}-0", *polar(theta, 555.396, 0), theta, head=180))
+    dressing.append(lamp(f"Plaza Lamp {n}-1", *polar(theta, 2118.077, 0), theta, head=0))
+    dressing.append(bin_(f"Plaza Bin {n}-0", *polar(theta, 727.020, -1.367)))
+    dressing.append(bin_(f"Plaza Bin {n}-1", *polar(theta, 1962.263, 10.339)))
+    dressing.append(bench(f"Plaza Bench {n}-0", *polar(theta, 1047.211, 0), theta, 42.378,
+                          [(309.938, 0, -90, True), (-109.169, 0, 90, False)]))
+    dressing.append(bench(f"Plaza Bench {n}-1", *polar(theta, 1695.543, 0), theta, -35.099,
+                          [(120.371, -9.076, 90, False)]))
+    # along each wall (v = +-1): planters either side of the shop doorway (800-1100) and further out, an ad kiosk between
+    for side in (1, -1):
+        v = side * (P - 60)
+        dressing.append(planter(f"Plaza Planter {n}{'LR'[side < 0]}-0", *polar(theta, 680, v), theta))
+        dressing.append(planter(f"Plaza Planter {n}{'LR'[side < 0]}-1", *polar(theta, 1220, v), theta, big=False))
+        dressing.append(planter(f"Plaza Planter {n}{'LR'[side < 0]}-2", *polar(theta, 2150, v), theta))
+        dressing.append(kiosk(f"Plaza Ad {n}{'LR'[side < 0]}", *polar(theta, 1700, side * (P - 40)), theta + side * 90,
+                              1 + (side < 0)))
+# the middle square: a planter in each corner, leaving the PLAZA label and the spawn clear
+for i, a in enumerate((45, 135, 225, 315)):
+    dressing.append(planter(f"Plaza Planter Centre {i}", *polar(a, 600, 0), a + 90))
+kids.append(go("Plaza Dressing", children=dressing))
+
 interior = go("Interior", [{"__type": "SpaceBox.ShipInterior", "__guid": g("interior/si"), "__enabled": True,
                             "SpawnPoint": {"_type": "gameobject", "go": g("Plaza Spawn")}, "FloorHeight": FLOOR,
                             "ShowGreybox": True}], kids)

@@ -44,6 +44,9 @@ PROPS = ["SM_Ship_Station_01", "SM_Ship_Station_02", "SM_Ship_Station_03", "SM_S
 NEBULAS = ["01", "02", "03", "04"]
 # Hand weapons held by characters (attached to the citizen's hold_R hand attachment in CharacterBase).
 WEAPONS = ["SM_Wep_Pistol_01", "SM_Wep_Rifle_01"]
+# Interior furniture / set dressing (the station plaza's mall-style props; placed by Tools/setup_station.py).
+FURNITURE = ["SM_Prop_CornerSeat_01", "SM_Prop_Pillar_Detail_01", "SM_Prop_Barrel_01", "SM_Prop_Plant_Vase_01",
+             "SM_Prop_Plant_Vase_02", "SM_Prop_Detail_SynCola_01", "SM_Prop_Detail_SynCola_02"]
 # Effect meshes (from FBX/FX_Meshes). Weapons scale these to size in code.
 FX = ["SM_MissleBody"]
 
@@ -216,5 +219,6 @@ for m in ASTEROIDS: import_model(m, "asteroids")
 for m in PROPS: import_model(m, "props")
 for m in FX: import_model(m, "fx", "FBX/FX_Meshes")
 for m in WEAPONS: import_model(m, "weapons")
+for m in FURNITURE: import_model(m, "furniture")
 
 print(f"Imported {len(SHIPS)} ships, {len(ASTEROIDS)} asteroids, {len(PROPS)} props, {len(NEBULAS)} nebulas, {len(FX)} fx, {len(WEAPONS)} weapons")
