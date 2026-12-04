@@ -37,16 +37,23 @@ public class Airlock : Interactable
 	{
 		if ( character?.IsEva == true ) return Ship?.IsStatic == true ? "Enter station" : "Enter ship";
 		if ( DockedStation is not null ) return "Disembark";
-		if ( ShipInMyDock( character ) is Ship s ) return s == character?.Player?.HomeShip ? "Board your ship" : $"Board the unclaimed {s.DisplayName}";
+		if ( ShipInMyDock( character ) is Ship s )
+			return s == character?.Player?.HomeShip ? "Board your ship"
+				: ShipOrder.For( s, character ) is not null ? $"Board your new {s.DisplayName}"
+				: $"Board the unclaimed {s.DisplayName}";
 		return "Spacewalk";
 	}
 
-	/// <summary>This is a station dock's airlock and there's a ship parked in the dock the character may walk aboard: their
-	/// home ship, or (while they have none) an <see cref="UnclaimedShip"/>. Null if neither.</summary>
+	/// <summary>This is a station dock's airlock and there's a ship parked in the dock the character may walk aboard: one they
+	/// bought (<see cref="ShipOrder"/>), their home ship, or (while they have none) an <see cref="UnclaimedShip"/>. Null if none.</summary>
 	public Ship ShipInMyDock( PlayerCharacter character )
 	{
-		if ( HomeShipInMyDock( character ) ) return character.Player.HomeShip;
-		if ( character?.Player is not PlayerPilot p || p.HomeShip.IsValid() || GetComponentInParent<DockZone>() is not DockZone dock ) return null;
+		if ( GetComponentInParent<DockZone>() is not DockZone dock || character?.Player is not PlayerPilot p ) return null;
+		// A ship you bought, waiting in this dock, comes first; then your own ship.
+		if ( Scene.GetAllComponents<ShipOrder>().Select( o => o.Ship ).FirstOrDefault( s => ShipOrder.For( s, character ) is not null && dock.Contains( s.WorldPosition ) ) is Ship bought )
+			return bought;
+		if ( HomeShipInMyDock( character ) ) return p.HomeShip;
+		if ( p.HomeShip.IsValid() ) return null;
 		return Scene.GetAllComponents<UnclaimedShip>().Select( u => u.GetComponent<Ship>() )
 			.FirstOrDefault( s => UnclaimedShip.Is( s ) && dock.Contains( s.WorldPosition ) );
 	}
@@ -74,6 +81,7 @@ public class Airlock : Interactable
 		if ( !ship.IsValid() ) return false;
 		if ( ship.IsStatic ) return true;   // stations
 		if ( character?.Player.IsValid() == true && character.Player.HomeShip == ship ) return true;
+		if ( ShipOrder.For( ship, character ) is not null ) return true;
 		if ( character?.Player.IsValid() == true && !character.Player.HomeShip.IsValid() && UnclaimedShip.Is( ship ) ) return true;
 		return ship.GetComponent<Boardable>() is Boardable b && b.CanBoard;
 	}

@@ -149,11 +149,109 @@ public class QuestLog : Component
 
 	int _seen;
 
+	// ───────────────────────────── Personal quests and tracking ─────────────────────────────
+	// Everything the player is doing, for the quest log panel (Tab → QUESTS), the tracker and the marker: the board contract
+	// plus a "board your new ship" quest per ship waiting for them (ShipOrder). Built on the owner's machine each frame from
+	// the synced state; which one is tracked is the owner's own choice and isn't networked.
+
+	/// <summary>Active quests, newest last. Owner side.</summary>
+	public List<PersonalQuest> ActiveQuests { get; } = new();
+
+	/// <summary>Key of the tracked quest (the one the tracker and the marker follow), or null.</summary>
+	public string TrackedKey { get; private set; }
+
+	public PersonalQuest Tracked => ActiveQuests.FirstOrDefault( q => q.Key == TrackedKey );
+
+	/// <summary>Make <paramref name="key"/> the tracked quest (null = track nothing).</summary>
+	public void Track( string key )
+	{
+		if ( TrackedKey == key ) return;
+		TrackedKey = key;
+		Version++;
+	}
+
+	readonly HashSet<string> _keys = new();
+	int _sig;
+	bool _untracked;
+
+	/// <summary>Stop tracking anything (until a new quest comes in).</summary>
+	public void Untrack() { Track( null ); _untracked = true; }
+
+	void RebuildActive()
+	{
+		ActiveQuests.Clear();
+		if ( Current is QuestListing q ) ActiveQuests.Add( BoardQuest( q ) );
+		foreach ( var order in ShipOrder.All( Scene, Network.OwnerId ) ) ActiveQuests.Add( ShipQuest( order ) );
+		int sig = ActiveQuests.Aggregate( 17, ( h, a ) => HashCode.Combine( h, a.Key, a.Step, string.Join( "|", a.Status ) ) );
+		if ( sig != _sig ) { _sig = sig; Version++; }
+
+		// A new quest gets tracked; if the tracked one ends, fall back to the newest one left.
+		bool changed = ActiveQuests.Count != _keys.Count || ActiveQuests.Any( a => !_keys.Contains( a.Key ) );
+		if ( !changed ) return;
+		var fresh = ActiveQuests.LastOrDefault( a => !_keys.Contains( a.Key ) );
+		_keys.Clear();
+		foreach ( var a in ActiveQuests ) _keys.Add( a.Key );
+		Version++;
+		if ( fresh is not null ) { _untracked = false; Track( fresh.Key ); }
+		else if ( Tracked is null && !_untracked ) Track( ActiveQuests.LastOrDefault()?.Key );
+	}
+
+	PersonalQuest BoardQuest( QuestListing q )
+	{
+		var house = House;
+		var status = new List<string>();
+		if ( house.IsValid() ) status.Add( house.DisplayName );
+		if ( q.Kind == QuestKind.LocalGang && Total > 0 ) status.Add( $"Gang members left: {Remaining} / {Total}" );
+		return new PersonalQuest
+		{
+			Key = $"board:{q.Kind}",
+			Giver = "MISSION BROKER",
+			Title = q.Title,
+			Summary = q.Summary,
+			Description = q.Description,
+			Objectives = q.Objectives,
+			Step = Total > 0 && Remaining < Total ? 1 : 0,
+			Location = q.Location,
+			Reward = $"{q.Payout:N0} CR",
+			Status = status.ToArray(),
+			Pips = q.Kind == QuestKind.LocalGang && Total > 0 ? (Remaining, Total) : null,
+			Target = () => House is StationHouse h && h.IsValid() && h.Ship.IsValid() ? h.Ship.WorldTransform.PointToWorld( h.Center ) : null,
+			Arrived = me => House is StationHouse h && h.IsValid() && me.Ship == h.Ship && !me.IsEva && h.Contains( new Vector2( me.LocalPosition.x, me.LocalPosition.y ) ),
+		};
+	}
+
+	static PersonalQuest ShipQuest( ShipOrder order )
+	{
+		var ship = order.Ship;
+		var name = ship.DisplayName;
+		var tradeIn = order.TradeIn?.GetComponent<Ship>();
+		var me = PlayerCharacter.Local;
+		bool atDock = me.IsValid() && !me.IsEva && DockZone.Find( order.Scene, me.WorldPosition ) is DockZone d && d.Contains( ship.WorldPosition );
+		return new PersonalQuest
+		{
+			Key = $"ship:{order.GameObject.Id}",
+			Giver = "SHIPYARD",
+			Title = $"Board Your New {name}",
+			Summary = $"Your {name} is waiting at {order.Where}.",
+			Description = $"The shipyard parked your new {name} on a pad at {order.Where} of {order.StationName}, fuelled and fitted. "
+				+ "Walk down to the dock and use its airlock to go aboard - the moment you step on, it's yours."
+				+ (tradeIn.IsValid() ? $" Your {tradeIn.DisplayName} goes back to the shipyard then, with whatever's fitted to it - unfit anything you want to keep." : ""),
+			Objectives = new[] { $"Go to {order.Where}", $"Board your {name} through the dock airlock" },
+			Step = atDock ? 1 : 0,
+			Location = $"{order.Where} · {order.StationName}",
+			Reward = "New ship",
+			Status = new[] { $"Parked at {order.Where}" },
+			Target = () => order.IsValid() && order.Ship.IsValid() ? order.Ship.WorldPosition : null,
+			Arrived = c => c.Ship == order.Ship,
+		};
+	}
+
 	protected override void OnUpdate()
 	{
 		// Everyone: the HUD watches Version, so bump it when the host's synced state changes.
 		int seen = HashCode.Combine( CurrentIndex, HouseId, SyncedTotal, SyncedRemaining, Completed );
 		if ( seen != _seen ) { _seen = seen; Version++; }
+		if ( !IsProxy ) RebuildActive();
 
 		if ( !Net.IsAuthority || Current is null ) return;
 		if ( Current.Kind != QuestKind.LocalGang ) return;

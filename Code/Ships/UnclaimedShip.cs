@@ -41,8 +41,8 @@ public class UnclaimedShip : Component
 		}
 	}
 
-	/// <summary>The test loadout. Runs before the ship's OnStart, which fits the hardpoints and fills the tank.</summary>
-	static void Fit( Ship ship )
+	/// <summary>The test loadout (also what a bought ship comes with). Runs before the ship's OnStart, which fits the hardpoints and fills the tank.</summary>
+	public static void Fit( Ship ship )
 	{
 		var laser = Items.Get( "items/pulse_laser.item" );
 		var miner = Items.Get( "items/mining_laser.item" );

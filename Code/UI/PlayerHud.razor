@@ -298,23 +298,194 @@
 			</div>
 		}
 
-		@if ( Quests?.Current is QuestListing aq )
+		@if ( Inv.IsOpen && !QuestLogOpen )
+		{
+			<div class="quests-btn" onclick=@(() => OpenQuestLog())>
+				QUESTS
+				@if ( Quests?.ActiveQuests.Count > 0 ) { <div class="qbn-count">@Quests.ActiveQuests.Count</div> }
+			</div>
+		}
+
+		@if ( QuestLogOpen && Quests is QuestLog log )
+		{
+			<div class="quest-backdrop" onmousedown=@(() => CloseQuestLog()) onmouseover=@(() => BuildMode.MouseOverUi = true) onmouseout=@(() => BuildMode.MouseOverUi = false)>
+				<div class="quest-board" onmousedown=@((PanelEvent e) => e.StopPropagation())>
+					<div class="qb-head">
+						<div class="qb-title-wrap">
+							<div class="qb-kicker">PERSONAL · @log.ActiveQuests.Count ACTIVE</div>
+							<div class="qb-title">QUESTS</div>
+						</div>
+						<div class="qb-close" onclick=@(() => CloseQuestLog())>✕</div>
+					</div>
+					<div class="qb-body">
+						<div class="qb-list">
+							@foreach ( var q in log.ActiveQuests )
+							{
+								var qq = q;
+								<div class="qb-card @(SelectedKey == qq.Key ? "selected" : "") @(log.TrackedKey == qq.Key ? "active" : "")" onclick=@(() => SelectedKey = qq.Key)>
+									<div class="qb-card-top">
+										<div class="qb-card-title">@qq.Title</div>
+										@if ( qq.Reward is string r ) { <div class="qb-card-pay">@r</div> }
+									</div>
+									<div class="qb-card-sum">@qq.Summary</div>
+									<div class="qb-card-tags">
+										<div class="qb-tag">@qq.Giver</div>
+										@if ( log.TrackedKey == qq.Key ) { <div class="qb-tag on">TRACKING</div> }
+									</div>
+								</div>
+							}
+							@if ( log.ActiveQuests.Count == 0 )
+							{
+								<div class="qb-none">No active quests. The mission broker and the shipyard hand them out.</div>
+							}
+						</div>
+						<div class="qb-detail">
+							@if ( log.ActiveQuests.FirstOrDefault( x => x.Key == SelectedKey ) is PersonalQuest sel )
+							{
+								<div class="qb-d-title">@sel.Title</div>
+								<div class="qb-card-tags">
+									<div class="qb-tag">@sel.Giver</div>
+									<div class="qb-tag">@sel.Location</div>
+								</div>
+								<div class="qb-d-desc">@sel.Description</div>
+								<div class="qb-d-label">OBJECTIVES</div>
+								@for ( int i = 0; i < sel.Objectives.Length; i++ )
+								{
+									<div class="qb-d-obj @(i < sel.Step ? "done" : i == sel.Step ? "now" : "")">@(i < sel.Step ? "✓" : "▸") @sel.Objectives[i]</div>
+								}
+								@if ( sel.Status.Length > 0 )
+								{
+									<div class="qb-d-label">PROGRESS</div>
+									@foreach ( var line in sel.Status ) { <div class="qb-d-obj">@line</div> }
+								}
+								<div class="qb-spacer"></div>
+								<div class="qb-foot">
+									<div class="qb-pay">
+										<div class="qb-d-label">REWARD</div>
+										<div class="qb-pay-amt">@(sel.Reward ?? "-")</div>
+									</div>
+									@if ( log.TrackedKey == sel.Key )
+									{
+										<div class="qb-btn abandon" onclick=@(() => log.Untrack())>STOP TRACKING</div>
+									}
+									else
+									{
+										<div class="qb-btn accept" onclick=@(() => log.Track( sel.Key ))>MAKE TRACKABLE</div>
+									}
+								</div>
+							}
+							else
+							{
+								<div class="qb-empty">
+									<div class="qb-empty-icon">◎</div>
+									<div>Select a quest to see the details</div>
+								</div>
+							}
+						</div>
+					</div>
+				</div>
+			</div>
+		}
+
+		@if ( Character?.OpenShipyard is ShipyardTrader yard )
+		{
+			var stock = ShipyardTrader.Stock( PlayerPilot.Local ).ToList();
+			var owned = ShipyardTrader.OwnedShip( PlayerPilot.Local );
+			int tradeIn = ShipyardTrader.TradeInFor( PlayerPilot.Local );
+			<div class="quest-backdrop" onmousedown=@(() => CloseShipyard()) onmouseover=@(() => BuildMode.MouseOverUi = true) onmouseout=@(() => BuildMode.MouseOverUi = false)>
+				<div class="quest-board" onmousedown=@((PanelEvent e) => e.StopPropagation())>
+					<div class="qb-head">
+						<div class="qb-title-wrap">
+							<div class="qb-kicker">SHIP DEALER · @(yard.Station?.DisplayName ?? "Station")</div>
+							<div class="qb-title">SHIPYARD</div>
+						</div>
+						<div class="qb-credits">@Inv.Credits.ToString( "N0" ) CR</div>
+						<div class="qb-close" onclick=@(() => CloseShipyard())>✕</div>
+					</div>
+					<div class="qb-body">
+						<div class="qb-list">
+							@foreach ( var l in stock )
+							{
+								var ll = l;
+								<div class="qb-card @(SelectedShip == ll.Index ? "selected" : "") @(owned?.DisplayName == ll.Ship.DisplayName ? "active" : "")" onclick=@(() => SelectedShip = ll.Index)>
+									<div class="qb-card-top">
+										<div class="qb-card-title">@ll.Ship.DisplayName</div>
+										<div class="qb-card-pay">@ll.Price.ToString( "N0" ) CR</div>
+									</div>
+									<div class="qb-card-sum">@ll.Ship.Description</div>
+									@if ( owned?.DisplayName == ll.Ship.DisplayName ) { <div class="qb-card-tags"><div class="qb-tag on">YOUR SHIP</div></div> }
+								</div>
+							}
+							@if ( stock.Count == 0 ) { <div class="qb-none">Nothing for sale right now.</div> }
+						</div>
+						<div class="qb-detail">
+							@if ( stock.FirstOrDefault( x => x.Index == SelectedShip ) is ShipyardTrader.Listing sl )
+							{
+								var why = yard.WhyNot( PlayerPilot.Local, sl );
+								int cost = Math.Max( 0, sl.Price - tradeIn );
+								<div class="qb-d-title">@sl.Ship.DisplayName</div>
+								<div class="qb-d-desc">@sl.Ship.Description</div>
+								<div class="qb-d-label">SPECS</div>
+								<div class="sy-stats">
+									<div class="sy-stat"><div class="sy-k">HULL</div><div class="sy-v">@sl.Ship.MaxHull.CeilToInt()</div></div>
+									<div class="sy-stat"><div class="sy-k">ARMOR</div><div class="sy-v">@sl.Ship.Armor.CeilToInt()</div></div>
+									<div class="sy-stat"><div class="sy-k">SHIELD</div><div class="sy-v">@sl.Ship.MaxShield.CeilToInt()</div></div>
+									<div class="sy-stat"><div class="sy-k">TOP SPEED</div><div class="sy-v">@((sl.Ship.MaxSpeed * 0.0254f).CeilToInt()) m/s</div></div>
+									<div class="sy-stat"><div class="sy-k">HARDPOINTS</div><div class="sy-v">@sl.Hardpoints</div></div>
+									<div class="sy-stat"><div class="sy-k">FUEL</div><div class="sy-v">@sl.FuelCapacity</div></div>
+								</div>
+								<div class="qb-d-obj dim">Comes fuelled, with pulse lasers and a mining laser fitted. Parked at a free dock pad on this station.</div>
+								@if ( owned is not null )
+								{
+									<div class="qb-d-obj dim">@(tradeIn > 0 ? $"Your {owned.DisplayName} is traded in for {tradeIn:N0} CR when you board the new ship, with whatever's fitted to it - unfit anything you want to keep." : $"Your {owned.DisplayName} is a free dock ship: it's worth nothing and goes back up for grabs when you board the new one.")</div>
+								}
+								<div class="qb-spacer"></div>
+								<div class="qb-foot">
+									<div class="qb-pay">
+										<div class="qb-d-label">@(tradeIn > 0 ? $"PRICE {sl.Price:N0} - TRADE-IN {tradeIn:N0}" : "PRICE")</div>
+										<div class="qb-pay-amt">@cost.ToString( "N0" ) CR</div>
+									</div>
+									@if ( why is not null )
+									{
+										<div class="qb-btn disabled">@why.ToUpper()</div>
+									}
+									else
+									{
+										<div class="qb-btn accept" onclick=@(() => BuyShip( yard, sl ))>BUY</div>
+									}
+								</div>
+							}
+							else
+							{
+								<div class="qb-empty">
+									<div class="qb-empty-icon">◎</div>
+									<div>Select a ship to see its specs</div>
+								</div>
+							}
+						</div>
+					</div>
+				</div>
+			</div>
+		}
+
+		@if ( Quests?.Tracked is PersonalQuest tq && !QuestLogOpen )
 		{
 			<div class="quest-tracker">
-				<div class="qt-kicker">QUEST</div>
-				<div class="qt-title">@aq.Title</div>
-				@if ( Quests.House is StationHouse th )
+				<div class="qt-kicker">TRACKING · @tq.Giver</div>
+				<div class="qt-title">@tq.Title</div>
+				@if ( tq.Step < tq.Objectives.Length ) { <div class="qt-line">▸ @tq.Objectives[tq.Step]</div> }
+				@foreach ( var line in tq.Status ) { <div class="qt-line dim">@line</div> }
+				@if ( tq.Pips is (int left, int total) )
 				{
-					<div class="qt-line">@th.DisplayName</div>
-					<div class="qt-line">Gang members left: <span class="qt-num">@Quests.Remaining / @Quests.Total</span></div>
 					<div class="qt-pips">
-						@for ( int i = 0; i < Quests.Total; i++ )
+						@for ( int i = 0; i < total; i++ )
 						{
-							<div class="qt-pip @(i < Quests.Remaining ? "alive" : "dead")"></div>
+							<div class="qt-pip @(i < left ? "alive" : "dead")"></div>
 						}
 					</div>
 				}
-				<div class="qt-pay">Reward @aq.Payout.ToString( "N0" ) CR</div>
+				@if ( tq.Reward is string rw ) { <div class="qt-pay">Reward @rw</div> }
+				@if ( Quests.ActiveQuests.Count > 1 ) { <div class="qt-more">+@(Quests.ActiveQuests.Count - 1) more · Tab → QUESTS</div> }
 			</div>
 		}
 
@@ -443,29 +614,60 @@
 	QuestLog Quests => QuestLog.Local;
 	QuestListing SelectedQuest;
 
+	// ── Quest log panel (Tab → QUESTS) and the shipyard.
+
+	/// <summary>The personal quest log panel is open (only alongside the inventory).</summary>
+	public bool QuestLogOpen { get; private set; }
+	string SelectedKey;
+
+	public void OpenQuestLog()
+	{
+		QuestLogOpen = true;
+		if ( Quests?.ActiveQuests.All( q => q.Key != SelectedKey ) == true ) SelectedKey = Quests.TrackedKey ?? Quests.ActiveQuests.FirstOrDefault()?.Key;
+	}
+
+	void CloseQuestLog()
+	{
+		QuestLogOpen = false;
+		BuildMode.MouseOverUi = false;
+	}
+
+	int SelectedShip = -1;
+
+	void CloseShipyard()
+	{
+		if ( Character is PlayerCharacter c ) c.OpenShipyard = null;
+		BuildMode.MouseOverUi = false;
+	}
+
+	void BuyShip( ShipyardTrader yard, ShipyardTrader.Listing listing )
+	{
+		yard.Buy( Character, listing );
+		CloseShipyard();   // the new quest (and its marker) takes it from here
+	}
+
 	void CloseBoard()
 	{
 		if ( Character is PlayerCharacter c ) c.OpenQuestBoard = null;
 		BuildMode.MouseOverUi = false;
 	}
 
-	/// <summary>World position of the active quest's target (the gang's house), or null.</summary>
-	Vector3? QuestTarget => Quests?.House is StationHouse h && h.IsValid() && h.Ship.IsValid() ? h.Ship.WorldTransform.PointToWorld( h.Center ) : null;
+	/// <summary>World position of the tracked quest's target (the gang's house, your new ship, ...), or null.</summary>
+	Vector3? QuestTarget => Quests?.Tracked?.Target?.Invoke();
 
 	Vector2? MarkerPos;
 	bool MarkerClamped;
 	float MarkerAngle;
 	string MarkerDistance;
 
-	/// <summary>Place the target marker: over the house when it's on screen, else pinned to the screen edge pointing at it.
-	/// Hidden once you're inside the house.</summary>
+	/// <summary>Place the target marker: over the tracked quest's target when it's on screen, else pinned to the screen edge
+	/// pointing at it. Hidden once you're there (inside the house, aboard the ship).</summary>
 	void UpdateMarker()
 	{
 		MarkerPos = null;
 		var cam = Scene.Camera;
 		if ( QuestTarget is not Vector3 world || !cam.IsValid() || Character is not PlayerCharacter me ) return;
-		var house = Quests.House;
-		if ( me.Ship == house.Ship && !me.IsEva && house.Contains( new Vector2( me.LocalPosition.x, me.LocalPosition.y ) ) ) return;
+		if ( QuestLogOpen || Quests.Tracked?.Arrived?.Invoke( me ) == true ) return;
 
 		var screen = Screen.Size;
 		var px = cam.PointToScreenPixels( world );
@@ -492,6 +694,8 @@
 
 	protected override void OnUpdate()
 	{
+		if ( QuestLogOpen && (Inv?.IsOpen != true || PlayerPilot.Local?.IsDead == true) ) CloseQuestLog();
+		if ( QuestLogOpen && Input.EscapePressed ) { Input.EscapePressed = false; CloseQuestLog(); }
 		UpdateMarker();
 		// Closing the inventory (or the ship panel going away) drops whatever was held back where it was.
 		if ( Held is not null && (Inv?.IsOpen != true || (Held.Kind is SlotKind.Weapon or SlotKind.Fuel && ShipSlots is null) || (Held.Kind == SlotKind.Cargo && Cargo is null)) ) Held = null;
@@ -515,6 +719,7 @@
 		hash = HashCode.Combine( hash, Cargo, Cargo?.Version, FightingCaptain, FightingCaptain?.Health.CeilToInt() );
 		hash = HashCode.Combine( hash, Wanted.Local?.IsWanted, Wanted.Local?.WantedFor.CeilToInt() );
 		hash = HashCode.Combine( hash, Character?.OpenQuestBoard, SelectedQuest, Quests?.Version, Quests?.Remaining, MarkerPos?.x.FloorToInt(), MarkerPos?.y.FloorToInt(), MarkerDistance );
+		hash = HashCode.Combine( hash, QuestLogOpen, SelectedKey, Quests?.TrackedKey, Character?.OpenShipyard, SelectedShip, ShipyardTrader.OwnedShip( PlayerPilot.Local ) );
 		if ( DraggedItem is not null || (Inv?.IsOpen == true && Hovered is not null) ) hash = HashCode.Combine( hash, Mouse.Position );
 		return hash;
 	}

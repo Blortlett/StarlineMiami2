@@ -16,7 +16,8 @@ The model is raised so the flight plane (z 0) runs through the ring band: ships 
 floor (z -400). The hull collider is built from pieces (hub cylinder, spoke boxes, ring segments) with a gap at each
 dock's mouth, so ships can fly in but not through the ring anywhere else.
 
-Station-local axes: +X forward, +Y left; angles are yaw, counter-clockwise from +X. The trader sells; the mission broker hands out quests.
+Station-local axes: +X forward, +Y left; angles are yaw, counter-clockwise from +X. The trader buys your goods; the mission broker
+hands out quests; the ship dealer sells ships.
 
 Usage (editor open):  python Tools/setup_station.py
 """
@@ -442,6 +443,20 @@ kids += [
         {"__type": "Sandbox.SkinnedModelRenderer", "__guid": g("missions/m"), "__enabled": True,
          "Model": "models/citizen/citizen.vmdl", "BodyGroups": 18446744073709551615, "RenderType": "On", "Tint": "0.85,0.6,0.55,1"},
     ], pos=f"{tx:.1f},{ty:.1f},{FLOOR}", rot=yaw_rot(mq + 180)),
+]
+
+# ── Ship dealer: the same counter set-up in the Shipyard room's far corner. E opens the shipyard; bought ships park
+# on a free dock pad.
+sq = 135
+cx, cy = polar(sq, 1975, 0)
+tx, ty = polar(sq, 2045, 0)
+kids += [
+    ibox("Shipyard Counter", "Wall", cx, cy, sq, 30, 320, 60),
+    go("Ship Dealer", [
+        {"__type": "SpaceBox.ShipyardTrader", "__guid": g("shipyard/t"), "__enabled": True, "Prompt": "Shipyard", "Range": 150},
+        {"__type": "Sandbox.SkinnedModelRenderer", "__guid": g("shipyard/m"), "__enabled": True,
+         "Model": "models/citizen/citizen.vmdl", "BodyGroups": 18446744073709551615, "RenderType": "On", "Tint": "0.55,0.75,0.9,1"},
+    ], pos=f"{tx:.1f},{ty:.1f},{FLOOR}", rot=yaw_rot(sq + 180)),
 ]
 
 # ── Plaza dressing: a mall-style walkway down the middle of each arm (lamp, bench, lamp, bench, lamp) with bins by the

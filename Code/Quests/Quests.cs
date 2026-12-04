@@ -42,3 +42,32 @@ public static class QuestCatalog
 			"Off-station", "Hard", 3000, false ),
 	};
 }
+
+/// <summary>
+/// One of the player's active quests, as the quest log panel, the tracker and the target marker see it. Built each frame by
+/// <see cref="QuestLog.Active"/> from what the quest really is (a board contract, a ship waiting at a dock, ...).
+/// </summary>
+public sealed class PersonalQuest
+{
+	/// <summary>Stable id while the quest lasts, e.g. "board:LocalGang" or "ship:&lt;guid&gt;" (what tracking remembers).</summary>
+	public string Key { get; init; }
+	/// <summary>Who gave it, e.g. "MISSION BROKER" or "SHIPYARD".</summary>
+	public string Giver { get; init; }
+	public string Title { get; init; }
+	public string Summary { get; init; }
+	public string Description { get; init; }
+	public string[] Objectives { get; init; } = System.Array.Empty<string>();
+	/// <summary>Index of the objective you're on (earlier ones show as done).</summary>
+	public int Step { get; init; }
+	public string Location { get; init; }
+	/// <summary>"1,000 CR", or null for none.</summary>
+	public string Reward { get; init; }
+	/// <summary>Live progress lines for the tracker and the detail panel, e.g. "Gang members left: 2 / 4".</summary>
+	public string[] Status { get; init; } = System.Array.Empty<string>();
+	/// <summary>Gang quest: pips (alive of total), else null.</summary>
+	public (int Left, int Total)? Pips { get; init; }
+	/// <summary>Where the marker points (world), or null for nowhere.</summary>
+	public System.Func<Vector3?> Target { get; init; }
+	/// <summary>True while the marker should hide (you're already there).</summary>
+	public System.Func<PlayerCharacter, bool> Arrived { get; init; }
+}

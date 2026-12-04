@@ -443,6 +443,7 @@ public class PlayerPilot : ShipPilot
 		if ( !ship.IsValid() || ship.IsDead || ship.IsStatic ) return "You can't fly that";
 		var ch = Net.CharacterOf( Scene, who );
 		if ( !ch.IsValid() || ch.IsEva || ch.Ship != ship ) return "You need to be aboard";
+		if ( ship.GetComponent<ShipOrder>() is ShipOrder order && order.Pending ) return order.IsFor( who ) ? "Hold on - the shipyard's finishing the paperwork" : "Locked - this isn't your ship";
 		if ( ship.IsClaimed ) return ship.ClaimedBy == who ? null : "Locked - this isn't your ship";
 		if ( !UnclaimedShip.Is( ship ) ) return "Locked - this isn't your ship";
 		if ( Scene.GetAllComponents<Ship>().Any( s => s != ship && s.IsClaimedBy( who ) && !s.IsDead ) ) return "You already have a ship";
@@ -480,6 +481,74 @@ public class PlayerPilot : ShipPilot
 
 	[Rpc.Owner]
 	void HelmRefused( string why ) => Toast.Warn( why );
+
+	// ───────────────────────────── Shipyard ─────────────────────────────
+
+	/// <summary>
+	/// Host: buy ship prefab <paramref name="index"/> at the <see cref="ShipyardTrader"/> <paramref name="shipyardObject"/>. The
+	/// caller must be standing at it. Price = the ship's <see cref="Ship.Price"/> minus the trade-in for the ship they own now
+	/// (<see cref="ShipyardTrader.TradeInFor"/>). The ship is parked, fuelled and fitted on a free pad of that station's docks
+	/// with a <see cref="ShipOrder"/>, host-owned until they take its helm. One order at a time.
+	/// </summary>
+	[Rpc.Host]
+	public void RequestBuyShip( GameObject shipyardObject, int index )
+	{
+		if ( !Net.CallerOwns( this ) ) return;
+		var who = Net.CallerId;
+		var yard = shipyardObject?.GetComponent<ShipyardTrader>();
+		var prefab = ShipPrefabs.ElementAtOrDefault( index );
+		var listing = prefab.IsValid() && prefab.GetComponent<Ship>() is Ship s && s.Price > 0 ? new ShipyardTrader.Listing( index, prefab, s ) : null;
+		var ch = Net.CharacterOf( Scene, who );
+		var inv = Inventory;
+		if ( !yard.IsValid() || listing is null || inv is null ) return;
+		if ( !ch.IsValid() || ch.IsEva || ch.Ship != yard.Station || Net.Distance2D( ch.WorldPosition, yard.WorldPosition ) > yard.Range * 2f ) { inv.Notify( "Walk up to the shipyard", true ); return; }
+		if ( yard.WhyNot( this, listing ) is string why ) { inv.Notify( why, true ); return; }
+
+		var station = yard.Station;
+		var owned = ShipyardTrader.OwnedShip( this );
+		int tradeIn = ShipyardTrader.TradeInFor( this );
+		int cost = Math.Max( 0, listing.Price - tradeIn );
+		if ( DockZone.FreePad( station, yard.WorldPosition ) is not (DockZone dock, Vector3 pad) ) { inv.Notify( "No free pads", true ); return; }
+
+		var go = prefab.Clone( pad.WithZ( station.WorldPosition.z ), Rotation.FromYaw( dock.WorldRotation.Yaw() ) );
+		go.Name = $"{prefab.Name} (bought, {Rpc.Caller?.DisplayName ?? "Local"})";
+		var ship = go.GetComponent<Ship>();
+		if ( !ship.IsValid() || !go.GetComponentInChildren<ShipInterior>().IsValid() ) { go.Destroy(); inv.Notify( "That ship can't be sold", true ); return; }
+		ship.RespawnAfterDeath = false;
+		UnclaimedShip.Fit( ship );
+		var order = go.Components.Create<ShipOrder>();
+		order.Buyer = who;
+		order.TradeIn = tradeIn > 0 ? owned?.GameObject : null;
+		order.Where = dock.DisplayName;
+		order.StationName = station.DisplayName;
+		if ( Networking.IsActive )
+		{
+			go.NetworkSpawn();
+			go.Network.SetOwnerTransfer( OwnerTransfer.Fixed );   // only the host hands it out
+			go.Network.SetOrphanedMode( NetworkOrphaned.Host );
+		}
+
+		inv.AddCredits( -cost );
+		var paid = tradeIn > 0 ? $"{cost:N0} CR after trading in your {owned.DisplayName}" : $"{cost:N0} CR";
+		inv.Notify( $"Bought a {ship.DisplayName} for {paid} - it's waiting at {dock.DisplayName}" );
+	}
+
+	/// <summary>Owner: the ship we bought is ours now (<see cref="ShipOrder"/>, on boarding it). It becomes the home ship; the
+	/// one we traded in (if we own its object) is removed.</summary>
+	[Rpc.Owner]
+	public void ShipDelivered( GameObject shipObject, GameObject tradeInObject )
+	{
+		var ship = shipObject?.GetComponent<Ship>();
+		if ( !ship.IsValid() ) return;
+		var old = HomeShip;
+		if ( old.IsValid() && old != ship )
+		{
+			old.Destroyed -= OnHomeShipDestroyed;
+			HomeShip = null;
+		}
+		AdoptHomeShip( ship, announce: true );
+		if ( tradeInObject.IsValid() && !tradeInObject.IsProxy ) tradeInObject.Destroy();
+	}
 
 	/// <summary>Let go of the controls and stand up in front of the helm. Cruise control takes over.</summary>
 	public void LeaveHelm()

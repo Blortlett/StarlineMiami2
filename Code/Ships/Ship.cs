@@ -20,6 +20,12 @@ public class Ship : Component
 	[Property, Group( "Identity" )] public string DisplayName { get; set; } = "Ship";
 	[Property, Group( "Identity" ), TextArea] public string Description { get; set; }
 
+	/// <summary>What a shipyard sells it for, in credits (0 = not for sale). Trading it in gets half back.</summary>
+	[Property, Group( "Identity" )] public int Price { get; set; }
+
+	/// <summary>Credits a shipyard gives for this ship as a trade-in.</summary>
+	public int TradeInValue => Price / 2;
+
 	/// <summary>Child object holding the model. Banking/leaning is applied to it, never to the physics root.</summary>
 	[Property, Group( "Identity" )] public GameObject Visual { get; set; }
 
