@@ -14,10 +14,13 @@ public static class ComputerApps
 	/// <summary>A station's mission board, the same as the mission broker's (ship computers: while docked).</summary>
 	public static readonly Info Missions = new( "missions", "Missions", "assignment", 940, 600 );
 
-	public static readonly Info[] All = { Terminal, Chat, Starmap, Missions };
+	/// <summary>A house computer's door locks, on a holographic floor plan of the house (<see cref="HomeSecurityApp"/>).</summary>
+	public static readonly Info HomeSecurity = new( "homesec", "Home Security", "shield", 900, 600 );
+
+	public static readonly Info[] All = { Terminal, Chat, Starmap, Missions, HomeSecurity };
 
 	/// <summary>Programs with one window: opening them again brings that window forward.</summary>
-	public static bool SingleWindow( Info app ) => app == Chat || app == Starmap || app == Missions;
+	public static bool SingleWindow( Info app ) => app == Chat || app == Starmap || app == Missions || app == HomeSecurity;
 
 	public static Info Get( string id ) => All.FirstOrDefault( a => a.Id == id );
 }

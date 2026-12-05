@@ -28,6 +28,7 @@ public sealed class Door : Component
 	[Property] public bool Outer { get; set; }
 
 	internal StationHouse HouseRef;   // found by DoorSystem when it regrids
+	internal int DoorIndex = -1;      // which of HouseRef's doorways this is (StationHouse.Doors)
 
 	internal Vector3 Spot;          // world position of the doorway's middle (DoorSystem reads it when it regrids)
 	public bool Want { get; internal set; }       // someone is in range this tick
@@ -133,8 +134,8 @@ public sealed class DoorSystem : GameObjectSystem
 	/// <summary>Is <paramref name="d"/> shut to <paramref name="c"/> (an outside door of a locked house it isn't let in, and
 	/// it's not already inside)?</summary>
 	bool ShutTo( Door d, CharacterBase c ) =>
-		d.Outer && _locks is not null && d.HouseRef.IsValid() && _locks.IsLocked( d.HouseRef )
-		&& !_locks.Allows( d.HouseRef, c ) && !HouseLocks.IsInside( d.HouseRef, c );
+		d.Outer && _locks is not null && d.HouseRef.IsValid() && _locks.IsDoorLocked( d.HouseRef, d.DoorIndex )
+		&& !_locks.AllowsThrough( d.HouseRef, d.DoorIndex, c ) && !HouseLocks.IsInside( d.HouseRef, c );
 
 	static (int, int) CellOf( Vector3 p ) => ((int)MathF.Floor( p.x / Cell ), (int)MathF.Floor( p.y / Cell ));
 
@@ -146,6 +147,11 @@ public sealed class DoorSystem : GameObjectSystem
 		{
 			d.Spot = d.WorldPosition;     // read here, not on enable: streamed content is enabled before it's moved into place
 			if ( d.Outer && !d.HouseRef.IsValid() ) d.HouseRef = HouseOf( d );
+			if ( d.Outer && d.HouseRef.IsValid() && d.HouseRef.Ship is Ship ship )
+			{
+				var local = ship.WorldTransform.PointToLocal( d.Spot );
+				d.DoorIndex = d.HouseRef.NearestOutsideDoor( new Vector2( local.x, local.y ) );
+			}
 			var c = CellOf( d.Spot );
 			if ( !_grid.TryGetValue( c, out var list ) ) _grid[c] = list = new();
 			list.Add( d );

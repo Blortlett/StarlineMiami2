@@ -108,6 +108,7 @@ ComputerScreen {
 	&.chat { background: linear-gradient(to bottom, #3a2f55, #2a2440); i { color: $magenta; } }
 	&.starmap { background: linear-gradient(to bottom, #1f3a4a, #172a36); i { color: $cyan; } }
 	&.missions { background: linear-gradient(to bottom, #4a3b1f, #362a17); i { color: $yellow; } }
+	&.homesec { background: linear-gradient(to bottom, #12304a, #0b1e33); i { color: #4fc3ff; } }
 
 	&.small { width: 36px; height: 36px; border-radius: 10px; i { font-size: 20px; } }
 }

@@ -56,3 +56,23 @@ public partial class PlayerInventory
 	[Rpc.Owner]
 	void ReceiveChat( long time, string name, string text ) => ChatRelay.Receive( new ChatMessage( time, name, text ) );
 }
+
+/// <summary>Home security: a house computer's door locks.</summary>
+public partial class PlayerInventory
+{
+	/// <summary>Lock or unlock outside doorway <paramref name="door"/> of the house <paramref name="computer"/> is in.
+	/// Only the house's owner, standing at its computer.</summary>
+	[Rpc.Host]
+	public void RequestDoorLock( GameObject computer, int door, bool locked )
+	{
+		if ( !Net.CallerOwns( this ) ) return;
+		var pc = computer?.GetComponent<StationComputer>();
+		var house = pc?.House;
+		var locks = HouseLocks.Of( Scene );
+		if ( !pc.IsValid() || !house.IsValid() || locks is null || !house.IsOutsideDoor( door ) ) return;
+		var body = Body;
+		if ( !Near( body, pc ) ) { Notify( "Walk up to the computer", true ); return; }
+		if ( !locks.IsOwnedBy( house, body ) ) { Notify( "Access denied: only the owner can change the locks", true ); return; }
+		locks.SetDoorLock( house, door, locked );
+	}
+}

@@ -35,7 +35,64 @@ public class StationHouse : Component
 	/// <summary>Slum houses: "lived", "looted" or "ruin" (empty elsewhere). Only lived-in houses lock (<see cref="HouseLocks"/>).</summary>
 	[Property] public string State { get; set; }
 
+	/// <summary>Each room's exact span, parallel to <see cref="Rooms"/>: x/y = start/end angle round the station (degrees),
+	/// z/w = inner/outer radius. Rooms are slices of the housing ring; the home security program draws its floor plan
+	/// from these (<see cref="HomeSecurityApp"/>).</summary>
+	[Property] public List<Vector4> RoomBoxes { get; set; } = new();
+
+	/// <summary>What each room is ("den", "sbed", "hall"...; "" if the layout didn't decide), parallel to <see cref="Rooms"/>.</summary>
+	[Property] public List<string> RoomRoles { get; set; } = new();
+
 	public const int Outside = -1;
+
+	/// <summary>Is doorway <paramref name="door"/> in a wall that runs round the ring (the road side, or between rooms one
+	/// behind the other), rather than a wall across it (an alley end)?</summary>
+	public bool IsArcDoor( int door )
+	{
+		if ( door < 0 || door >= Doors.Count || door >= DoorAlong.Count ) return true;
+		float angle = MathF.Atan2( Doors[door].y, Doors[door].x ).RadianToDegree();
+		float diff = MathF.Abs( ((DoorAlong[door] - angle) % 180f + 180f) % 180f - 90f );
+		return diff < 45f;      // along the arc = at right angles to the spoke
+	}
+
+	/// <summary>A doorway's name for people: "Street door", "Alley door", or "Den / Bedroom".</summary>
+	public string DoorName( int door )
+	{
+		if ( IsOutsideDoor( door ) ) return IsArcDoor( door ) ? "Street door" : "Alley door";
+		if ( DoorRooms.Count <= 2 * door + 1 ) return "Door";
+		return $"{RoomName( DoorRooms[2 * door] )} / {RoomName( DoorRooms[2 * door + 1] )}";
+	}
+
+	/// <summary>A room's name for people ("Bedroom"), from its role, else "Room 2".</summary>
+	public string RoomName( int room )
+	{
+		var role = room >= 0 && room < RoomRoles.Count ? RoomRoles[room] ?? "" : "";
+		return role switch
+		{
+			"den" or "living" => "Living room",
+			"sbed" or "bedroom" => "Bedroom",
+			"sbath" or "bathroom" => "Bathroom",
+			"skitchen" or "kitchen" => "Kitchen",
+			"hall" => "Hallway",
+			"studio" => "Studio",
+			"office" => "Office",
+			"" => $"Room {room + 1}",
+			_ => char.ToUpper( role[0] ) + role[1..],
+		};
+	}
+
+	/// <summary>The outside doorway nearest a ship-local point, or -1.</summary>
+	public int NearestOutsideDoor( Vector2 p )
+	{
+		int best = -1; float bestSq = float.MaxValue;
+		for ( int i = 0; i < Doors.Count; i++ )
+		{
+			if ( !IsOutsideDoor( i ) ) continue;
+			float sq = (DoorPoint( i ) - p).LengthSquared;
+			if ( sq < bestSq ) { bestSq = sq; best = i; }
+		}
+		return best;
+	}
 
 	/// <summary>Can this house lock its outside doors (a lived-in slum house)?</summary>
 	public bool Lockable => State == "lived";

@@ -609,7 +609,11 @@ def house_tag(hall, h):
                       "Hall": hall, "Number": h["no"], "Center": v(centre),
                       "Rooms": [v(polar((r[0] + r[1]) / 2, (r[2] + r[3]) / 2, 0)) for r in rooms],
                       "Doors": [v(d) for d in doors], "DoorRooms": links,
-                      "DoorAlong": [round(d[3] % 360, 3) for d in hd], "State": h.get("state", "")}])
+                      "DoorAlong": [round(d[3] % 360, 3) for d in hd], "State": h.get("state", ""),
+                      # Each room's exact span (start/end angle in degrees, inner/outer radius), for the home security
+                      # program's floor plan (Code/UI/Computer/HomeSecurityApp.razor), and what the room is.
+                      "RoomBoxes": [f"{r[0]:.3f},{r[1]:.3f},{r[2]:.1f},{r[3]:.1f}" for r in rooms],
+                      "RoomRoles": [h.get("fixed", {}).get(i, "") or "" for i in range(len(rooms))]}])
 
 
 hall_info = {}
@@ -1448,7 +1452,8 @@ def house_logic(hall, h, kind, at):
     name = f"{hall} H{h['no']} {kind}"
     if kind == "Computer":
         comp = {"__type": "SpaceBox.StationComputer", "__guid": g(name + "/c"), "__enabled": True,
-                "ComputerName": f"Home{h['no']:02d}", "Prompt": "Use computer", "Range": 120}
+                "ComputerName": f"Home{h['no']:02d}", "Prompt": "Use computer", "Range": 120,
+                "Hall": hall, "HouseNumber": h["no"]}
     else:
         comp = {"__type": "SpaceBox.HouseCrate", "__guid": g(name + "/c"), "__enabled": True,
                 "Hall": hall, "House": h["no"], "Range": 110}

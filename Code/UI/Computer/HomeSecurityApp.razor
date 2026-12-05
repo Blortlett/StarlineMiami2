@@ -1,0 +1,403 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits Panel
+
+@* Home Security: a holographic floor plan of the house this computer is in (StationHouse.RoomBoxes), its walls, every
+   doorway, and the people inside. Outside doors are amber while locked and green while open; click one for a panel with
+   a lock switch. Only the owner may flip it (the host checks: PlayerInventory.RequestDoorLock). Doors between rooms have
+   no lock. The plan is the ring slice unrolled flat and turned so the street is at the bottom. *@
+
+<root>
+	<div class="hs-head">
+		<div class="hs-titles">
+			<label class="hs-kicker">@($"HOMESEC v1.2  //  {House?.DisplayName ?? "no house"}")</label>
+			<label class="hs-title">PERIMETER CONTROL</label>
+		</div>
+		<div class="hs-status @StatusClass">
+			<div class="hs-led"></div>
+			<label>@StatusText</label>
+		</div>
+	</div>
+
+	<div class="hs-body">
+		<div class="hs-plan" @ref="PlanPanel" onmousedown=@(() => _sel = -1)>
+			@for ( int i = 0; i < 24; i++ )
+			{
+				<div class="grid-v" style="left: @(i * 4.3478f)%;"></div>
+				<div class="grid-h" style="top: @(i * 4.3478f)%;"></div>
+			}
+			<div class="sweep"></div>
+
+			@if ( _plan is not null )
+			{
+				@foreach ( var r in _plan.Rooms )
+				{
+					<div class="room" style="@RectStyle( r.Rect )">
+						@if ( r.Rect.W > 70 && r.Rect.H > 34 )
+						{
+							<label class="room-name">@r.Name.ToUpper()</label>
+						}
+					</div>
+				}
+				@foreach ( var w in _plan.Walls )
+				{
+					<div class="wall" style="@RectStyle( w )"></div>
+				}
+				@foreach ( var d in _plan.Doors )
+				{
+					@if ( d.Outer )
+					{
+						var locked = DoorLocked( d.Index );
+						<div class="door-hit @(d.Index == _sel ? "sel" : "")" style="@Hit( d.Rect )"
+							onmousedown=@((PanelEvent e) => { e.StopPropagation(); _sel = d.Index; })>
+							<div class="door @(locked ? "locked" : "open") @(Pending( d.Index ) ? "pending" : "")" style="@Bar( d.Rect )"></div>
+							@if ( d.Index == _sel )
+							{
+								<div class="sel-ring"></div>
+							}
+						</div>
+						<label class="door-tag @(locked ? "locked" : "open")" style="@Tag( d )">@(locked ? "LOCKED" : "OPEN")</label>
+					}
+					else
+					{
+						<div class="door inner" style="@RectStyle( d.Rect )"></div>
+					}
+				}
+				@foreach ( var p in People() )
+				{
+					<div class="blip @p.Kind" style="left: @((p.At.x - 5).ToString( "0.#" ))px; top: @((p.At.y - 5).ToString( "0.#" ))px;"></div>
+				}
+				@if ( _plan.Terminal is Vector2 t )
+				{
+					<div class="terminal-mark" style="left: @((t.x - 7).ToString( "0.#" ))px; top: @((t.y - 7).ToString( "0.#" ))px;"></div>
+					<label class="terminal-tag" style="left: @((t.x + 10).ToString( "0.#" ))px; top: @((t.y - 7).ToString( "0.#" ))px;">YOU ARE HERE</label>
+				}
+				<label class="street-tag">▼  STREET  ▼</label>
+			}
+			else
+			{
+				<label class="no-signal">NO FLOOR PLAN ON FILE</label>
+			}
+		</div>
+
+		<div class="hs-side">
+			@if ( _sel >= 0 && House.IsValid() && _sel < House.Doors.Count )
+			{
+				var locked = DoorLocked( _sel );
+				<div class="card">
+					<div class="card-head">
+						<label class="card-kicker">@($"DOORWAY {_sel + 1:00}")</label>
+						<div class="card-x" onclick=@(() => _sel = -1)><i>close</i></div>
+					</div>
+					<label class="card-name">@House.DoorName( _sel )</label>
+					<label class="card-state @(locked ? "locked" : "open")">@(Pending( _sel ) ? "SYNCING..." : locked ? "LOCKED" : "UNLOCKED")</label>
+					<div class="switch-row @(CanEdit ? "" : "disabled")" onclick=@(() => Toggle( _sel ))>
+						<div class="switch @(locked ? "on" : "")"><div class="knob"></div></div>
+						<label class="switch-label">@(locked ? "Lock engaged" : "Lock released")</label>
+					</div>
+					<label class="card-note">@CardNote( locked )</label>
+				</div>
+			}
+			else
+			{
+				<div class="card hint">
+					<label class="card-kicker">DOORWAYS</label>
+					@if ( House.IsValid() )
+					{
+						@for ( int i = 0; i < House.Doors.Count; i++ )
+						{
+							if ( !House.IsOutsideDoor( i ) ) continue;
+							var idx = i;
+							var locked = DoorLocked( i );
+							<div class="door-row" onclick=@(() => _sel = idx)>
+								<div class="row-led @(locked ? "locked" : "open")"></div>
+								<label class="row-name">@House.DoorName( i )</label>
+								<label class="row-state @(locked ? "locked" : "open")">@(locked ? "LOCKED" : "OPEN")</label>
+							</div>
+						}
+					}
+					<label class="card-note">Select a door on the plan to change its lock.</label>
+				</div>
+			}
+
+			<div class="legend">
+				<div class="lg"><div class="sw sw-wall"></div><label>Wall</label></div>
+				<div class="lg"><div class="sw sw-locked"></div><label>Locked door</label></div>
+				<div class="lg"><div class="sw sw-open"></div><label>Unlocked door</label></div>
+				<div class="lg"><div class="sw sw-inner"></div><label>Inner doorway</label></div>
+				<div class="lg"><div class="sw sw-you"></div><label>You</label></div>
+				<div class="lg"><div class="sw sw-other"></div><label>Occupant</label></div>
+			</div>
+		</div>
+	</div>
+</root>
+
+@code
+{
+	public Computer Computer { get; set; }
+
+	StationHouse House => (Computer as StationComputer)?.House;
+	HouseLocks Locks => HouseLocks.Of( Scene );
+	HouseLocks.Info Info => Locks?.InfoOf( House );
+
+	Panel PlanPanel;
+	Vector2 _size;
+	int _sel = -1;
+
+	/// <summary>The doorway whose lock panel is open (-1 = none).</summary>
+	public int Selected { get => _sel; set => _sel = value; }
+	int _pendingDoor = -1;
+	bool _pendingLocked;
+	RealTimeSince _pendingSince;
+
+	const float Wall = 24f;          // wall thickness (Tools/setup_station.py T)
+	const float DoorWidth = 140f;    // doorway width (DOOR)
+	const float Pad = 34f;           // px round the plan
+
+	// ───────────────────────────── State ─────────────────────────────
+
+	bool CanEdit => Info is { Locked: true } && PlayerCharacter.Local is PlayerCharacter me && Locks.IsOwnedBy( House, me );
+
+	bool DoorLocked( int door ) => Locks?.IsDoorLocked( House, door ) ?? false;
+
+	bool Pending( int door ) => door == _pendingDoor && _pendingSince < 3f && DoorLocked( door ) != _pendingLocked;
+
+	string StatusClass => Info is not { Locked: true } ? "offline" : House.Occupied ? "alert" : AllLocked ? "armed" : "partial";
+
+	bool AllLocked => House.IsValid() && Enumerable.Range( 0, House.Doors.Count ).Where( House.IsOutsideDoor ).All( DoorLocked );
+
+	string StatusText
+	{
+		get
+		{
+			if ( !House.IsValid() ) return "NO LINK";
+			if ( House.Occupied ) return "BREACH - LOCKS OVERRIDDEN";
+			if ( Info is not { Locked: true } ) return "OFFLINE - NO RESIDENT";
+			var outer = Enumerable.Range( 0, House.Doors.Count ).Where( House.IsOutsideDoor ).ToList();
+			int shut = outer.Count( DoorLocked );
+			return shut == outer.Count ? "SECURED" : $"{shut}/{outer.Count} LOCKED";
+		}
+	}
+
+	string CardNote( bool locked )
+	{
+		if ( House.Occupied ) return "Intruders have overridden the locks.";
+		if ( Info is not { Locked: true } ) return "Nobody lives here: the locks are offline.";
+		if ( !CanEdit ) return "Access denied. Only the owner can change the locks.";
+		return locked ? "Only you and your household can open it." : "Anyone can walk in through this door.";
+	}
+
+	void Toggle( int door )
+	{
+		if ( !CanEdit || Pending( door ) || PlayerInventory.Local is not PlayerInventory inv || !Computer.IsValid() ) return;
+		_pendingDoor = door;
+		_pendingLocked = !DoorLocked( door );
+		_pendingSince = 0;
+		inv.RequestDoorLock( Computer.GameObject, door, _pendingLocked );
+	}
+
+	// ───────────────────────────── The plan ─────────────────────────────
+
+	readonly record struct Rect( float X, float Y, float W, float H );
+	sealed record RoomShape( Rect Rect, string Name );
+	sealed record DoorShape( Rect Rect, int Index, bool Outer, bool Horizontal );
+
+	sealed class Plan
+	{
+		public List<RoomShape> Rooms = new();
+		public List<Rect> Walls = new();
+		public List<DoorShape> Doors = new();
+		public Vector2? Terminal;
+		public Func<Vector2, Vector2> ToScreen;     // ship-local point -> px
+	}
+
+	Plan _plan;
+	(StationHouse, Vector2) _planKey;
+
+	/// <summary>Lays the house out in plan units: x along the ring (at the house's middle radius), y across it, turned so
+	/// the street side is at the bottom. Rooms are exact rectangles there (each is an angle span by a radius span).</summary>
+	Plan Build( StationHouse h, Vector2 size )
+	{
+		if ( !h.IsValid() || h.RoomBoxes.Count == 0 || size.x < 100 || size.y < 100 ) return null;
+
+		float amid = MathF.Atan2( h.Center.y, h.Center.x ).RadianToDegree();
+		float rref = new Vector2( h.Center.x, h.Center.y ).Length;
+		int front = h.FrontDoor;
+		float frontV = front >= 0 ? h.DoorPoint( front ).Length - rref : -1f;
+		float f = frontV > 0f ? -1f : 1f;
+
+		float Wrap( float deg ) => ((deg % 360f) + 540f) % 360f - 180f;
+		Vector2 Polar( float a, float r ) => new( -Wrap( a - amid ).DegreeToRadian() * rref * f, -(r - rref) * f );
+		Vector2 FromLocal( Vector2 p ) => Polar( MathF.Atan2( p.y, p.x ).RadianToDegree(), p.Length );
+
+		// Rooms in plan units.
+		var rooms = new List<(Vector2 Min, Vector2 Max)>();
+		foreach ( var b in h.RoomBoxes )
+		{
+			var a = Polar( b.x, b.z ); var c = Polar( b.y, b.w );
+			rooms.Add( (Vector2.Min( a, c ), Vector2.Max( a, c )) );
+		}
+		var min = rooms.Aggregate( new Vector2( float.MaxValue ), ( m, r ) => Vector2.Min( m, r.Min ) ) - Wall;
+		var max = rooms.Aggregate( new Vector2( float.MinValue ), ( m, r ) => Vector2.Max( m, r.Max ) ) + Wall;
+		var span = max - min;
+		float s = MathF.Min( (size.x - 2 * Pad) / span.x, (size.y - 2 * Pad - 20) / span.y );
+		var origin = (size - span * s) / 2f - new Vector2( 0, 10 );
+		Vector2 Px( Vector2 p ) => origin + (p - min) * s;
+		Rect R( float x0, float y0, float x1, float y1 )
+		{
+			var a = Px( new Vector2( MathF.Min( x0, x1 ), MathF.Min( y0, y1 ) ) );
+			var c = Px( new Vector2( MathF.Max( x0, x1 ), MathF.Max( y0, y1 ) ) );
+			return new Rect( a.x, a.y, c.x - a.x, c.y - a.y );
+		}
+
+		var plan = new Plan { ToScreen = p => Px( FromLocal( p ) ) };
+		for ( int i = 0; i < rooms.Count; i++ )
+			plan.Rooms.Add( new RoomShape( R( rooms[i].Min.x, rooms[i].Min.y, rooms[i].Max.x, rooms[i].Max.y ), h.RoomName( i ) ) );
+
+		// Wall lines: every room edge, collinear ones merged (two rooms share a wall).
+		var horiz = new List<(float At, List<(float A, float B)> Spans)>();
+		var vert = new List<(float At, List<(float A, float B)> Spans)>();
+		void AddLine( List<(float At, List<(float A, float B)> Spans)> lines, float at, float a, float b )
+		{
+			var hit = lines.FindIndex( l => MathF.Abs( l.At - at ) < 8f );
+			if ( hit < 0 ) lines.Add( (at, new List<(float, float)> { (a - Wall / 2, b + Wall / 2) }) );
+			else lines[hit].Spans.Add( (a - Wall / 2, b + Wall / 2) );
+		}
+		foreach ( var (rmin, rmax) in rooms )
+		{
+			AddLine( horiz, rmin.y, rmin.x, rmax.x ); AddLine( horiz, rmax.y, rmin.x, rmax.x );
+			AddLine( vert, rmin.x, rmin.y, rmax.y ); AddLine( vert, rmax.x, rmin.y, rmax.y );
+		}
+
+		// Doorways: cut a gap in the nearest wall line running their way, and put the door in it.
+		var gapsH = horiz.Select( _ => new List<(float, float)>() ).ToList();
+		var gapsV = vert.Select( _ => new List<(float, float)>() ).ToList();
+		for ( int i = 0; i < h.Doors.Count; i++ )
+		{
+			var p = FromLocal( h.DoorPoint( i ) );
+			bool horizontal = h.IsArcDoor( i );
+			var lines = horizontal ? horiz : vert;
+			float across = horizontal ? p.y : p.x, along = horizontal ? p.x : p.y;
+			int best = -1;
+			for ( int l = 0; l < lines.Count; l++ )
+				if ( best < 0 || MathF.Abs( lines[l].At - across ) < MathF.Abs( lines[best].At - across ) ) best = l;
+			if ( best < 0 || MathF.Abs( lines[best].At - across ) > 60f ) continue;
+			(horizontal ? gapsH : gapsV)[best].Add( (along - DoorWidth / 2, along + DoorWidth / 2) );
+			float at = lines[best].At, half = DoorWidth / 2 - 6f, thick = (h.IsOutsideDoor( i ) ? 0.62f : 0.3f) * Wall / 2;
+			var rect = horizontal ? R( along - half, at - thick, along + half, at + thick ) : R( at - thick, along - half, at + thick, along + half );
+			plan.Doors.Add( new DoorShape( rect, i, h.IsOutsideDoor( i ), horizontal ) );
+		}
+
+		void Emit( List<(float At, List<(float A, float B)> Spans)> lines, List<List<(float, float)>> gaps, bool horizontal )
+		{
+			for ( int l = 0; l < lines.Count; l++ )
+				foreach ( var (a, b) in Cut( Union( lines[l].Spans ), gaps[l] ) )
+				{
+					float at = lines[l].At;
+					plan.Walls.Add( horizontal ? R( a, at - Wall / 2, b, at + Wall / 2 ) : R( at - Wall / 2, a, at + Wall / 2, b ) );
+				}
+		}
+		Emit( horiz, gapsH, true );
+		Emit( vert, gapsV, false );
+
+		if ( Computer.IsValid() && h.Ship is Ship ship )
+		{
+			var local = ship.WorldTransform.PointToLocal( Computer.WorldPosition );
+			plan.Terminal = plan.ToScreen( new Vector2( local.x, local.y ) );
+		}
+		return plan;
+	}
+
+	static List<(float A, float B)> Union( List<(float A, float B)> spans )
+	{
+		var outList = new List<(float A, float B)>();
+		foreach ( var sp in spans.OrderBy( x => x.A ) )
+		{
+			if ( outList.Count > 0 && sp.A <= outList[^1].B + 1f ) outList[^1] = (outList[^1].A, MathF.Max( outList[^1].B, sp.B ));
+			else outList.Add( sp );
+		}
+		return outList;
+	}
+
+	static List<(float A, float B)> Cut( List<(float A, float B)> spans, List<(float A, float B)> gaps )
+	{
+		foreach ( var (g0, g1) in gaps )
+		{
+			var next = new List<(float A, float B)>();
+			foreach ( var (a, b) in spans )
+			{
+				if ( g1 <= a || g0 >= b ) { next.Add( (a, b) ); continue; }
+				if ( g0 - a > 2f ) next.Add( (a, g0) );
+				if ( b - g1 > 2f ) next.Add( (g1, b) );
+			}
+			spans = next;
+		}
+		return spans;
+	}
+
+	// ───────────────────────────── Drawing helpers ─────────────────────────────
+
+	static string RectStyle( Rect r ) => $"left: {r.X:0.#}px; top: {r.Y:0.#}px; width: {MathF.Max( r.W, 2 ):0.#}px; height: {MathF.Max( r.H, 2 ):0.#}px;";
+
+	/// <summary>A door's click area: the bar's middle, at least 30 px square.</summary>
+	static string Hit( Rect r )
+	{
+		float w = MathF.Max( r.W + 12, 30 ), hgt = MathF.Max( r.H + 12, 30 );
+		return $"left: {r.X + r.W / 2 - w / 2:0.#}px; top: {r.Y + r.H / 2 - hgt / 2:0.#}px; width: {w:0.#}px; height: {hgt:0.#}px;";
+	}
+
+	/// <summary>The door bar inside its click area (at least 5 px thick so it reads).</summary>
+	static string Bar( Rect r )
+	{
+		float w = MathF.Max( r.W, 5 ), hgt = MathF.Max( r.H, 5 );
+		float bw = MathF.Max( r.W + 12, 30 ), bh = MathF.Max( r.H + 12, 30 );
+		return $"left: {(bw - w) / 2:0.#}px; top: {(bh - hgt) / 2:0.#}px; width: {w:0.#}px; height: {hgt:0.#}px;";
+	}
+
+	/// <summary>The LOCKED/OPEN tag beside an outside door, on the street side of a street door, to the side of an alley door.</summary>
+	string Tag( DoorShape d )
+	{
+		var c = new Vector2( d.Rect.X + d.Rect.W / 2, d.Rect.Y + d.Rect.H / 2 );
+		var mid = new Vector2( _size.x / 2, _size.y / 2 );
+		var at = d.Horizontal
+			? new Vector2( c.x - 30, c.y + (c.y > mid.y ? 24 : -40) )
+			: new Vector2( c.x + (c.x > mid.x ? 24 : -84), c.y - 8 );
+		return $"left: {at.x:0.#}px; top: {at.y:0.#}px;";
+	}
+
+	record struct Blip( Vector2 At, string Kind );
+
+	IEnumerable<Blip> People()
+	{
+		var h = House;
+		if ( _plan is null || !h.IsValid() ) yield break;
+		var me = PlayerCharacter.Local;
+		foreach ( var c in CharacterBase.All )
+		{
+			if ( !c.IsValid() || c.Health <= 0f || !HouseLocks.IsInside( h, c ) ) continue;
+			var at = _plan.ToScreen( new Vector2( c.LocalPosition.x, c.LocalPosition.y ) );
+			if ( !_plan.Rooms.Any( r => at.x >= r.Rect.X && at.y >= r.Rect.Y && at.x <= r.Rect.X + r.Rect.W && at.y <= r.Rect.Y + r.Rect.H ) ) continue;
+			yield return new Blip( at, c == me ? "you" : "other" );
+		}
+	}
+
+	// ───────────────────────────── Panel ─────────────────────────────
+
+	public override void Tick()
+	{
+		if ( PlanPanel is null ) return;
+		var size = PlanPanel.Box.Rect.Size * PlanPanel.ScaleFromScreen;
+		size = new Vector2( MathF.Round( size.x / 4 ) * 4, MathF.Round( size.y / 4 ) * 4 );
+		_size = size;
+		var key = (House, size);
+		if ( _plan is null || key != _planKey )
+		{
+			_planKey = key;
+			_plan = Build( House, size );
+		}
+	}
+
+	protected override int BuildHash() => HashCode.Combine( House, _planKey, _sel, Locks?.Version, _pendingDoor, Pending( _pendingDoor ),
+		(int)(RealTime.Now * 5), CanEdit );
+}

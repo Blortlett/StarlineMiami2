@@ -83,10 +83,23 @@ public abstract class Computer : Interactable
 public class StationComputer : Computer
 {
 	static readonly ComputerApps.Info[] _apps = { ComputerApps.Terminal, ComputerApps.Chat, ComputerApps.Missions };
-	public override IReadOnlyList<ComputerApps.Info> Apps => _apps;
+	static readonly ComputerApps.Info[] _homeApps = { ComputerApps.Terminal, ComputerApps.Chat, ComputerApps.Missions, ComputerApps.HomeSecurity };
+
+	/// <summary>A house's computer also has Home Security (its door locks).</summary>
+	public override IReadOnlyList<ComputerApps.Info> Apps => House.IsValid() ? _homeApps : _apps;
 
 	/// <summary>The station this computer is on.</summary>
 	public Ship Station => Ship;
+
+	/// <summary>A house computer's house: its ring hall and number (written by Tools/setup_station.py; empty = not in a house).</summary>
+	[Property] public string Hall { get; set; }
+	[Property] public int HouseNumber { get; set; }
+
+	StationHouse _house;
+
+	/// <summary>The lived-in house this is the computer of, or null (the hub's computer).</summary>
+	public StationHouse House => _house.IsValid() || string.IsNullOrEmpty( Hall ) ? _house
+		: _house = StationHouse.In( Ship ).FirstOrDefault( h => h.Hall == Hall && h.Number == HouseNumber && h.Lockable );
 
 	public override Ship MissionStation => Station;
 }

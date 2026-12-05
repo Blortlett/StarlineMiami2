@@ -28,11 +28,13 @@ public sealed class HouseLocks : GameObjectSystem
 		public bool Locked;
 		/// <summary>Whitelist: "p:&lt;player key&gt;" and "n:&lt;NPC object id&gt;".</summary>
 		public HashSet<string> Allow = new();
+		/// <summary>Outside doorways the owner has unlocked (home security program); the rest lock with the house.</summary>
+		public HashSet<int> Open = new();
 		public string Signature = "";
 	}
 
 	/// <summary>A locked-door wall: one outside doorway of a lockable house.</summary>
-	readonly record struct Gate( StationHouse House, ShipInterior.WallRect Rect );
+	readonly record struct Gate( StationHouse House, int Door, ShipInterior.WallRect Rect );
 
 	/// <summary>A lockable house's bounding box (ship-local), for quick "is this point in it" tests.</summary>
 	readonly record struct Box( StationHouse House, Vector2 Min, Vector2 Max );
@@ -83,19 +85,45 @@ public sealed class HouseLocks : GameObjectSystem
 	/// <summary>How many houses this machine knows are locked (diagnostics).</summary>
 	public int LockedCount => _info.Values.Count( i => i.Locked );
 
+	/// <summary>Goes up whenever any house's state changes on this machine (UI redraws on it).</summary>
+	public int Version { get; private set; }
+
 	public Info InfoOf( StationHouse h ) => h.IsValid() && _info.TryGetValue( h.GameObject.Id, out var i ) ? i : null;
 	public bool IsLocked( StationHouse h ) => InfoOf( h )?.Locked == true;
 	public string OwnerOf( StationHouse h ) => InfoOf( h )?.Owner ?? "";
 	public bool IsOwned( StationHouse h ) => !string.IsNullOrEmpty( OwnerOf( h ) );
 	public bool IsOwnedBy( StationHouse h, PlayerCharacter p ) => p.IsValid() && IsOwned( h ) && OwnerOf( h ) == PlayerKey( PilotOf( p ) );
 
-	/// <summary>May <paramref name="c"/> go through <paramref name="h"/>'s outside doors right now?</summary>
+	/// <summary>Is outside doorway <paramref name="door"/> of <paramref name="h"/> locked (the house locks and the owner
+	/// hasn't unlocked that door)?</summary>
+	public bool IsDoorLocked( StationHouse h, int door ) => InfoOf( h ) is Info info && info.Locked && !info.Open.Contains( door );
+
+	/// <summary>May <paramref name="c"/> get into <paramref name="h"/> at all right now (it isn't locked, they're on its
+	/// whitelist, or one of its outside doors is unlocked)?</summary>
 	public bool Allows( StationHouse h, CharacterBase c )
 	{
 		var info = InfoOf( h );
-		if ( info is null || !info.Locked ) return true;
-		var key = KeyOf( c );
-		return key is not null && info.Allow.Contains( key );
+		if ( info is null || !info.Locked || info.Open.Count > 0 ) return true;
+		return Whitelisted( info, c );
+	}
+
+	/// <summary>May <paramref name="c"/> go through outside doorway <paramref name="door"/> of <paramref name="h"/>?</summary>
+	public bool AllowsThrough( StationHouse h, int door, CharacterBase c )
+	{
+		var info = InfoOf( h );
+		if ( info is null || !info.Locked || info.Open.Contains( door ) ) return true;
+		return Whitelisted( info, c );
+	}
+
+	static bool Whitelisted( Info info, CharacterBase c ) => KeyOf( c ) is string key && info.Allow.Contains( key );
+
+	/// <summary>Host: lock or unlock one outside doorway of a house (its owner, from the home security program).</summary>
+	public void SetDoorLock( StationHouse h, int door, bool locked )
+	{
+		if ( !Net.IsAuthority || !h.IsValid() || !h.IsOutsideDoor( door ) ) return;
+		var info = Get( h );
+		if ( locked ) info.Open.Remove( door ); else info.Open.Add( door );
+		Refresh( h, Residents() );
 	}
 
 	/// <summary>Is <paramref name="c"/> inside <paramref name="h"/> (in one of its rooms, past the doorway)?</summary>
@@ -188,12 +216,14 @@ public sealed class HouseLocks : GameObjectSystem
 			foreach ( var n in people ) allow.Add( "n:" + n.GameObject.Id );
 		bool locked = h.Lockable && !h.Occupied && allow.Count > 0;
 		var joined = string.Join( ";", allow.OrderBy( x => x ) );
-		var sig = $"{info.Owner}|{locked}|{joined}";
+		var open = OpenText( info );
+		var sig = $"{info.Owner}|{locked}|{joined}|{open}";
 		if ( sig == info.Signature ) return;
 		info.Signature = sig;
+		Version++;
 		info.Locked = locked;
 		info.Allow = allow;
-		if ( Networking.IsActive ) HouseState( h.GameObject.Id, info.Owner, locked, joined );
+		if ( Networking.IsActive ) HouseState( h.GameObject.Id, info.Owner, locked, joined, open );
 	}
 
 	/// <summary>Host: every house's state to a player who just joined.</summary>
@@ -202,11 +232,13 @@ public sealed class HouseLocks : GameObjectSystem
 		if ( !Networking.IsActive || connection is null ) return;
 		using ( Rpc.FilterInclude( connection ) )
 			foreach ( var (id, info) in _info )
-				HouseState( id, info.Owner, info.Locked, string.Join( ";", info.Allow.OrderBy( x => x ) ) );
+				HouseState( id, info.Owner, info.Locked, string.Join( ";", info.Allow.OrderBy( x => x ) ), OpenText( info ) );
 	}
 
+	static string OpenText( Info info ) => string.Join( ";", info.Open.OrderBy( x => x ) );
+
 	[Rpc.Broadcast]
-	static void HouseState( Guid house, string owner, bool locked, string allow )
+	static void HouseState( Guid house, string owner, bool locked, string allow, string open )
 	{
 		if ( Net.IsAuthority ) return;
 		var sys = Of( Game.ActiveScene );
@@ -215,7 +247,9 @@ public sealed class HouseLocks : GameObjectSystem
 		info.Owner = owner ?? "";
 		info.Locked = locked;
 		info.Allow = new HashSet<string>( (allow ?? "").Split( ';', StringSplitOptions.RemoveEmptyEntries ) );
-		info.Signature = $"{info.Owner}|{locked}|{allow}";
+		info.Open = new HashSet<int>( (open ?? "").Split( ';', StringSplitOptions.RemoveEmptyEntries ).Select( int.Parse ) );
+		info.Signature = $"{info.Owner}|{locked}|{allow}|{open}";
+		sys.Version++;
 	}
 
 	// ───────────────────────────── Walls in locked doorways ─────────────────────────────
@@ -238,7 +272,7 @@ public sealed class HouseLocks : GameObjectSystem
 				float a = h.DoorAlong[i].DegreeToRadian();
 				var along = new Vector2( MathF.Cos( a ), MathF.Sin( a ) );
 				var across = new Vector2( -along.y, along.x );
-				gates.Add( new Gate( h, new ShipInterior.WallRect( d, across, along, GateHalfDepth, GateHalfWidth ) ) );
+				gates.Add( new Gate( h, i, new ShipInterior.WallRect( d, across, along, GateHalfDepth, GateHalfWidth ) ) );
 			}
 			boxes.Add( new Box( h, min - 150f, max + 150f ) );
 		}
@@ -258,7 +292,7 @@ public sealed class HouseLocks : GameObjectSystem
 		foreach ( var g in gates )
 		{
 			if ( (g.Rect.Center - p).LengthSquared > reach * reach ) continue;
-			if ( Allows( g.House, who ) || IsInside( g.House, who ) ) continue;
+			if ( AllowsThrough( g.House, g.Door, who ) || IsInside( g.House, who ) ) continue;
 			moved |= ShipInterior.PushOut( ref p, g.Rect, radius );
 		}
 		return moved;
