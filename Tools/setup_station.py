@@ -421,7 +421,9 @@ def housing(name, mid, rng):
         for at in walls:
             d = door_in(a0, a1, at)
             cur["doors"].append(("a", d, at))
-            if not ruin: w.arc(at, a0, a1, [d])
+            if not ruin:
+                w.arc(at, a0, a1, [d])
+                cur["exits"].append(("a", d, at))       # gets a door (a wreck's doorways are too wide, or the wall's gone)
             elif rng.random() > gone: w.arc(at, a0, a1, [(d, rng.uniform(90, 140))])
 
     def warehouse(a0, a1, r0, r1, fronts, road, row, tint):
@@ -1550,8 +1552,8 @@ def slum_street(hall, info, rng, war=False):
     return out
 
 
-# ── Doors: a sliding door (models/doors, Code/Interior/Door.cs) in every normal-width doorway that leads outside, in the
-# slums first (DOOR_HALLS). Wrecks' blown-open fronts and holes get none. Some doors in looted houses and wrecks are
+# ── Doors: a sliding door (models/doors, Code/Interior/Door.cs) in every normal-width doorway of a house (road, alley and
+# between rooms), in the slums first (DOOR_HALLS). Wrecks' blown-open fronts, holes and inside doorways get none. Some doors in looted houses and wrecks are
 # jammed part (or all the way) open. A door is visual only and streams with its section.
 DOOR_HALLS = ("Ring SE",)
 DOORS_DIR = "models/doors/"
@@ -1575,11 +1577,11 @@ def house_door(name, x, y, yaw, jam):
 
 
 def house_exits(hall, h, rng):
-    """Doors for a slum house's outside doorways (its road door and any alley door at a block's end)."""
+    """Doors for a slum house's doorways: its road door, any alley door at a block's end, and the ones between rooms."""
     out = []
     a0, a1, r0, r1 = h["box"]
     for k, (kind, p, q) in enumerate(h.get("exits", [])):
-        if kind == "a":     # in the road-side (arc) wall at radius q, angle p: slide towards the longer side
+        if kind == "a":     # in an arc wall (road side or between rooms) at radius q, angle p: slide towards the longer side
             x, y = polar(p, q, 0)
             yaw = p if (a1 - p) >= (p - a0) else p + 180
         else:               # in a block-end (radial) wall at angle p, radius q: +Y (yaw p + 90) slides inwards

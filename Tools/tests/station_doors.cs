@@ -34,10 +34,10 @@ await Settle( 1f );
 lines.Add( $"190 away: open {door.Open:0.00} light {ind.Enabled}" );
 Check( ind.Enabled, "light off with the player 190 from the door" );
 
-me.WorldPosition = (door.WorldPosition + side * 70).WithZ( floorZ );
+me.WorldPosition = (door.WorldPosition + side * 30).WithZ( floorZ );
 await Settle( 1.2f );
 var strip = ind.GetComponentInChildren<ModelRenderer>( true );
-lines.Add( $"70 away: open {door.Open:0.00} light {ind.Enabled} tint {strip.Tint}" );
+lines.Add( $"30 away: open {door.Open:0.00} light {ind.Enabled} tint {strip.Tint}" );
 Check( door.Open > 0.99f, "door didn't open for the player" );
 Check( ind.Enabled && strip.Tint.g > 0.8f && strip.Tint.r < 0.5f, "light not green" );
 var shot = door.GameObject.Name;

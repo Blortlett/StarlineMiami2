@@ -82,8 +82,8 @@ public sealed class Door : Component
 public sealed class DoorSystem : GameObjectSystem
 {
 	/// <summary>A door opens when a character comes this close (units, flat), and closes once nobody is within <see cref="StayOpen"/>.</summary>
-	public static float OpenRange = 110f;
-	public static float StayOpen = 160f;
+	public static float OpenRange = 55f;
+	public static float StayOpen = 80f;
 	/// <summary>The local player's nearest door within this range shows its light.</summary>
 	public static float LightRange = 220f;
 	/// <summary>Open / close speed (fractions of the full slide per second).</summary>
