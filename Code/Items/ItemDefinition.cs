@@ -12,6 +12,8 @@ public enum ItemKind
 	/// <summary>A melee weapon used on foot (Baseball Bat): hold it in the hotbar and left click to swing. See <see cref="Melee"/>.
 	/// Uses the Hand Weapon group's Damage, FireInterval (time between swings) and Range (reach), plus the Melee group.</summary>
 	MeleeWeapon,
+	/// <summary>Money lying about (dropped by the homeless): picking it up adds its count to your credits, it never takes a slot.</summary>
+	Cash,
 }
 
 /// <summary>
@@ -64,6 +66,7 @@ public class ItemDefinition : GameResource
 
 	public bool IsHandWeapon => Kind == ItemKind.HandWeapon;
 	public bool IsMeleeWeapon => Kind == ItemKind.MeleeWeapon;
+	public bool IsCash => Kind == ItemKind.Cash;
 	/// <summary>Anything held and used with left click to hurt people: guns and melee weapons.</summary>
 	public bool IsWeapon => IsHandWeapon || IsMeleeWeapon;
 
@@ -106,4 +109,5 @@ public static class Items
 	public static ItemDefinition Shotgun => Get( "items/shotgun.item" );
 	public static ItemDefinition Shells => Get( "items/shotgun_shells.item" );
 	public static ItemDefinition BaseballBat => Get( "items/baseball_bat.item" );
+	public static ItemDefinition Cash => Get( "items/cash.item" );
 }

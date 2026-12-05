@@ -6,7 +6,9 @@ namespace SpaceBox;
 /// Fills the stations' housing halls with background civilians (<see cref="NpcCharacter.MakeCivilian"/>):
 ///  - about <see cref="HomeChance"/> of the houses get someone at home, a few of those (<see cref="PairChance"/>) two;
 ///  - each hall's road gets <see cref="StreetPerHall"/> people spread evenly along it, some standing outside front doors
-///    (<see cref="LoiterShare"/>), the rest walking up and down.
+///    (<see cref="LoiterShare"/>), the rest walking up and down;
+///  - in <see cref="HomelessHalls"/> (the slums), every wrecked house ("ruin") gets <see cref="HomelessMin"/>-<see cref="HomelessMax"/>
+///    homeless people (<see cref="NpcCharacter.CivRole.Homeless"/>). Nobody else ever lives in a ruin, in any hall.
 /// The halls' roads aren't stored anywhere, so they're worked out from the houses' front doors (<see cref="StationHouse"/>
 /// tags from Tools/setup_station.py). The dead are replaced after <see cref="RefillDelay"/>, out of sight of players.
 /// A station with a <see cref="SectionStreamer"/> only has people in a hall while a player is near it
@@ -27,6 +29,14 @@ public class CivilianSpawner : Component
 	[Property, Range( 0f, 1f )] public float PairChance { get; set; } = 0.15f;
 
 	[Property] public int StreetPerHall { get; set; } = 12;
+
+	/// <summary>Halls whose wrecked houses are all squatted by the homeless. Only the slums: the warzone halls are mostly
+	/// ruins, so doing it there would be far too many people.</summary>
+	[Property] public List<string> HomelessHalls { get; set; } = new() { "Ring SE" };
+
+	/// <summary>Homeless people per wrecked house: a random count from Min to Max.</summary>
+	[Property] public int HomelessMin { get; set; } = 2;
+	[Property] public int HomelessMax { get; set; } = 3;
 
 	/// <summary>Of the street people, the share standing outside a house rather than walking.</summary>
 	[Property, Range( 0f, 1f )] public float LoiterShare { get; set; } = 0.4f;
@@ -163,9 +173,11 @@ public class CivilianSpawner : Component
 		var interior = hall.Interior;
 		int people = 0;
 
-		// At home: exactly HomeChance of the houses (random which), and PairChance of those get two. Not where a gang is.
+		// At home: exactly HomeChance of the houses (random which), and PairChance of those get two. Not where a gang is,
+		// and never in a wrecked house (those are the homeless's, below).
 		var locks = HouseLocks.Of( Scene );
-		var homes = houses.Where( h => !h.Occupied && locks?.IsOwned( h ) != true ).OrderBy( _ => Random.Shared.Next() ).Take( (int)MathF.Round( houses.Count * HomeChance ) ).ToList();
+		var livable = houses.Where( h => !IsRuin( h ) ).ToList();
+		var homes = livable.Where( h => !h.Occupied && locks?.IsOwned( h ) != true ).OrderBy( _ => Random.Shared.Next() ).Take( (int)MathF.Round( livable.Count * HomeChance ) ).ToList();
 		int pairs = (int)MathF.Round( homes.Count * PairChance );
 		foreach ( var h in homes )
 		{
@@ -173,6 +185,14 @@ public class CivilianSpawner : Component
 			if ( n == 2 ) pairs--;
 			for ( int i = 0; i < n; i++ ) { Add( hall.Name, NpcCharacter.CivRole.Home, street, h, interior ); people++; }
 		}
+
+		// Squatters: every wrecked house in a homeless hall.
+		if ( HomelessHalls.Contains( hall.Name ) )
+			foreach ( var h in houses.Where( h => IsRuin( h ) && !h.Occupied && h.Rooms.Count > 0 ) )
+			{
+				int n = Random.Shared.Next( HomelessMin, Math.Max( HomelessMin, HomelessMax ) + 1 );
+				for ( int i = 0; i < n; i++ ) { Add( hall.Name, NpcCharacter.CivRole.Homeless, street, h, interior ); people++; }
+			}
 
 		// On the street: evenly spaced along it (with a little jitter), loiterers at the nearest house.
 		int loiter = (int)MathF.Round( StreetPerHall * LoiterShare );
@@ -208,6 +228,7 @@ public class CivilianSpawner : Component
 		switch ( s.Role )
 		{
 			case NpcCharacter.CivRole.Home:
+			case NpcCharacter.CivRole.Homeless:
 				p = s.House.RoomPoint( Random.Shared.Next( s.House.Rooms.Count ) ) + new Vector2( Random.Shared.Float( -60f, 60f ), Random.Shared.Float( -60f, 60f ) );
 				yaw = Random.Shared.Float( 0f, 360f );
 				break;
@@ -232,7 +253,7 @@ public class CivilianSpawner : Component
 
 		var npc = NpcCharacter.Spawn( s.Interior, new Vector3( p.x, p.y, 0 ) );
 		npc.LocalRotation = Rotation.FromYaw( yaw );
-		npc.MakeCivilian( s.Role, s.Street, s.Role == NpcCharacter.CivRole.Home ? s.House : null );
+		npc.MakeCivilian( s.Role, s.Street, s.Role is NpcCharacter.CivRole.Home or NpcCharacter.CivRole.Homeless ? s.House : null );
 		s.Npc = npc;
 		s.Gone = false;
 	}
@@ -245,6 +266,7 @@ public class CivilianSpawner : Component
 			if ( s.Npc is null ) continue;     // still queued to spawn
 			if ( !s.Gone ) { s.Gone = true; s.SinceGone = 0f; continue; }
 			if ( s.SinceGone < RefillDelay || !s.Interior.IsValid() ) continue;
+			if ( s.Role == NpcCharacter.CivRole.Homeless && (!s.House.IsValid() || s.House.Occupied) ) continue;   // a gang's in
 			if ( s.Role == NpcCharacter.CivRole.Home && (!s.House.IsValid() || s.House.Occupied || HouseLocks.Of( Scene )?.IsOwned( s.House ) == true) ) continue;   // a gang's in, or a player lives there now
 
 			// Somewhere nobody's watching.
@@ -256,6 +278,9 @@ public class CivilianSpawner : Component
 			Spawn( s, s.Role == NpcCharacter.CivRole.Walker ? s.Street.AngleOf( spot ) : float.NaN );
 		}
 	}
+
+	/// <summary>A wrecked house (setup_station.py's "ruin" state, slums and warzone): nobody ordinary lives there.</summary>
+	public static bool IsRuin( StationHouse h ) => h.State == "ruin";
 
 	// ───────────────────────────── The road ─────────────────────────────
 

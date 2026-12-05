@@ -91,10 +91,14 @@ public sealed class CivStreet
 /// | Walker  | Strolls along the road in a lane, sometimes stopping; turns round at the ends of the hall. |
 /// | Flee    | Hurt (or someone near it was): sprints out of the house if inside, then down the road away from whoever did
 ///             it, for a few seconds. Calms down into a Walker. |
+/// | Aggro   | Homeless only (HomelessBrain.cs): bat out, chasing a player until leashed, then back to Home. |
+///
+/// Homeless squatters (<see cref="CivRole.Homeless"/> at spawn) are Home civilians in a wrecked house with the extras in
+/// HomelessBrain.cs; they never flee.
 /// </summary>
 public partial class NpcCharacter
 {
-	public enum CivRole { None, Home, Loiter, Walker, Flee }
+	public enum CivRole { None, Home, Loiter, Walker, Flee, Homeless, Aggro }
 
 	/// <summary>Background civilian (see <see cref="CivilianSpawner"/>): unarmed, flees when hurt.</summary>
 	public bool IsCivilian => Civ != CivRole.None;
@@ -136,7 +140,9 @@ public partial class NpcCharacter
 
 		// Dressed for the quarter it lives in (upper class, slums, warzone); some street people are station workers.
 		Tint = Color.White;
-		Wear( Outfits.ForHall( street.Hall, role != CivRole.Home, Random.Shared ), Random.Shared.Next() );
+		bool indoors = role is CivRole.Home or CivRole.Homeless;
+		Wear( Outfits.ForHall( street.Hall, !indoors, Random.Shared ), Random.Shared.Next() );
+		if ( role == CivRole.Homeless ) MakeHomeless( home );   // dressed like the slum's poor for now
 
 		_civDir = Random.Shared.Next( 2 ) == 0 ? -1 : 1;
 		_lane = street.Center + _civDir * Random.Shared.Float( 70f, 200f );   // keep right-ish, clear of the kerb props
@@ -167,10 +173,11 @@ public partial class NpcCharacter
 		if ( _nextAwakeCheck <= 0f )
 		{
 			_nextAwakeCheck = 1f;
-			_awake = Civ == CivRole.Flee || CivilianSpawner.PlayerNear( Ship, WorldPosition );
+			_awake = Civ is CivRole.Flee or CivRole.Aggro || CivilianSpawner.PlayerNear( Ship, WorldPosition );
 			if ( _awake && Civ == CivRole.Home && HomeHouse.IsValid() && (HomeHouse.Occupied || HouseLocks.Of( Scene )?.IsOwned( HomeHouse ) == true) ) LeaveHome();
 		}
 		if ( !_awake ) { Stand( dt ); return; }
+		if ( IsHomeless ) WatchHouse();
 
 		switch ( Civ )
 		{
@@ -178,6 +185,7 @@ public partial class NpcCharacter
 			case CivRole.Loiter: LoiterUpdate( dt ); break;
 			case CivRole.Walker: WalkerUpdate( dt ); break;
 			case CivRole.Flee: FleeUpdate( dt ); break;
+			case CivRole.Aggro: AggroUpdate( dt ); break;
 		}
 	}
 
@@ -186,15 +194,21 @@ public partial class NpcCharacter
 	void HomeUpdate( float dt )
 	{
 		if ( !HomeHouse.IsValid() ) { Civ = CivRole.Walker; return; }
-		if ( _civRoute is not null && _civRouteAt < _civRoute.Count ) { FollowCivRoute( dt, _civPace * 0.8f, false ); return; }
+		if ( _civRoute is not null && _civRouteAt < _civRoute.Count )
+		{
+			if ( IsHomeless && HomelessUnstick( dt ) ) return;
+			FollowCivRoute( dt, _civPace * 0.8f, false );
+			return;
+		}
 
 		Stand( dt );
-		if ( _civWait > 0f || HomeHouse.Rooms.Count < 2 ) return;
-
 		int from = HomeHouse.RoomAt( Me2 );
+		bool outside = IsHomeless && from == StationHouse.Outside;    // a homeless back from a chase that didn't make it in
+		if ( !outside && (_civWait > 0f || HomeHouse.Rooms.Count < 2) ) return;
+
 		int to = Random.Shared.Next( HomeHouse.Rooms.Count );
-		if ( to == from ) to = (to + 1) % HomeHouse.Rooms.Count;
-		_civRoute = HomeHouse.Route( from, to );
+		if ( to == from && HomeHouse.Rooms.Count > 1 ) to = (to + 1) % HomeHouse.Rooms.Count;
+		_civRoute = outside ? HousePath( HomeHouse.RoomPoint( to ) ) : HomeHouse.Route( from, to );
 		_civRouteAt = 0;
 		if ( _civRoute is { Count: > 0 } )
 			_civRoute[^1] += new Vector2( Random.Shared.Float( -60f, 60f ), Random.Shared.Float( -60f, 60f ) );
@@ -270,11 +284,12 @@ public partial class NpcCharacter
 	{
 		var from = attacker.IsValid() && Ship.IsValid() ? Ship.WorldTransform.PointToLocal( attacker.WorldPosition ) : LocalPosition;
 		var from2 = new Vector2( from.x, from.y );
-		StartFlee( from2 );
+		if ( IsHomeless ) HomelessHurt( attacker );   // fights back, never runs
+		else StartFlee( from2 );
 
 		if ( !Ship.IsValid() ) return;
 		foreach ( var c in CharacterBase.All )
-			if ( c is NpcCharacter n && n != this && n.IsCivilian && !n.IsDead && n.Ship == Ship
+			if ( c is NpcCharacter n && n != this && n.IsCivilian && !n.IsHomeless && !n.IsDead && n.Ship == Ship
 				&& (n.Me2 - Me2).LengthSquared < 700f * 700f )
 				n.StartFlee( from2 );
 	}

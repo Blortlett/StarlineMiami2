@@ -166,7 +166,11 @@ public partial class NpcCharacter : CharacterBase
 	void DropGear()
 	{
 		var drops = new List<ItemStack>();
-		if ( Weapon is not null ) drops.Add( new ItemStack( Weapon, 1 ) );
+		if ( IsHomeless )
+		{
+			if ( HomelessCash > 0 && Items.Cash is not null ) drops.Add( new ItemStack( Items.Cash, HomelessCash ) );   // just cash, not the bat
+		}
+		else if ( Weapon is not null ) drops.Add( new ItemStack( Weapon, 1 ) );
 		if ( Weapon?.AmmoItem is not null && Rounds > 0 ) drops.Add( new ItemStack( Weapon.AmmoItem, Rounds ) );
 		Rounds = 0;
 

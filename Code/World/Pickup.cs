@@ -95,7 +95,7 @@ public class Pickup : Component
 		{
 			if ( !ch.IsValid() || !ch.IsEva || !ch.IsOnFoot ) continue;
 			float d = Net.Distance2D( ch.WorldPosition, here );
-			if ( d > CharacterRange || d >= bestD || InventoryOf( ch.Network.OwnerId ) is not PlayerInventory inv || inv.SpaceFor( Item ) <= 0 ) continue;
+			if ( d > CharacterRange || d >= bestD || InventoryOf( ch.Network.OwnerId ) is not PlayerInventory inv || !Fits( inv ) ) continue;
 			bestD = d; best = (ch.WorldPosition, CharacterRange, 40f, inv);
 		}
 
@@ -105,7 +105,7 @@ public class Pickup : Component
 			var inv = ship.OwnerInventory;
 			float reach = ship.Radius + ShipExtraRange;
 			float d = Net.Distance2D( ship.WorldPosition, here );
-			if ( inv is null || d > reach || d >= bestD || inv.SpaceFor( Item ) <= 0 ) continue;
+			if ( inv is null || d > reach || d >= bestD || !Fits( inv ) ) continue;
 			bestD = d; best = (ship.WorldPosition, reach, ship.Radius * 0.6f, inv);
 		}
 		return best;
@@ -113,9 +113,20 @@ public class Pickup : Component
 
 	PlayerInventory InventoryOf( Guid owner ) => Net.InventoryOf( Scene, owner );
 
-	/// <summary>Add what fits to <paramref name="inv"/>; true if the pickup's gone.</summary>
+	/// <summary>Room for it in <paramref name="inv"/> (cash always fits: it goes into credits).</summary>
+	bool Fits( PlayerInventory inv ) => Item?.IsCash == true || inv.SpaceFor( Item ) > 0;
+
+	/// <summary>Add what fits to <paramref name="inv"/>; true if the pickup's gone. Cash goes into their credits.</summary>
 	bool GiveTo( PlayerInventory inv )
 	{
+		if ( Item?.IsCash == true )
+		{
+			inv.AddCredits( Count );
+			inv.Notify( $"+${Count}" );
+			Count = 0;
+			GameObject.Destroy();
+			return true;
+		}
 		int left = inv.Add( Item, Count );
 		if ( left < Count ) inv.Notify( $"+{Count - left} {Item.DisplayName}" );
 		Count = left;
@@ -133,7 +144,7 @@ public class Pickup : Component
 		{
 			if ( !ch.IsValid() || ch.IsEva || !ch.IsOnFoot || ch.Ship != Ship ) continue;
 			if ( new Vector2( ch.LocalPosition.x - LocalPosition.x, ch.LocalPosition.y - LocalPosition.y ).Length > InteriorGrab ) continue;
-			if ( InventoryOf( ch.Network.OwnerId ) is PlayerInventory inv && inv.SpaceFor( Item ) > 0 && GiveTo( inv ) ) return;
+			if ( InventoryOf( ch.Network.OwnerId ) is PlayerInventory inv && Fits( inv ) && GiveTo( inv ) ) return;
 		}
 	}
 }
