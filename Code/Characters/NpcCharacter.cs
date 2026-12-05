@@ -57,6 +57,7 @@ public partial class NpcCharacter : CharacterBase
 		var c = Create( null );
 		c.IsEva = true;
 		c.WorldPosition = worldPosition;
+		c.Wear( Outfits.Spacer, Random.Shared.Next() );
 		return c;
 	}
 
@@ -68,6 +69,7 @@ public partial class NpcCharacter : CharacterBase
 		c.Ship = interior.Ship;
 		c.Interior = interior;
 		c.SeatAtHelm();
+		c.Wear( Outfits.Spacer, Random.Shared.Next() );
 		return c;
 	}
 
@@ -104,6 +106,7 @@ public partial class NpcCharacter : CharacterBase
 			if ( Body?.GetComponent<SkinnedModelRenderer>() is SkinnedModelRenderer r ) r.Tint = Tint;
 			Health = MaxHealth;
 		}
+		if ( string.IsNullOrEmpty( NetWardrobe ) ) Wear( Outfits.Spacer, Random.Shared.Next() );   // prefab-placed captains, test dummies
 		if ( !IsEva && !Ship.IsValid() )
 		{
 			Ship = GetComponentInParent<Ship>();

@@ -127,6 +127,7 @@ public abstract class CharacterBase : Component
 	protected void Animate()
 	{
 		if ( !Anim.IsValid() ) return;
+		UpdateOutfit();
 
 		// Inside: movement relative to the ship (so standing still on a flying ship looks still).
 		var vel = IsProxy ? NetVelocity : WorldVelocity;
@@ -159,6 +160,43 @@ public abstract class CharacterBase : Component
 	[Sync] public bool NetBodyShown { get; set; } = true;
 	[Sync( SyncFlags.Interpolate )] public Rotation NetBodyRotation { get; set; } = Rotation.Identity;
 	[Sync] public Color NetBodyTint { get; set; } = Color.White;
+
+	/// <summary>What this character wears: a <see cref="Wardrobe"/> resource path (or <see cref="AvatarOutfit"/>), plus
+	/// the seed that picks the outfit from it. Set by the owner with <see cref="Wear"/>; every machine dresses its own
+	/// copy of the body from these two values, so the clothes themselves are never sent.</summary>
+	[Sync] public string NetWardrobe { get; set; }
+	[Sync] public int NetOutfitSeed { get; set; }
+
+	/// <summary><see cref="NetWardrobe"/> value meaning "the owning player's own s&box avatar".</summary>
+	public const string AvatarOutfit = "avatar";
+
+	string _wornKey;
+
+	/// <summary>Owner: dress in an outfit from <paramref name="wardrobePath"/> picked by <paramref name="seed"/>.</summary>
+	public void Wear( string wardrobePath, int seed )
+	{
+		NetWardrobe = wardrobePath;
+		NetOutfitSeed = seed;
+		UpdateOutfit();
+	}
+
+	/// <summary>Dress the body if what it should wear changed (owner and proxies alike; cheap when nothing did).</summary>
+	protected void UpdateOutfit()
+	{
+		var key = $"{NetWardrobe}#{NetOutfitSeed}";
+		if ( key == _wornKey ) return;
+		if ( Body?.GetComponent<SkinnedModelRenderer>( true ) is not SkinnedModelRenderer r ) return;
+		_wornKey = key;
+
+		if ( string.IsNullOrEmpty( NetWardrobe ) ) Outfits.Undress( r );
+		else if ( NetWardrobe == AvatarOutfit )
+		{
+			var owner = Network.Owner;
+			var outfit = owner is not null ? ClothingContainer.CreateFromConnection( owner ) : ClothingContainer.CreateFromLocalUser();
+			Outfits.Dress( r, outfit );
+		}
+		else Outfits.Dress( r, Wardrobe.Get( NetWardrobe ), NetOutfitSeed );
+	}
 
 	string _netHeldPath;
 	ItemDefinition _netHeld;

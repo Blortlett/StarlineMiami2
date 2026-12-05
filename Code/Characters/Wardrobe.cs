@@ -1,0 +1,140 @@
+using System;
+
+namespace SpaceBox;
+
+/// <summary>
+/// A pool of the built-in citizen clothes that one kind of character dresses from (slum civilians, gang members, the
+/// casino dealer...). Each <see cref="Slot"/> may be worn (its <see cref="Slot.Chance"/>) and, if so, one of its items is
+/// picked. The outfit comes from a seed, so the network only carries the wardrobe's path and that number: every
+/// machine builds the same outfit from the same seed (<see cref="Build"/>).
+/// </summary>
+[AssetType( Name = "Wardrobe", Extension = "wardrobe", Category = "SpaceBox" )]
+public class Wardrobe : GameResource
+{
+	public sealed class Slot
+	{
+		/// <summary>Just a label (Hair, Hat, Top...).</summary>
+		public string Name { get; set; }
+
+		/// <summary>Chance this slot is worn at all (0..1).</summary>
+		public float Chance { get; set; } = 1f;
+
+		/// <summary>Give the garment a random colour from its own tint range (items that have one).</summary>
+		public bool RandomTint { get; set; }
+
+		public List<Clothing> Items { get; set; } = new();
+	}
+
+	public List<Slot> Slots { get; set; } = new();
+
+	/// <summary>Citizen skin tone range (0..1, the avatar "Tint").</summary>
+	public float SkinToneMin { get; set; } = 0f;
+	public float SkinToneMax { get; set; } = 1f;
+
+	/// <summary>Height range (0..1, 0.5 = normal). Only applied where the dresser scales height.</summary>
+	public float HeightMin { get; set; } = 0.5f;
+	public float HeightMax { get; set; } = 0.5f;
+
+	/// <summary>The outfit for <paramref name="seed"/>: same seed, same outfit, on every machine.</summary>
+	public ClothingContainer Build( int seed )
+	{
+		var rng = new Random( seed );
+		var outfit = new ClothingContainer
+		{
+			Tint = Lerp( SkinToneMin, SkinToneMax, rng.NextSingle() ),
+			Height = Lerp( HeightMin, HeightMax, rng.NextSingle() ),
+		};
+
+		foreach ( var slot in Slots )
+		{
+			// Roll everything every time, so one slot's result never shifts the next slot's picks.
+			float roll = rng.NextSingle();
+			int pick = slot.Items.Count > 0 ? rng.Next( slot.Items.Count ) : -1;
+			float tint = rng.NextSingle();
+			if ( pick < 0 || roll >= slot.Chance ) continue;
+
+			var item = slot.Items[pick];
+			if ( item is null ) continue;
+			if ( outfit.Clothing.Any( e => e.Clothing is not null && !e.Clothing.CanBeWornWith( item ) ) ) continue;   // clash: skip
+			var entry = outfit.Add( item );
+			if ( slot.RandomTint && entry is not null ) entry.Tint = tint;
+		}
+
+		return outfit;
+	}
+
+	static float Lerp( float a, float b, float t ) => a + (b - a) * t;
+
+	/// <summary>The wardrobe at a resource path (null if missing).</summary>
+	public static Wardrobe Get( string path ) => string.IsNullOrEmpty( path ) ? null : ResourceLibrary.Get<Wardrobe>( path );
+}
+
+/// <summary>Putting outfits on a citizen body.</summary>
+public static class Outfits
+{
+	public const string Upper = "wardrobes/civ_upper.wardrobe";
+	public const string Slum = "wardrobes/civ_slum.wardrobe";
+	public const string Warzone = "wardrobes/civ_warzone.wardrobe";
+	public const string Worker = "wardrobes/civ_worker.wardrobe";
+	public const string Gang = "wardrobes/gang.wardrobe";
+	public const string Spacer = "wardrobes/spacer.wardrobe";
+	public const string Trader = "wardrobes/staff_trader.wardrobe";
+	public const string Broker = "wardrobes/staff_broker.wardrobe";
+	public const string ShipDealer = "wardrobes/staff_shipdealer.wardrobe";
+	public const string Croupier = "wardrobes/staff_croupier.wardrobe";
+
+	/// <summary>The civilians' everyday clothes for a housing hall (see setup_station.py: NW upper class, SE slums,
+	/// NE/SW warzone). A share of street people anywhere are station workers.</summary>
+	public static string ForHall( string hall, bool onStreet, Random rng )
+	{
+		if ( onStreet && rng.NextSingle() < 0.15f ) return Worker;
+		return hall switch
+		{
+			"Ring NW" => Upper,
+			"Ring SE" => Slum,
+			"Ring NE" or "Ring SW" => Warzone,
+			_ => Slum,
+		};
+	}
+
+	/// <summary>Dress <paramref name="body"/> (a citizen renderer) from <paramref name="wardrobe"/>, replacing whatever it
+	/// wore. The clothes are local to this machine (never networked): each machine dresses its own copy of the body.</summary>
+	public static void Dress( SkinnedModelRenderer body, Wardrobe wardrobe, int seed )
+	{
+		if ( !body.IsValid() ) return;
+		if ( wardrobe is null ) { Undress( body ); return; }
+		body.Tint = Color.White;   // the old per-NPC body tint would stain the skin
+		Dress( body, wardrobe.Build( seed ) );
+	}
+
+	/// <summary>Dress <paramref name="body"/> in a ready-made outfit (a player's avatar), through its <see cref="Dresser"/>.
+	/// The dresser keeps the outfit as its own manual list, so if it ever re-applies itself it puts the same clothes back.</summary>
+	public static void Dress( SkinnedModelRenderer body, ClothingContainer outfit )
+	{
+		if ( !body.IsValid() ) return;
+		if ( outfit is null ) { Undress( body ); return; }
+		var d = Dresser.GetOrCreate( body );
+		d.Source = Dresser.ClothingSource.Manual;
+		d.ApplyHeightScale = false;          // bodies stay the size the movement code expects
+		d.Clothing = new List<ClothingContainer.ClothingEntry>( outfit.Clothing );
+		d.ManualTint = outfit.Tint;
+		d.ManualHeight = outfit.Height;
+		d.Apply( outfit );
+		MarkLocal( body );
+	}
+
+	/// <summary>Take the clothes off (the plain citizen).</summary>
+	public static void Undress( SkinnedModelRenderer body )
+	{
+		if ( body?.GetComponent<Dresser>() is not Dresser d ) return;
+		d.Clothing = new();
+		d.Clear();
+	}
+
+	/// <summary>The clothing objects and the dresser Apply made: this machine's own, not sent or saved.</summary>
+	static void MarkLocal( SkinnedModelRenderer body )
+	{
+		foreach ( var child in body.GameObject.Children )
+			if ( child.Name.StartsWith( "Clothing" ) ) child.Flags |= GameObjectFlags.NotNetworked | GameObjectFlags.NotSaved;
+	}
+}

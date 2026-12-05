@@ -13,6 +13,8 @@ namespace SpaceBox;
 [Title( "Shipyard Trader" ), Category( "SpaceBox/Building" ), Icon( "sailing" )]
 public class ShipyardTrader : Interactable
 {
+	protected override void OnStart() => DressStaff( Outfits.ShipDealer );
+
 	public ShipyardTrader()
 	{
 		Prompt = "Shipyard";

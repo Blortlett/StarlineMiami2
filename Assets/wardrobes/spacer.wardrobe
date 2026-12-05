@@ -1,0 +1,115 @@
+{
+ "SkinToneMin": 0,
+ "SkinToneMax": 1,
+ "Slots": [
+  {
+   "Name": "Body",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/body/human01.clothing",
+    "models/citizen_clothes/body/human02.clothing",
+    "models/citizen_clothes/body/human03.clothing",
+    "models/citizen_clothes/body/human04.clothing",
+    "models/citizen_clothes/body/human05.clothing",
+    "models/citizen_clothes/body/human06.clothing",
+    "models/citizen_clothes/body/human07.clothing",
+    "models/citizen_clothes/body/human08.clothing",
+    "models/citizen_clothes/body/human09.clothing",
+    "models/citizen_clothes/body/human10.clothing",
+    "models/citizen_clothes/body/human11.clothing"
+   ]
+  },
+  {
+   "Name": "Hair",
+   "Chance": 0.85,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hair/hair_bobcut/hair_bobcut.clothing",
+    "models/citizen_clothes/hair/hair_longbob/hair_longbob.clothing",
+    "models/citizen_clothes/hair/hair_longbrown/Models/hair_longbrown.clothing",
+    "models/citizen_clothes/hair/hair_longcurly/hair_longcurly_brown.clothing",
+    "models/citizen_clothes/hair/hair_long_bangs/hair_long_bangs.clothing",
+    "models/citizen_clothes/hair/hair_messy_bun/hair_messy_bun.clothing",
+    "models/citizen_clothes/hair/hair_shortscruffy/hair_shortscruffy_brown.clothing",
+    "models/citizen_clothes/hair/hair_short_braids/hair_short_braids.clothing",
+    "models/citizen_clothes/hair/hair_short_dreadlocks/short_dreadlocks.clothing",
+    "models/citizen_clothes/hair/hair_slickedback/hair_slickedback.clothing",
+    "models/citizen_clothes/hair/hair_tight_ponytail/hair_tight_ponytail_brown.clothing",
+    "models/citizen_clothes/hair/hair_tied_braids/hair_tied_braids.clothing",
+    "models/citizen_clothes/hair/hair_tied_dreads/hair_tied_dreads.clothing",
+    "models/citizen_clothes/hair/hair_thinning_short/thinning_short.clothing",
+    "models/citizen_clothes/hair/hair_balding/hair_baldingbrown.clothing"
+   ]
+  },
+  {
+   "Name": "Facial hair",
+   "Chance": 0.25,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hair/goatee/goatee.clothing",
+    "models/citizen_clothes/hair/moustache/moustache.clothing",
+    "models/citizen_clothes/hair/medium_beard/medium_beard.clothing",
+    "models/citizen_clothes/hair/patchy_beard/patchy_beard.clothing",
+    "models/citizen_clothes/hair/mutton_chops/mutton_chops.clothing"
+   ]
+  },
+  {
+   "Name": "Head",
+   "Chance": 0.3,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hat/Headphones/Models/headphones.clothing",
+    "models/citizen_clothes/hat/Racer_Helmet/racer_helmet.clothing",
+    "models/citizen_clothes/hat/Scifi_Trooper_Helmet/scifi_trooper_helmet.clothing"
+   ]
+  },
+  {
+   "Name": "Suit",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/shirt/Jumpsuit/blue_jumpsuit.clothing",
+    "models/citizen_clothes/shirt/Fisherman_Jumpsuit/fisherman_jumpsuit.clothing",
+    "models/citizen_clothes/shirt/Army_Shirt/army_shirt.clothing"
+   ]
+  },
+  {
+   "Name": "Jacket",
+   "Chance": 0.5,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/jacket/Bomber_Jacket/bomber_jacket.clothing",
+    "models/citizen_clothes/jacket/Brown_Leather_Jacket/brown_leather_jacket.clothing",
+    "models/citizen_clothes/jacket/Wind_Breaker/wind_breaker.clothing"
+   ]
+  },
+  {
+   "Name": "Legs",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/trousers/CargoPants/brown_cargo_pants.clothing",
+    "models/citizen_clothes/trousers/CargoPants/cargo_pants_army.clothing",
+    "models/citizen_clothes/trousers/Jeans/jeans.clothing"
+   ]
+  },
+  {
+   "Name": "Shoes",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/shoes/Boots/army_boots.clothing",
+    "models/citizen_clothes/shoes/Boots/black_boots.clothing"
+   ]
+  },
+  {
+   "Name": "Gloves",
+   "Chance": 0.4,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/gloves/fingerless_gloves/fingerless_gloves.clothing"
+   ]
+  }
+ ]
+}

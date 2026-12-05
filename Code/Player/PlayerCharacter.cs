@@ -114,6 +114,7 @@ public class PlayerCharacter : CharacterBase
 		c.Interior = interior;
 
 		c.CreateBody();
+		c.Wear( AvatarOutfit, 0 );   // the player's own s&box avatar (owned items only; nothing is downloaded)
 
 		go.Components.Create<BuildMode>();
 		go.Components.Create<NetParent>();   // its parent (a station) may not be built yet on a joining client

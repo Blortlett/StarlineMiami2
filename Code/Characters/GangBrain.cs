@@ -50,8 +50,8 @@ public partial class NpcCharacter
 		bool rifle = Weapon == Items.Rifle;
 		Rounds = rifle ? 24 : 10;                       // what it drops
 		GameObject.Name = rifle ? "Gang Member (Rifle)" : "Gang Member";
-		Tint = new Color( 0.75f, 0.2f, 0.22f );
-		if ( Body?.GetComponent<SkinnedModelRenderer>() is SkinnedModelRenderer r ) r.Tint = Tint;
+		Tint = Color.White;
+		Wear( Outfits.Gang, Random.Shared.Next() );   // the gang uniform (red beanie/bandana, dark jackets) marks them now
 
 		// The captain's combat tuning, set per gun: the rifle sprays longer bursts.
 		ShotInterval = rifle ? 0.13f : 0.45f;

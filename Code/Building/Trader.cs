@@ -7,6 +7,8 @@ namespace SpaceBox;
 [Title( "Trader" ), Category( "SpaceBox/Building" ), Icon( "storefront" )]
 public class Trader : Interactable
 {
+	protected override void OnStart() => DressStaff( Outfits.Trader );
+
 	public Trader()
 	{
 		Prompt = "Trade";

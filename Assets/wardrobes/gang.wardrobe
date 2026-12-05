@@ -1,0 +1,101 @@
+{
+ "SkinToneMin": 0,
+ "SkinToneMax": 1,
+ "Slots": [
+  {
+   "Name": "Body",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/body/human01.clothing",
+    "models/citizen_clothes/body/human02.clothing",
+    "models/citizen_clothes/body/human03.clothing",
+    "models/citizen_clothes/body/human04.clothing",
+    "models/citizen_clothes/body/human05.clothing",
+    "models/citizen_clothes/body/human06.clothing",
+    "models/citizen_clothes/body/human07.clothing",
+    "models/citizen_clothes/body/human08.clothing",
+    "models/citizen_clothes/body/human09.clothing",
+    "models/citizen_clothes/body/human10.clothing",
+    "models/citizen_clothes/body/human11.clothing"
+   ]
+  },
+  {
+   "Name": "Hair",
+   "Chance": 0.6,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hair/hair_shortscruffy/hair_shortscruffy_brown.clothing",
+    "models/citizen_clothes/hair/hair_short_braids/hair_short_braids.clothing",
+    "models/citizen_clothes/hair/hair_tied_dreads/hair_tied_dreads.clothing",
+    "models/citizen_clothes/hair/hair_slickedback/hair_slickedback.clothing",
+    "models/citizen_clothes/hair/hair_tight_ponytail/hair_tight_ponytail_brown.clothing"
+   ]
+  },
+  {
+   "Name": "Signature",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hat/Beanie/beanie_red.clothing",
+    "models/citizen_clothes/hat/Beanie/beanie_red.clothing",
+    "models/citizen_clothes/hat/Bandana_Mask/bandana_mask.clothing"
+   ]
+  },
+  {
+   "Name": "Top",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/shirt/Tanktop/tanktop.clothing",
+    "models/citizen_clothes/shirt/Tshirt/tshirt.clothing"
+   ]
+  },
+  {
+   "Name": "Jacket",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/jacket/Brown_Leather_Jacket/black_leather_jacket.clothing",
+    "models/citizen_clothes/jacket/Biker_Jacket/biker_jacket.clothing",
+    "models/citizen_clothes/jacket/Hoodie/hoodie_black.clothing"
+   ]
+  },
+  {
+   "Name": "Legs",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/trousers/Jeans/jeans_black.clothing",
+    "models/citizen_clothes/trousers/TrackieBottoms/trackie_bottoms_black.clothing",
+    "models/citizen_clothes/trousers/CargoPants/cargo_pants_army.clothing"
+   ]
+  },
+  {
+   "Name": "Shoes",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/shoes/Boots/black_boots.clothing",
+    "models/citizen_clothes/shoes/Sneakers/sneakers.clothing"
+   ]
+  },
+  {
+   "Name": "Gloves",
+   "Chance": 0.5,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/gloves/fingerless_gloves/fingerless_gloves.clothing"
+   ]
+  },
+  {
+   "Name": "Tattoo",
+   "Chance": 0.4,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/makeup/neck_tattoo/neck_tattoo.clothing",
+    "models/citizen_clothes/makeup/traditional_face_tattoos/traditional_face_tattoos.clothing"
+   ]
+  }
+ ]
+}

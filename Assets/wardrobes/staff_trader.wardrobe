@@ -1,0 +1,80 @@
+{
+ "SkinToneMin": 0,
+ "SkinToneMax": 1,
+ "Slots": [
+  {
+   "Name": "Body",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/body/human01.clothing",
+    "models/citizen_clothes/body/human02.clothing",
+    "models/citizen_clothes/body/human03.clothing",
+    "models/citizen_clothes/body/human04.clothing",
+    "models/citizen_clothes/body/human05.clothing",
+    "models/citizen_clothes/body/human06.clothing",
+    "models/citizen_clothes/body/human07.clothing",
+    "models/citizen_clothes/body/human08.clothing",
+    "models/citizen_clothes/body/human09.clothing",
+    "models/citizen_clothes/body/human10.clothing",
+    "models/citizen_clothes/body/human11.clothing"
+   ]
+  },
+  {
+   "Name": "Hair",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hair/medium_beard/medium_beard.clothing"
+   ]
+  },
+  {
+   "Name": "Item 0",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hat/Flatcap/flatcap.clothing"
+   ]
+  },
+  {
+   "Name": "Item 1",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/shirt/Flannel_Shirt/flannel_shirt.clothing"
+   ]
+  },
+  {
+   "Name": "Item 2",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/vest/Chefs_Apron/chefs_apron.clothing"
+   ]
+  },
+  {
+   "Name": "Item 3",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/trousers/CargoPants/brown_cargo_pants.clothing"
+   ]
+  },
+  {
+   "Name": "Item 4",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/shoes/Boots/black_boots.clothing"
+   ]
+  },
+  {
+   "Name": "Item 5",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/glasses/Nerdy_Glasses/nerdy_glasses.clothing"
+   ]
+  }
+ ]
+}

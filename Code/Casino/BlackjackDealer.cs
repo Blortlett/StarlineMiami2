@@ -78,6 +78,8 @@ public sealed class BlackjackView
 [Title( "Blackjack Dealer" ), Category( "SpaceBox/Building" ), Icon( "style" )]
 public class BlackjackDealer : Interactable
 {
+	protected override void OnStart() => DressStaff( Outfits.Croupier );
+
 	[Property] public int MinBet { get; set; } = 10;
 	[Property] public int MaxBet { get; set; } = 2500;
 	[Property, Range( 1, 8 )] public int Decks { get; set; } = 6;

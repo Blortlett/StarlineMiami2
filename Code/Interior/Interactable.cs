@@ -33,4 +33,21 @@ public abstract class Interactable : Component
 	public virtual string GetPrompt( PlayerCharacter character ) => Prompt;
 
 	public abstract void Interact( PlayerCharacter character );
+
+	/// <summary>Staff (trader, dealer...): dress the citizen body on this object from <paramref name="wardrobePath"/>.
+	/// Static station NPCs exist on every machine, so each dresses its own copy, seeded by the station and its name so
+	/// everyone sees the same person.</summary>
+	protected void DressStaff( string wardrobePath )
+	{
+		if ( GetComponent<SkinnedModelRenderer>() is not SkinnedModelRenderer body ) return;
+		Outfits.Dress( body, Wardrobe.Get( wardrobePath ), StableHash( $"{Ship?.GameObject.Name}/{GameObject.Name}" ) );
+	}
+
+	/// <summary>A string hash that's the same on every machine and every run (string.GetHashCode isn't).</summary>
+	public static int StableHash( string s )
+	{
+		uint h = 2166136261;
+		foreach ( char c in s ?? "" ) { h ^= c; h *= 16777619; }
+		return (int)(h & 0x7fffffff);
+	}
 }

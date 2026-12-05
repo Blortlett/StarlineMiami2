@@ -134,10 +134,9 @@ public partial class NpcCharacter
 		_civPace = Random.Shared.Float( 0.32f, 0.48f );
 		GameObject.Name = $"Civilian ({role})";
 
-		// Clothes would be nicer; for now a muted random tint so a crowd isn't all one colour.
-		var hue = Random.Shared.Float( 0f, 360f );
-		Tint = new ColorHsv( hue, Random.Shared.Float( 0.1f, 0.45f ), Random.Shared.Float( 0.55f, 0.95f ) ).ToColor();
-		if ( Body?.GetComponent<SkinnedModelRenderer>() is SkinnedModelRenderer r ) r.Tint = Tint;
+		// Dressed for the quarter it lives in (upper class, slums, warzone); some street people are station workers.
+		Tint = Color.White;
+		Wear( Outfits.ForHall( street.Hall, role != CivRole.Home, Random.Shared ), Random.Shared.Next() );
 
 		_civDir = Random.Shared.Next( 2 ) == 0 ? -1 : 1;
 		_lane = street.Center + _civDir * Random.Shared.Float( 70f, 200f );   // keep right-ish, clear of the kerb props

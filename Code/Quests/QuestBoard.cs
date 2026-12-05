@@ -8,6 +8,8 @@ namespace SpaceBox;
 [Title( "Quest Board" ), Category( "SpaceBox/Quests" ), Icon( "assignment" )]
 public class QuestBoard : Interactable
 {
+	protected override void OnStart() => DressStaff( Outfits.Broker );
+
 	public QuestBoard()
 	{
 		Prompt = "Missions";

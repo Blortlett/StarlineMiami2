@@ -1,0 +1,124 @@
+{
+ "SkinToneMin": 0,
+ "SkinToneMax": 1,
+ "Slots": [
+  {
+   "Name": "Body",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/body/human01.clothing",
+    "models/citizen_clothes/body/human02.clothing",
+    "models/citizen_clothes/body/human03.clothing",
+    "models/citizen_clothes/body/human04.clothing",
+    "models/citizen_clothes/body/human05.clothing",
+    "models/citizen_clothes/body/human06.clothing",
+    "models/citizen_clothes/body/human07.clothing",
+    "models/citizen_clothes/body/human08.clothing",
+    "models/citizen_clothes/body/human09.clothing",
+    "models/citizen_clothes/body/human10.clothing",
+    "models/citizen_clothes/body/human11.clothing"
+   ]
+  },
+  {
+   "Name": "Hair",
+   "Chance": 0.95,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hair/hair_bobcut/hair_bobcut.clothing",
+    "models/citizen_clothes/hair/hair_slickedback/hair_slickedback.clothing",
+    "models/citizen_clothes/hair/hair_slicked_back_balding/hair_slicked_back_balding.clothing",
+    "models/citizen_clothes/hair/hair_tight_ponytail/hair_tight_ponytail_brown.clothing",
+    "models/citizen_clothes/hair/hair_longbrown/Models/hair_longbrown.clothing",
+    "models/citizen_clothes/hair/hair_messy_bun/hair_messy_bun.clothing",
+    "models/citizen_clothes/hair/hair_longcurly/hair_longcurly_brown.clothing"
+   ]
+  },
+  {
+   "Name": "Facial hair",
+   "Chance": 0.2,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hair/moustache/moustache.clothing",
+    "models/citizen_clothes/hair/handlebar_moustache/handlebar_moustache.clothing",
+    "models/citizen_clothes/hair/goatee/goatee.clothing"
+   ]
+  },
+  {
+   "Name": "Hat",
+   "Chance": 0.3,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hat/Fedora/fedora.clothing",
+    "models/citizen_clothes/hat/Fedora/fedora_brown.clothing",
+    "models/citizen_clothes/hat/Flatcap/flatcap.clothing"
+   ]
+  },
+  {
+   "Name": "Glasses",
+   "Chance": 0.15,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/glasses/Nerdy_Glasses/nerdy_glasses.clothing"
+   ]
+  },
+  {
+   "Name": "Top",
+   "Chance": 1,
+   "RandomTint": true,
+   "Items": [
+    "models/citizen_clothes/shirt/Waistcoat_and_Shirt/waistcoat_and_shirt.clothing",
+    "models/citizen_clothes/shirt/Polo_Shirt/polo_shirt.clothing",
+    "models/citizen_clothes/shirt/Polo_Shirt/polo_shirt_white.clothing",
+    "models/citizen_clothes/shirt/Flannel_Shirt/Variations/Blue_Shirt/blue_shirt.clothing",
+    "models/citizen_clothes/jumper/cardigan/cardigan.clothing",
+    "models/citizen_clothes/jumper/cardigan/cardigan_colored.clothing",
+    "models/citizen_clothes/jumper/sleeveless_jumper/sleeveless_jumper_grey.clothing"
+   ]
+  },
+  {
+   "Name": "Coat",
+   "Chance": 0.35,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/jacket/Winter_Coat/winter_coat.clothing",
+    "models/citizen_clothes/jacket/Brown_Leather_Jacket/brown_leather_jacket.clothing",
+    "models/citizen_clothes/jacket/Raincoat/raincoat.clothing"
+   ]
+  },
+  {
+   "Name": "Legs",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/trousers/SmartTrousers/trousers.smart.clothing",
+    "models/citizen_clothes/trousers/SmartTrousers/trousers.smart.clothing",
+    "models/citizen_clothes/trousers/Jeans/jeans_black.clothing",
+    "models/citizen_clothes/dress/posh_dress/Models/posh_dress.clothing",
+    "models/citizen_clothes/dress/dotted_dress/dotted_dress.clothing",
+    "models/citizen_clothes/dress/standard_skirt/standard_skirt.clothing"
+   ]
+  },
+  {
+   "Name": "Shoes",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/shoes/FlatShoes/Textures/flat_shoes.clothing",
+    "models/citizen_clothes/shoes/Boots/black_boots.clothing",
+    "models/citizen_clothes/shoes/Boot_Heels/boot_heels_black.clothing",
+    "models/citizen_clothes/shoes/Boot_Heels/boot_heels_brown.clothing"
+   ]
+  },
+  {
+   "Name": "Jewellery",
+   "Chance": 0.3,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/necklace/pearl_necklace/pearl_necklace.clothing",
+    "models/citizen_clothes/necklace/vintage_necklace/vintage_necklace.clothing",
+    "models/citizen_clothes/watch/modern_watch/modern_watch.clothing"
+   ]
+  }
+ ]
+}
