@@ -506,12 +506,13 @@ def housing(name, mid, rng):
                     road_doors.append((front[0], rng.uniform(110, (0.48 if war else 0.42) * width)) if state == "ruin" else front[0])
                     cur = {"rooms": [], "doors": [], "no": house_no, "row": row, "road": road, "box": (a0, a1, r0, r1),
                            "front": list(front), "side": [], "warehouse": False, "fixed": {}, "wide": [], "slum": True,
-                           "state": state}
+                           "state": state, "exits": [] if state == "ruin" else [("a", front[0], road)]}
                     for edge, first in ((a0, i == 0), (a1, i == len(cuts) - 2)):
                         if first and rng.random() < 0.4:
                             d = rng.uniform(r0 + DOOR / 2 + 50, r1 - DOOR / 2 - 50)
                             end_doors[edge] = d
                             cur["side"].append((edge, d))
+                            cur["exits"].append(("r", edge, d))
                     slum_house(a0, a1, r0, r1, row, tint, state == "ruin", 0.55 if war else 0.3)
                     if 0 < i:       # party wall; a hole through it if either side is a wreck (in the warzone, maybe gone)
                         if war and state == prev["state"] == "ruin" and rng.random() < 0.3:
@@ -1549,6 +1550,47 @@ def slum_street(hall, info, rng, war=False):
     return out
 
 
+# ── Doors: a sliding door (models/doors, Code/Interior/Door.cs) in every normal-width doorway that leads outside, in the
+# slums first (DOOR_HALLS). Wrecks' blown-open fronts and holes get none. Some doors in looted houses and wrecks are
+# jammed part (or all the way) open. A door is visual only and streams with its section.
+DOOR_HALLS = ("Ring SE",)
+DOORS_DIR = "models/doors/"
+DOOR_MID = 98.43        # the frame model spans 0..196.85 along its Y; the opening's middle is here
+DOOR_SLIDE = 104        # the panel is 103 wide; this clears the frame's opening
+
+
+def house_door(name, x, y, yaw, jam):
+    """A doorway at (x, y): local X across the wall, the panel sliding along +Y into the wall."""
+    off = f"0,{-DOOR_MID},0"
+    light = go(f"{name} Indicator", children=[
+        model(f"{name} Strip", BOX, pos="0,0,0", scale="0.28,1.4,0.08", tint="0.15,1,0.3,1"),
+        go(f"{name} Glow", [{"__type": "Sandbox.PointLight", "__guid": g(name + "/glow"), "__enabled": True,
+                             "LightColor": "0.15,1,0.3,1", "Radius": 170, "Attenuation": 1.4, "Shadows": False}], pos="0,0,20")],
+        pos="0,0,160")
+    return go(name, [{"__type": "SpaceBox.Door", "__guid": g(name + "/door"), "__enabled": True,
+                      "Slide": DOOR_SLIDE, "Jammed": round(jam, 2), "Locked": False}],
+              [model(f"{name} Frame", DOORS_DIR + "sm_bld_wall_doorframe_02.vmdl", pos=off),
+               model(f"{name} Panel", DOORS_DIR + "sm_bld_wall_door_01.vmdl", pos=off), light],
+              pos=f"{x:.1f},{y:.1f},{FLOOR}", rot=yaw_rot(yaw))
+
+
+def house_exits(hall, h, rng):
+    """Doors for a slum house's outside doorways (its road door and any alley door at a block's end)."""
+    out = []
+    a0, a1, r0, r1 = h["box"]
+    for k, (kind, p, q) in enumerate(h.get("exits", [])):
+        if kind == "a":     # in the road-side (arc) wall at radius q, angle p: slide towards the longer side
+            x, y = polar(p, q, 0)
+            yaw = p if (a1 - p) >= (p - a0) else p + 180
+        else:               # in a block-end (radial) wall at angle p, radius q: +Y (yaw p + 90) slides inwards
+            x, y = polar(p, q, 0)
+            yaw = p + 90 if (q - r0) >= (r1 - q) else p - 90
+        state = h.get("state")
+        jam = rng.uniform(0.5, 1.0) if state == "ruin" else rng.uniform(0.25, 0.7) if state == "looted" and rng.random() < 0.3 else 0
+        out.append(house_door(f"{hall} H{h['no']} Door {k}", x, y, yaw, jam))
+    return out
+
+
 for hall in DRESS_HALLS:
     rng = random.Random(hall + "/dressing")
     info = hall_info[hall]
@@ -1557,6 +1599,9 @@ for hall in DRESS_HALLS:
         hd += dress_war(hall, h, rng) if hall in WAR_HALLS else dress_slum(hall, h, rng) if h.get("slum") else dress_house(hall, h, rng)
     if hall in WAR_HALLS: hd += slum_street(hall, info, rng, war=True)
     else: hd += (slum_street if hall in SLUM_HALLS else street)(hall, info, rng)
+    if hall in DOOR_HALLS:
+        drng = random.Random(hall + "/doors")
+        for h in info["houses"]: hd += house_exits(hall, h, drng)
     kids.append(go(f"{hall} Dressing", children=hd))
 
 # ── Streaming sections. Everything purely visual (models, lights, labels, wall and floor boxes) is cut into sections - the
@@ -1565,7 +1610,7 @@ for hall in DRESS_HALLS:
 # prefab, always loaded. The walls and floors of each section are baked into its always-loaded StationSection marker, so
 # walking, NPCs and shots work the same whether a section is drawn or not.
 SECTION_DIR = "prefabs/stations/trade_station"
-VISUAL = {"Sandbox.ModelRenderer", "SpaceBox.InteriorBox", "Sandbox.PointLight", "Sandbox.TextRenderer"}
+VISUAL = {"Sandbox.ModelRenderer", "SpaceBox.InteriorBox", "Sandbox.PointLight", "Sandbox.TextRenderer", "SpaceBox.Door"}
 RING_CHUNKS = 6
 
 

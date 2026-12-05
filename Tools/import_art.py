@@ -243,6 +243,26 @@ for m in FURNITURE: import_model(m, "furniture")
 for m in PLANETS: import_model(m, "planets")
 
 
+# Doors: the doorframe FBX holds two meshes, the frame and its door panel (child node SM_Bld_Wall_Door_01). Each becomes
+# its own model from the same FBX (via the import filter) so the panel can slide open on its own (Code/Interior/Door.cs).
+DOORS = {"SM_Bld_Wall_Doorframe_02": "SM_Bld_Wall_Door_01"}
+
+
+def import_split(src_name, part, folder):
+    lower, fbx = src_name.lower(), f"models/{folder}/{src_name.lower()}.fbx"
+    copy(f"FBX/{src_name}.fbx", fbx)
+    base = VMDL.replace("%MAT%", ATLAS).replace("%FBX%", fbx).replace("%SCALE%", f"{REAL_SCALE:.5f}")
+    filt = "exception_list = [  ]"
+    assert filt in base
+    keep = base.replace("exclude_by_default = false", "exclude_by_default = true").replace(filt, f'exception_list = [ "{part}" ]')
+    drop = base.replace(filt, f'exception_list = [ "{part}" ]')
+    write(f"models/{folder}/{lower}.vmdl", drop.replace("%NAME%", lower))
+    write(f"models/{folder}/{part.lower()}.vmdl", keep.replace("%NAME%", part.lower()))
+
+
+for m, part in DOORS.items(): import_split(m, part, "doors")
+
+
 # ───────────────────────────── Planet materials ─────────────────────────────
 # The pack's planets are UV-mapped onto its land and cloud masks (they need its own planet shader). We bake a colour
 # texture per planet kind instead: low ground (black in the mask: sea, lava, sludge) to high ground, then clouds.
