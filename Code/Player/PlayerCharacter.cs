@@ -334,7 +334,8 @@ public class PlayerCharacter : CharacterBase
 	/// <list type="bullet">
 	/// <item>out of an airlock onto a spacewalk: from the airlock, to its outer door;</item>
 	/// <item>in from a spacewalk: from an outer door, to its airlock;</item>
-	/// <item>across a dock: from one ship's airlock to the other's airlock or the dock's entry, with the two ships together.</item>
+	/// <item>across a dock: from one ship's airlock to the other's airlock or the dock's entry, with the two ships together;</item>
+	/// <item>from a dock floor: from a parked ship's outer door, to its airlock.</item>
 	/// </list>
 	/// Plus a move the host made itself (<see cref="ExpectAboard"/>).
 	/// </summary>
@@ -353,6 +354,10 @@ public class PlayerCharacter : CharacterBase
 		if ( ship0.IsValid() && ship0 == ship1 ) return Near( w0, w1 );   // re-parented within one ship: fine if it didn't move
 		if ( !ship1.IsValid() ) return Locks( ship0 ).Any( a => Near( w0, a.WorldPosition ) && Near( w1, a.OutsidePoint ) );
 		if ( !ship0.IsValid() ) return Locks( ship1 ).Any( a => Near( w0, a.OutsidePoint ) && Near( w1, a.WorldPosition ) );
+
+		// From a station's dock floor in through a parked ship's rear door (Airlock.FromDockFloor).
+		if ( ship0.IsStatic && Locks( ship1 ).Any( a => Near( w0, a.OutsidePoint ) && Near( w1, a.WorldPosition ) && a.DockedStation?.Station == ship0 ) )
+			return true;
 
 		bool left = Locks( ship0 ).Any( a => Near( w0, a.WorldPosition ) );
 		bool arrived = Locks( ship1 ).Any( a => Near( w1, a.WorldPosition ) )
@@ -571,6 +576,17 @@ public class PlayerCharacter : CharacterBase
 			if ( d > it.Range || d >= best || (!it.CanInteract( this ) && it.Refusal( this ) is null) ) continue;
 			best = d;
 			Focus = it;
+		}
+
+		// Walking a station's dock: the rear door of a ship parked in it (see Airlock.FromDockFloor).
+		if ( !Ship.IsValid() || !Ship.IsStatic ) return;
+		foreach ( var it in Interactable.All )
+		{
+			if ( it is not Airlock a || !a.IsValid() || !a.Ship.IsValid() || a.Ship.IsStatic || a.Ship.IsDead ) continue;
+			float d = WorldPosition.WithZ( 0 ).Distance( a.OutsidePoint.WithZ( 0 ) );
+			if ( d > 160f || d >= best || !a.FromDockFloor( this ) || (!a.CanInteract( this ) && a.Refusal( this ) is null) ) continue;
+			best = d;
+			Focus = a;
 		}
 	}
 

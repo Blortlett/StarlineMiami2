@@ -35,6 +35,12 @@ public class Airlock : Interactable
 
 	public override string GetPrompt( PlayerCharacter character )
 	{
+		if ( FromDockFloor( character ) )
+			return !CanEnterFromOutside( character ) ? $"{Ship.DisplayName} (locked)"
+				: Ship == character.Player?.HomeShip ? "Board your ship"
+				: ShipOrder.For( Ship, character ) is not null ? $"Board your new {Ship.DisplayName}"
+				: UnclaimedShip.Is( Ship ) ? $"Board the unclaimed {Ship.DisplayName}"
+				: $"Board the {Ship.DisplayName}";
 		if ( character?.IsEva == true ) return Ship?.IsStatic == true ? "Enter station" : "Enter ship";
 		if ( DockedStation is not null ) return "Disembark";
 		if ( ShipInMyDock( character ) is Ship s )
@@ -67,9 +73,19 @@ public class Airlock : Interactable
 		GetComponentInParent<DockZone>() is DockZone dock && character?.Player?.HomeShip is Ship home
 		&& home.IsValid() && !home.IsDead && dock.Contains( home.WorldPosition );
 
+	/// <summary>The character is walking the floor of the station dock this (ship's) airlock's outer door opens into: they
+	/// board through the ship's rear door from the dock, no spacewalk.</summary>
+	public bool FromDockFloor( PlayerCharacter character ) =>
+		character.IsValid() && !character.IsEva && character.Ship.IsValid() && character.Ship.IsStatic
+		&& character.Ship != Ship && DockedStation is DockZone d && d.Station == character.Ship;
+
 	public override bool CanInteract( PlayerCharacter character ) =>
 		base.CanInteract( character ) && Ship.IsValid() && !Ship.IsDead
-		&& (character?.IsEva != true || CanEnterFromOutside( character ));
+		&& (character?.IsEva != true || CanEnterFromOutside( character ))
+		&& (!FromDockFloor( character ) || CanEnterFromOutside( character ));
+
+	public override string Refusal( PlayerCharacter character ) =>
+		FromDockFloor( character ) && !Ship.IsDead && !CanEnterFromOutside( character ) ? "Locked - this isn't your ship" : null;
 
 	/// <summary>
 	/// From outside: your own ship, stations, and a <see cref="Boardable"/> NPC ship while it can be boarded
@@ -88,7 +104,8 @@ public class Airlock : Interactable
 
 	public override void Interact( PlayerCharacter character )
 	{
-		if ( character.IsEva ) character.EnterShip( this );
+		if ( FromDockFloor( character ) ) character.MoveAboard( Ship, GameObject );
+		else if ( character.IsEva ) character.EnterShip( this );
 		else character.StartSpacewalk( this );
 	}
 }
