@@ -103,7 +103,7 @@ public abstract class CharacterBase : Component
 		vel = delta.Length <= step ? wish : vel + delta.Normal * step;
 
 		var from = new Vector2( LocalPosition.x, LocalPosition.y );
-		var to = Interior.ResolveCircle( from + vel * dt, Radius );
+		var to = Interior.ResolveCircle( from + vel * dt, Radius, this );   // (locked house doors too)
 
 		// Whatever the walls removed is velocity we no longer have (no sliding off into them next frame).
 		LocalVelocity = dt > 0f ? (to - from) / dt : Vector2.Zero;

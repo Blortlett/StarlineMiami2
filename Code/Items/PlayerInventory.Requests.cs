@@ -40,9 +40,16 @@ public partial class PlayerInventory
 		return mine && there ? ship.GetComponent<ShipLoadout>() : null;
 	}
 
-	/// <summary>The hold of a ship whose cargo window the caller may use (next to its hold, and allowed to open it).</summary>
+	/// <summary>The hold of a ship whose cargo window the caller may use (next to its hold, and allowed to open it), or the
+	/// caller's own house crate.</summary>
 	ShipCargo OpenableCargo( GameObject shipObject )
 	{
+		// Your own house crate (the container on your player object): only while you stand at your house's crate.
+		if ( shipObject.IsValid() && shipObject.GetComponent<ShipCargo>() is ShipCargo own && own == Pilot?.HomeCrate )
+		{
+			var me = Body;
+			return Interactable.All.OfType<HouseCrate>().Any( c => c.CanOpen( me ) && Near( me, c ) ) ? own : null;
+		}
 		var ship = shipObject?.GetComponent<Ship>();
 		var hold = ship.IsValid() ? ship.GetComponentInChildren<CargoHold>() : null;
 		var ch = Body;

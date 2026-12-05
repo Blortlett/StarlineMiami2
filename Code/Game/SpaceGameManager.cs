@@ -53,6 +53,7 @@ public class SpaceGameManager : Component, Component.INetworkListener
 		if ( connection == Connection.Local ) RemoveOfflinePlayer();
 		if ( !Rejoin( connection ) ) SpawnPlayer( connection );
 		foreach ( var field in Scene.GetAllComponents<AsteroidField>() ) field.SendStateTo( connection );   // mined-out rocks
+		HouseLocks.Of( Scene )?.SendAllTo( connection );   // who owns which house, which doors are locked
 	}
 
 	// ───────────────────────────── Leaving and coming back ─────────────────────────────
@@ -125,6 +126,9 @@ public class SpaceGameManager : Component, Component.INetworkListener
 		var go = PlayerPrefab.Clone( WorldPosition.WithZ( 0 ) + offset );
 		go.Name = $"Player ({owner?.DisplayName ?? "Local"})";
 		go.GetOrAddComponent<QuestLog>();   // before the network spawn, so the host's copy and the player's are the same component
+		// The storage crate in their house (a container that lives on the player, so it goes where they go).
+		var crate = new GameObject( go, true, PlayerPilot.HomeCrateName );
+		crate.Components.Create<ShipCargo>().Size = 24;
 
 		// Before the pilot's OnStart runs (next frame), so it spawns the right way.
 		if ( go.GetComponent<PlayerPilot>() is PlayerPilot pilot )
@@ -134,6 +138,9 @@ public class SpaceGameManager : Component, Component.INetworkListener
 			{
 				pilot.StartStation = FindStartStation();
 				if ( !pilot.StartStation.IsValid() ) Log.Warning( "Station start: no station with an interior in the scene" );
+				// A house in the slums: their spawn until they have a ship (none if every house is taken).
+				var house = HouseLocks.Of( Scene )?.Allocate( pilot.StartStation, HouseLocks.PlayerKey( owner ) );
+				if ( house.IsValid() ) pilot.HomeHouseId = house.GameObject.Id;
 				else if ( UnclaimedShipsInDocks && !_dockShipsSpawned )
 				{
 					_dockShipsSpawned = true;

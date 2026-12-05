@@ -109,7 +109,8 @@ public class QuestLog : Component
 		var interior = station?.GetComponentInChildren<ShipInterior>();
 		if ( !interior.IsValid() ) return false;
 		// Houses with a few rooms make the best fights; fall back to any free one.
-		var free = StationHouse.In( station ).Where( h => !h.Occupied && h.Rooms.Count > 0 ).ToList();
+		var locks = HouseLocks.Of( Scene );
+		var free = StationHouse.In( station ).Where( h => !h.Occupied && h.Rooms.Count > 0 && locks?.IsOwned( h ) != true ).ToList();   // never a player's home
 		var roomy = free.Where( h => h.Rooms.Count >= 3 ).ToList();
 		var pick = roomy.Count > 0 ? roomy : free;
 		if ( pick.Count == 0 ) return false;

@@ -169,7 +169,7 @@ public partial class NpcCharacter
 		{
 			_nextAwakeCheck = 1f;
 			_awake = Civ == CivRole.Flee || CivilianSpawner.PlayerNear( Ship, WorldPosition );
-			if ( _awake && Civ == CivRole.Home && HomeHouse.IsValid() && HomeHouse.Occupied ) LeaveHome();
+			if ( _awake && Civ == CivRole.Home && HomeHouse.IsValid() && (HomeHouse.Occupied || HouseLocks.Of( Scene )?.IsOwned( HomeHouse ) == true) ) LeaveHome();
 		}
 		if ( !_awake ) { Stand( dt ); return; }
 

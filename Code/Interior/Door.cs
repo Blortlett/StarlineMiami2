@@ -5,12 +5,13 @@ namespace SpaceBox;
 /// <summary>
 /// A sliding door in a doorway (the station's house fronts and alley doors). Purely visual and local to each machine: a
 /// door lives in a streamed section prefab, so every client has its own copy while that section is near its camera, and
-/// opens it for whoever walks up (players and NPCs alike). Doorways never block movement (only InteriorBox walls do), so
-/// nothing about a door is networked. <see cref="DoorSystem"/> does all the checking; doors themselves don't tick.
+/// opens it for whoever walks up (players and NPCs alike). Nothing about a door is networked: whether its house is locked
+/// comes from <see cref="HouseLocks"/> (which also does the blocking), and a door just doesn't open for someone who isn't
+/// let in. <see cref="DoorSystem"/> does all the checking; doors themselves don't tick.
 ///
 /// Layout: this object sits at the middle of the doorway on the floor, local X across the wall, local Y along it.
 /// <see cref="Panel"/> slides along local +Y by <see cref="Slide"/>. <see cref="Indicator"/> (a light over the door) is on
-/// only for the local player's nearest door: green when it opens for them, red when it's locked.
+/// only for the local player's nearest door: green when it opens for them, red when it's locked to them.
 /// </summary>
 public sealed class Door : Component
 {
@@ -20,8 +21,13 @@ public sealed class Door : Component
 	[Property] public float Slide { get; set; } = 104f;
 	/// <summary>How far open the door is stuck (0 = works, 1 = stuck wide open): broken doors in looted houses and wrecks.</summary>
 	[Property, Range( 0, 1 )] public float Jammed { get; set; }
-	/// <summary>Locked doors don't open and show red. Nothing locks doors yet (the host will own lock state later).</summary>
-	[Property] public bool Locked { get; set; }
+	/// <summary>The house this door belongs to (hall and number; streamed content can't refer to objects).</summary>
+	[Property] public string Hall { get; set; }
+	[Property] public int House { get; set; }
+	/// <summary>Between the house and the street or an alley: locks with the house. Doors between rooms never lock.</summary>
+	[Property] public bool Outer { get; set; }
+
+	internal StationHouse HouseRef;   // found by DoorSystem when it regrids
 
 	internal Vector3 Spot;          // world position of the doorway's middle (DoorSystem reads it when it regrids)
 	public bool Want { get; internal set; }       // someone is in range this tick
@@ -50,7 +56,7 @@ public sealed class Door : Component
 
 	protected override void OnDisabled() => Scene.GetSystem<DoorSystem>()?.Remove( this );
 
-	internal float Target => Locked ? Jammed : MathF.Max( Want ? 1f : 0f, Jammed );
+	internal float Target => MathF.Max( Want ? 1f : 0f, Jammed );
 
 	/// <summary>Move the panel to <paramref name="open"/> (0..1, eased).</summary>
 	internal void Apply( float open )
@@ -62,12 +68,12 @@ public sealed class Door : Component
 	}
 
 	/// <summary>Light the indicator (green = opens for you, red = locked) or turn it off.</summary>
-	internal void ShowIndicator( bool on )
+	internal void ShowIndicator( bool on, bool locked = false )
 	{
 		if ( !Indicator.IsValid() ) return;
 		Indicator.Enabled = on;
 		if ( !on ) return;
-		var c = Locked ? new Color( 1f, 0.12f, 0.08f ) : new Color( 0.15f, 1f, 0.3f );
+		var c = locked ? new Color( 1f, 0.12f, 0.08f ) : new Color( 0.15f, 1f, 0.3f );
 		if ( _strip.IsValid() ) _strip.Tint = c;
 		if ( _light.IsValid() ) _light.LightColor = c;
 	}
@@ -99,6 +105,8 @@ public sealed class DoorSystem : GameObjectSystem
 	bool _dirty;
 	float _wait;
 	Door _lit;
+	bool _litLocked;
+	HouseLocks _locks;
 
 	public DoorSystem( Scene scene ) : base( scene )
 	{
@@ -115,6 +123,19 @@ public sealed class DoorSystem : GameObjectSystem
 		_dirty = true;
 	}
 
+	/// <summary>A door's house: the station's house with its hall and number.</summary>
+	static StationHouse HouseOf( Door d )
+	{
+		var ship = d.GetComponentInParent<Ship>();
+		return StationHouse.In( ship ).FirstOrDefault( h => h.Number == d.House && h.Hall == d.Hall );
+	}
+
+	/// <summary>Is <paramref name="d"/> shut to <paramref name="c"/> (an outside door of a locked house it isn't let in, and
+	/// it's not already inside)?</summary>
+	bool ShutTo( Door d, CharacterBase c ) =>
+		d.Outer && _locks is not null && d.HouseRef.IsValid() && _locks.IsLocked( d.HouseRef )
+		&& !_locks.Allows( d.HouseRef, c ) && !HouseLocks.IsInside( d.HouseRef, c );
+
 	static (int, int) CellOf( Vector3 p ) => ((int)MathF.Floor( p.x / Cell ), (int)MathF.Floor( p.y / Cell ));
 
 	void Rebuild()
@@ -124,6 +145,7 @@ public sealed class DoorSystem : GameObjectSystem
 		foreach ( var d in _doors )
 		{
 			d.Spot = d.WorldPosition;     // read here, not on enable: streamed content is enabled before it's moved into place
+			if ( d.Outer && !d.HouseRef.IsValid() ) d.HouseRef = HouseOf( d );
 			var c = CellOf( d.Spot );
 			if ( !_grid.TryGetValue( c, out var list ) ) _grid[c] = list = new();
 			list.Add( d );
@@ -150,13 +172,14 @@ public sealed class DoorSystem : GameObjectSystem
 		if ( _wait > 0f ) return;
 		_wait = Interval;
 		if ( _dirty ) Rebuild();
+		_locks = HouseLocks.Of( Scene );
 
 		// Who wants which door open: every door forgets, then each character marks the doors it's near.
 		foreach ( var d in _doors ) d.Want = false;
 		foreach ( var c in CharacterBase.All )
 		{
 			if ( !c.IsValid() || c.Health <= 0f ) continue;
-			Mark( c.WorldPosition );
+			Mark( c );
 		}
 		foreach ( var d in _doors )
 			if ( d.Open != d.Target ) _moving.Add( d );
@@ -174,19 +197,22 @@ public sealed class DoorSystem : GameObjectSystem
 				if ( sq < bestSq && MathF.Abs( d.Spot.z - p.z ) < 150f ) { bestSq = sq; best = d; }
 			}
 		}
-		if ( best != _lit )
+		bool locked = best.IsValid() && ShutTo( best, me );
+		if ( best != _lit || locked != _litLocked )
 		{
 			if ( _lit.IsValid() ) _lit.ShowIndicator( false );
 			_lit = best;
-			if ( _lit.IsValid() ) _lit.ShowIndicator( true );
+			_litLocked = locked;
+			if ( _lit.IsValid() ) _lit.ShowIndicator( true, locked );
 		}
 	}
 
-	void Mark( Vector3 p )
+	void Mark( CharacterBase c )
 	{
+		var p = c.WorldPosition;
 		foreach ( var d in Near( p ) )
 		{
-			if ( d.Want || MathF.Abs( d.Spot.z - p.z ) > 150f ) continue;
+			if ( d.Want || MathF.Abs( d.Spot.z - p.z ) > 150f || ShutTo( d, c ) ) continue;
 			float r = d.Open > 0.01f ? StayOpen : OpenRange;
 			if ( (d.Spot - p).WithZ( 0 ).LengthSquared < r * r ) d.Want = true;
 		}

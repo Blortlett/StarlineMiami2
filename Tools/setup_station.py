@@ -423,7 +423,7 @@ def housing(name, mid, rng):
             cur["doors"].append(("a", d, at))
             if not ruin:
                 w.arc(at, a0, a1, [d])
-                cur["exits"].append(("a", d, at))       # gets a door (a wreck's doorways are too wide, or the wall's gone)
+                cur["exits"].append(("a", d, at, False))     # gets a door (a wreck's doorways are too wide, or the wall's gone)
             elif rng.random() > gone: w.arc(at, a0, a1, [(d, rng.uniform(90, 140))])
 
     def warehouse(a0, a1, r0, r1, fronts, road, row, tint):
@@ -508,22 +508,24 @@ def housing(name, mid, rng):
                     road_doors.append((front[0], rng.uniform(110, (0.48 if war else 0.42) * width)) if state == "ruin" else front[0])
                     cur = {"rooms": [], "doors": [], "no": house_no, "row": row, "road": road, "box": (a0, a1, r0, r1),
                            "front": list(front), "side": [], "warehouse": False, "fixed": {}, "wide": [], "slum": True,
-                           "state": state, "exits": [] if state == "ruin" else [("a", front[0], road)]}
+                           "state": state, "exits": [] if state == "ruin" else [("a", front[0], road, True)]}
                     for edge, first in ((a0, i == 0), (a1, i == len(cuts) - 2)):
                         if first and rng.random() < 0.4:
                             d = rng.uniform(r0 + DOOR / 2 + 50, r1 - DOOR / 2 - 50)
                             end_doors[edge] = d
                             cur["side"].append((edge, d))
-                            cur["exits"].append(("r", edge, d))
+                            cur["exits"].append(("r", edge, d, True))
                     slum_house(a0, a1, r0, r1, row, tint, state == "ruin", 0.55 if war else 0.3)
                     if 0 < i:       # party wall; a hole through it if either side is a wreck (in the warzone, maybe gone)
                         if war and state == prev["state"] == "ruin" and rng.random() < 0.3:
                             d = (r0 + r1) / 2
                             cur["side"].append((a0, d)); prev["side"].append((a0, d))
                         elif "ruin" in (state, prev["state"]) and rng.random() < (0.9 if war else 0.75):
-                            d = rng.uniform(r0 + 170, r1 - 170)
-                            w.radial(a0, r0, r1, [(d, rng.uniform(80, 160))])
-                            cur["side"].append((a0, d)); prev["side"].append((a0, d))
+                            d, hole = rng.uniform(r0 + 170, r1 - 170), rng.uniform(80, 160)
+                            if "lived" in (state, prev["state"]): w.radial(a0, r0, r1)     # lived-in houses lock: no way round the door
+                            else:
+                                w.radial(a0, r0, r1, [(d, hole)])
+                                cur["side"].append((a0, d)); prev["side"].append((a0, d))
                         else: w.radial(a0, r0, r1)
                     info["houses"].append(cur)
                     info["front"] += [(f, road) for f in front]
@@ -574,21 +576,21 @@ def house_doors(h):
 
     def eps(r): return math.degrees(40 / r)     # 40 units either side of a wall, as an angle at radius r
 
-    doors, links = [], []
+    doors, links, along = [], [], []
     for kind, p, q in h["doors"]:
         if kind == "r":     # radial wall at angle p, doorway at radius q
-            doors.append(polar(p, q, 0)); links += [room_at(p - eps(q), q), room_at(p + eps(q), q)]
+            doors.append(polar(p, q, 0)); links += [room_at(p - eps(q), q), room_at(p + eps(q), q)]; along.append(p)
         else:               # arc wall at radius q, doorway at angle p
-            doors.append(polar(p, q, 0)); links += [room_at(p, q - 40), room_at(p, q + 40)]
+            doors.append(polar(p, q, 0)); links += [room_at(p, q - 40), room_at(p, q + 40)]; along.append(p + 90)
     road = h["road"]
     inward = -40 if h["row"] == 0 else 40       # from the road-side wall into the house
     for f in h["front"]:
-        doors.append(polar(f, road, 0)); links += [room_at(f, road + inward), -1]
+        doors.append(polar(f, road, 0)); links += [room_at(f, road + inward), -1]; along.append(f + 90)
     a0, a1, _, _ = h["box"]
     for edge, d in h["side"]:
         inside = edge + eps(d) if edge == a0 else edge - eps(d)
-        doors.append(polar(edge, d, 0)); links += [room_at(inside, d), -1]
-    return [(doors[i], links[2 * i], links[2 * i + 1]) for i in range(len(doors))]
+        doors.append(polar(edge, d, 0)); links += [room_at(inside, d), -1]; along.append(edge)
+    return [(doors[i], links[2 * i], links[2 * i + 1], along[i]) for i in range(len(doors))]
 
 
 def house_tag(hall, h):
@@ -597,7 +599,7 @@ def house_tag(hall, h):
     rooms = h["rooms"]
     hd = house_doors(h)
     doors = [d[0] for d in hd]
-    links = [x for d in hd for x in d[1:]]
+    links = [x for d in hd for x in d[1:3]]
 
     def v(xy): return f"{xy[0]:.1f},{xy[1]:.1f},{FLOOR}"
     a0, a1, r0, r1 = h["box"]
@@ -606,7 +608,8 @@ def house_tag(hall, h):
     return go(name, [{"__type": "SpaceBox.StationHouse", "__guid": g(name + "/house"), "__enabled": True,
                       "Hall": hall, "Number": h["no"], "Center": v(centre),
                       "Rooms": [v(polar((r[0] + r[1]) / 2, (r[2] + r[3]) / 2, 0)) for r in rooms],
-                      "Doors": [v(d) for d in doors], "DoorRooms": links}])
+                      "Doors": [v(d) for d in doors], "DoorRooms": links,
+                      "DoorAlong": [round(d[3] % 360, 3) for d in hd], "State": h.get("state", "")}])
 
 
 hall_info = {}
@@ -1065,8 +1068,8 @@ def room_roles(h, hd):
         if n == 1: roles[free[0]], free = "storage+workshop", []
         for k, i in enumerate(sorted(free, key=lambda i: -area[i])): roles[i] = "storage" if k % 2 == 0 else "workshop"
         return [roles[i] for i in range(len(rooms))]
-    entry = {a for _, a, b in hd if b == -1} | {b for _, a, b in hd if a == -1}
-    adj = {frozenset((a, b)) for _, a, b in hd if a >= 0 and b >= 0 and a != b}
+    entry = {a for _, a, b, _ in hd if b == -1} | {b for _, a, b, _ in hd if a == -1}
+    adj = {frozenset((a, b)) for _, a, b, _ in hd if a >= 0 and b >= 0 and a != b}
     near = set(adj)                 # rooms off the same hallway count as next to each other (but don't open onto each other)
     for hl in (i for i, role in fixed.items() if role == "hall"):
         off = [x for p in adj if hl in p for x in p if x != hl]
@@ -1152,7 +1155,7 @@ class RoomFill:
                 self.rects.append((x, y, ex, ey))
                 (wx, wy), ang = self.world(x, y)
                 self.out.append(gp.build(name, wx, wy, ang + yaw))
-                return True
+                return wx, wy, ang + yaw        # where it went (truthy)
         return False
 
 
@@ -1161,7 +1164,7 @@ def dress_house(hall, h, rng):
     roles = room_roles(h, hd)
     out = []
     for ri, (room, role) in enumerate(zip(h["rooms"], roles)):
-        fill = RoomFill(room, [p for p, a, b in hd if ri in (a, b)], rng)
+        fill = RoomFill(room, [p for p, a, b, _ in hd if ri in (a, b)], rng)
         fill.doors += [fill.local(p) for p in h.get("wide", ()) if abs(fill.local(p)[0]) <= fill.hx + 40
                        and abs(fill.local(p)[1]) <= fill.hy + 40]
         base = f"{hall} H{h['no']} R{ri}"
@@ -1406,7 +1409,7 @@ def dress_war(hall, h, rng):
     ruin = h["state"] == "ruin"
     out = []
     for ri, room in enumerate(h["rooms"]):
-        fill = RoomFill(room, [p for p, a, b in hd if ri in (a, b)], rng)
+        fill = RoomFill(room, [p for p, a, b, _ in hd if ri in (a, b)], rng)
         base = f"{hall} H{h['no']} R{ri}"
         kit = rng.sample(RUIN_KIT, rng.randint(3, 5)) if ruin else rng.sample(RUIN_KIT, rng.randint(0, 2))
         for k, (build, where) in enumerate(kit):
@@ -1423,14 +1426,52 @@ def dress_war(hall, h, rng):
     return out
 
 
+def pc_desk():
+    """The station computer's desk set (prefabs/props/station_computer.prefab) as a group: back to the wall, the stool
+    out in the room. Visual only; the working computer is a separate always-loaded object (house_logic)."""
+    gp = Grp(64, 64)
+    gp.parts += [("m", FUR + "sm_prop_desk_small_01.vmdl", -12, 0, 0, 180, 0, (1, 1, 1), None),
+                 ("m", FUR + "sm_prop_screen_01.vmdl", -21, 8.4, 38.5, 0, 50, (1, 1, 1), None),
+                 ("m", FUR + "sm_prop_screen_01.vmdl", -21, -8.4, 38.5, 0, 50, (1, 1, 1), None),
+                 ("m", FUR + "sm_prop_stool_01.vmdl", 20, 0, 0, 0, 0, (1, 1, 1), None),
+                 ("l", None, -8, 0, 49.7, 0, 0, 110, "0.45,0.6,1.4,1")]
+    return gp
+
+
+def storage_crate(): return single("crate_wide_01", 1.6)
+
+
+def house_logic(hall, h, kind, at):
+    """An always-loaded gameplay object for a lived-in slum house: its working computer or its storage crate (the
+    owner's own crate, Code/Quests/HouseCrate.cs). at = (x, y, yaw) of the visual it belongs to."""
+    x, y, yaw = at
+    name = f"{hall} H{h['no']} {kind}"
+    if kind == "Computer":
+        comp = {"__type": "SpaceBox.StationComputer", "__guid": g(name + "/c"), "__enabled": True,
+                "ComputerName": f"Home{h['no']:02d}", "Prompt": "Use computer", "Range": 120}
+    else:
+        comp = {"__type": "SpaceBox.HouseCrate", "__guid": g(name + "/c"), "__enabled": True,
+                "Hall": hall, "House": h["no"], "Range": 110}
+    return go(name, [comp], pos=f"{x:.1f},{y:.1f},{FLOOR}", rot=yaw_rot(yaw))
+
+
 def dress_slum(hall, h, rng):
     hd = house_doors(h)
     state = h["state"]
     out = []
+    n_rooms = len(h["rooms"])
     for ri, room in enumerate(h["rooms"]):
         role = h["fixed"][ri]
-        fill = RoomFill(room, [p for p, a, b in hd if ri in (a, b)], rng)
+        fill = RoomFill(room, [p for p, a, b, _ in hd if ri in (a, b)], rng)
         base = f"{hall} H{h['no']} R{ri}"
+        # A lived-in house: a computer in the back room (its bed comes with the room's kit), a storage crate in the
+        # middle room (the front room in a two-room house). First, so they always find room.
+        if state == "lived" and ri == n_rooms - 1:
+            at = fill.place(pc_desk(), "wall", f"{base} Computer Desk")
+            if at: out.append(house_logic(hall, h, "Computer", at))
+        if state == "lived" and ri == (1 if n_rooms >= 3 else 0):
+            at = fill.place(storage_crate(), "wall", f"{base} Storage Crate")
+            if at: out.append(house_logic(hall, h, "Crate", at))
         if state == "ruin": kit = rng.sample(RUIN_KIT, rng.randint(2, 4))
         elif state == "looted": kit = LOOTED_KIT[role]
         else: kit = SLUM_KIT[role]
@@ -1561,7 +1602,7 @@ DOOR_MID = 98.43        # the frame model spans 0..196.85 along its Y; the openi
 DOOR_SLIDE = 104        # the panel is 103 wide; this clears the frame's opening
 
 
-def house_door(name, x, y, yaw, jam):
+def house_door(name, x, y, yaw, jam, hall, house, outer):
     """A doorway at (x, y): local X across the wall, the panel sliding along +Y into the wall."""
     off = f"0,{-DOOR_MID},0"
     light = go(f"{name} Indicator", children=[
@@ -1570,7 +1611,7 @@ def house_door(name, x, y, yaw, jam):
                              "LightColor": "0.15,1,0.3,1", "Radius": 170, "Attenuation": 1.4, "Shadows": False}], pos="0,0,20")],
         pos="0,0,160")
     return go(name, [{"__type": "SpaceBox.Door", "__guid": g(name + "/door"), "__enabled": True,
-                      "Slide": DOOR_SLIDE, "Jammed": round(jam, 2), "Locked": False}],
+                      "Slide": DOOR_SLIDE, "Jammed": round(jam, 2), "Hall": hall, "House": house, "Outer": outer}],
               [model(f"{name} Frame", DOORS_DIR + "sm_bld_wall_doorframe_02.vmdl", pos=off),
                model(f"{name} Panel", DOORS_DIR + "sm_bld_wall_door_01.vmdl", pos=off), light],
               pos=f"{x:.1f},{y:.1f},{FLOOR}", rot=yaw_rot(yaw))
@@ -1580,7 +1621,7 @@ def house_exits(hall, h, rng):
     """Doors for a slum house's doorways: its road door, any alley door at a block's end, and the ones between rooms."""
     out = []
     a0, a1, r0, r1 = h["box"]
-    for k, (kind, p, q) in enumerate(h.get("exits", [])):
+    for k, (kind, p, q, outer) in enumerate(h.get("exits", [])):
         if kind == "a":     # in an arc wall (road side or between rooms) at radius q, angle p: slide towards the longer side
             x, y = polar(p, q, 0)
             yaw = p if (a1 - p) >= (p - a0) else p + 180
@@ -1589,7 +1630,7 @@ def house_exits(hall, h, rng):
             yaw = p + 90 if (q - r0) >= (r1 - q) else p - 90
         state = h.get("state")
         jam = rng.uniform(0.5, 1.0) if state == "ruin" else rng.uniform(0.25, 0.7) if state == "looted" and rng.random() < 0.3 else 0
-        out.append(house_door(f"{hall} H{h['no']} Door {k}", x, y, yaw, jam))
+        out.append(house_door(f"{hall} H{h['no']} Door {k}", x, y, yaw, jam, hall, h["no"], outer))
     return out
 
 
@@ -1604,7 +1645,10 @@ for hall in DRESS_HALLS:
     if hall in DOOR_HALLS:
         drng = random.Random(hall + "/doors")
         for h in info["houses"]: hd += house_exits(hall, h, drng)
-    kids.append(go(f"{hall} Dressing", children=hd))
+    # Gameplay objects (house computers and crates) go on their own: a container holding one stays loaded whole.
+    def is_logic(o): return any(c["__type"] in ("SpaceBox.StationComputer", "SpaceBox.HouseCrate") for c in o["Components"])
+    kids += [o for o in hd if is_logic(o)]
+    kids.append(go(f"{hall} Dressing", children=[o for o in hd if not is_logic(o)]))
 
 # ── Streaming sections. Everything purely visual (models, lights, labels, wall and floor boxes) is cut into sections - the
 # hub, each spoke corridor, each dock, each ring hall in 6 chunks - and written as its own prefab, which SpaceBox.SectionStreamer

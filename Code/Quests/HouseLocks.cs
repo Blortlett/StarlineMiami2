@@ -1,0 +1,243 @@
+using System;
+
+namespace SpaceBox;
+
+/// <summary>
+/// Who may go through the outside doors of the slum houses (<see cref="StationHouse.Lockable"/>: the lived-in ones).
+///
+/// The host decides. A house is locked when someone lives there - a player it was given to (<see cref="Allocate"/>, the
+/// player's spawn until they have a ship) or civilians at home - and no gang raid is on in it
+/// (<see cref="StationHouse.Occupied"/>). Its whitelist is its owner and its resident civilians; more entries (friends)
+/// can be added later. The host works this out about once a second and sends each house's state to every machine when
+/// it changes (and all of it to a player who joins), so every machine can:
+/// <list type="bullet">
+/// <item>block walking: each locked house's outside doorways are a wall for anyone not on its whitelist
+/// (<see cref="PushOutOfGates"/>, used by <see cref="ShipInterior.ResolveCircle(Vector2, float, CharacterBase)"/>);
+/// someone already inside can always walk out;</item>
+/// <item>show it: a locked door doesn't open for them and its light is red (<see cref="DoorSystem"/>).</item>
+/// </list>
+/// Players move on their own machine, so the host also checks they never step into a locked house from outside
+/// (<see cref="LockedHouseAt"/>, from <see cref="PlayerCharacter"/>'s motion check). Doors between rooms never lock.
+/// </summary>
+public sealed class HouseLocks : GameObjectSystem
+{
+	public sealed class Info
+	{
+		/// <summary>Owner's player key ("" = nobody's).</summary>
+		public string Owner = "";
+		public bool Locked;
+		/// <summary>Whitelist: "p:&lt;player key&gt;" and "n:&lt;NPC object id&gt;".</summary>
+		public HashSet<string> Allow = new();
+		public string Signature = "";
+	}
+
+	/// <summary>A locked-door wall: one outside doorway of a lockable house.</summary>
+	readonly record struct Gate( StationHouse House, ShipInterior.WallRect Rect );
+
+	/// <summary>A lockable house's bounding box (ship-local), for quick "is this point in it" tests.</summary>
+	readonly record struct Box( StationHouse House, Vector2 Min, Vector2 Max );
+
+	readonly Dictionary<Guid, Info> _info = new();
+	readonly Dictionary<ShipInterior, (List<Gate> Gates, List<Box> Boxes)> _byInterior = new();
+	float _poll;
+
+	public const float PollInterval = 1f;
+	const float GateHalfWidth = 74f;     // the doorway is 140 wide; a little over so nobody squeezes past an edge
+	const float GateHalfDepth = 12f;     // the wall is 24 thick
+
+	public HouseLocks( Scene scene ) : base( scene )
+	{
+		Listen( Stage.StartUpdate, 20, Tick, "HouseLocks" );
+	}
+
+	public static HouseLocks Of( Scene scene ) => scene?.GetSystem<HouseLocks>();
+
+	// ───────────────────────────── Who's who ─────────────────────────────
+
+	/// <summary>A player's key (stable across reconnects): their Steam account, or "offline".</summary>
+	public static string PlayerKey( Connection c ) => Networking.IsActive && c is not null ? SpaceGameManager.PlayerKey( c ) : "offline";
+
+	/// <summary>A character's whitelist entry.</summary>
+	public static string KeyOf( CharacterBase c ) => c switch
+	{
+		PlayerCharacter p => "p:" + PlayerKey( p.Network.Owner ),
+		NpcCharacter n => "n:" + n.GameObject.Id,
+		_ => null,
+	};
+
+	public Info InfoOf( StationHouse h ) => h.IsValid() && _info.TryGetValue( h.GameObject.Id, out var i ) ? i : null;
+	public bool IsLocked( StationHouse h ) => InfoOf( h )?.Locked == true;
+	public string OwnerOf( StationHouse h ) => InfoOf( h )?.Owner ?? "";
+	public bool IsOwned( StationHouse h ) => !string.IsNullOrEmpty( OwnerOf( h ) );
+	public bool IsOwnedBy( StationHouse h, PlayerCharacter p ) => p.IsValid() && IsOwned( h ) && OwnerOf( h ) == PlayerKey( p.Network.Owner );
+
+	/// <summary>May <paramref name="c"/> go through <paramref name="h"/>'s outside doors right now?</summary>
+	public bool Allows( StationHouse h, CharacterBase c )
+	{
+		var info = InfoOf( h );
+		if ( info is null || !info.Locked ) return true;
+		var key = KeyOf( c );
+		return key is not null && info.Allow.Contains( key );
+	}
+
+	/// <summary>Is <paramref name="c"/> inside <paramref name="h"/> (in one of its rooms)?</summary>
+	public static bool IsInside( StationHouse h, CharacterBase c ) =>
+		c.IsValid() && h.IsValid() && h.RoomAt( new Vector2( c.LocalPosition.x, c.LocalPosition.y ) ) != StationHouse.Outside;
+
+	// ───────────────────────────── Host: owners and the whitelist ─────────────────────────────
+
+	/// <summary>Host: give the player with key <paramref name="playerKey"/> a lived-in house on <paramref name="station"/>
+	/// (their own again if they have one). Prefers houses with nobody home and three rooms. Null if none is free.</summary>
+	public StationHouse Allocate( Ship station, string playerKey )
+	{
+		var houses = StationHouse.In( station ).Where( h => h.Lockable && h.Rooms.Count > 0 ).ToList();
+		var mine = houses.FirstOrDefault( h => OwnerOf( h ) == playerKey );
+		if ( mine.IsValid() ) return mine;
+
+		var homes = Residents();
+		var free = houses.Where( h => !IsOwned( h ) && !h.Occupied ).ToList();
+		if ( free.Count == 0 ) return null;
+		var pick = free.OrderBy( h => homes.ContainsKey( h ) ? 1 : 0 ).ThenBy( h => h.Rooms.Count >= 3 ? 0 : 1 )
+			.ThenBy( _ => Random.Shared.Next() ).First();
+		Get( pick ).Owner = playerKey;
+		Refresh( pick, homes );
+		Log.Info( $"Houses: {pick.DisplayName} is {playerKey}'s home" );
+		return pick;
+	}
+
+	/// <summary>The house a player owns on any station (host or the player's own machine), or null.</summary>
+	public StationHouse HouseOf( string playerKey ) =>
+		string.IsNullOrEmpty( playerKey ) ? null : Scene.GetAllComponents<StationHouse>().FirstOrDefault( h => OwnerOf( h ) == playerKey );
+
+	Info Get( StationHouse h )
+	{
+		if ( !_info.TryGetValue( h.GameObject.Id, out var i ) ) _info[h.GameObject.Id] = i = new Info();
+		return i;
+	}
+
+	/// <summary>Civilians at home, by house (host: civilians only live there).</summary>
+	Dictionary<StationHouse, List<NpcCharacter>> Residents()
+	{
+		var homes = new Dictionary<StationHouse, List<NpcCharacter>>();
+		foreach ( var c in CharacterBase.All )
+		{
+			if ( c is not NpcCharacter n || !n.IsValid() || n.IsDead || n.Civ != NpcCharacter.CivRole.Home || !n.HomeHouse.IsValid() ) continue;
+			if ( !homes.TryGetValue( n.HomeHouse, out var list ) ) homes[n.HomeHouse] = list = new();
+			list.Add( n );
+		}
+		return homes;
+	}
+
+	void Tick()
+	{
+		if ( !Net.IsAuthority ) return;
+		_poll -= Time.Delta;
+		if ( _poll > 0f ) return;
+		_poll = PollInterval;
+		var homes = Residents();
+		foreach ( var h in Scene.GetAllComponents<StationHouse>() )
+			if ( h.Lockable ) Refresh( h, homes );
+	}
+
+	/// <summary>Host: work out a house's lock and whitelist; tell everyone if it changed.</summary>
+	void Refresh( StationHouse h, Dictionary<StationHouse, List<NpcCharacter>> homes )
+	{
+		var info = Get( h );
+		var allow = new HashSet<string>();
+		if ( !string.IsNullOrEmpty( info.Owner ) ) allow.Add( "p:" + info.Owner );
+		if ( homes.TryGetValue( h, out var people ) )
+			foreach ( var n in people ) allow.Add( "n:" + n.GameObject.Id );
+		bool locked = h.Lockable && !h.Occupied && allow.Count > 0;
+		var joined = string.Join( ";", allow.OrderBy( x => x ) );
+		var sig = $"{info.Owner}|{locked}|{joined}";
+		if ( sig == info.Signature ) return;
+		info.Signature = sig;
+		info.Locked = locked;
+		info.Allow = allow;
+		if ( Networking.IsActive ) HouseState( h.GameObject.Id, info.Owner, locked, joined );
+	}
+
+	/// <summary>Host: every house's state to a player who just joined.</summary>
+	public void SendAllTo( Connection connection )
+	{
+		if ( !Networking.IsActive || connection is null ) return;
+		using ( Rpc.FilterInclude( connection ) )
+			foreach ( var (id, info) in _info )
+				HouseState( id, info.Owner, info.Locked, string.Join( ";", info.Allow.OrderBy( x => x ) ) );
+	}
+
+	[Rpc.Broadcast]
+	static void HouseState( Guid house, string owner, bool locked, string allow )
+	{
+		if ( Net.IsAuthority ) return;
+		var sys = Of( Game.ActiveScene );
+		if ( sys is null ) return;
+		if ( !sys._info.TryGetValue( house, out var info ) ) sys._info[house] = info = new Info();
+		info.Owner = owner ?? "";
+		info.Locked = locked;
+		info.Allow = new HashSet<string>( (allow ?? "").Split( ';', StringSplitOptions.RemoveEmptyEntries ) );
+		info.Signature = $"{info.Owner}|{locked}|{allow}";
+	}
+
+	// ───────────────────────────── Walls in locked doorways ─────────────────────────────
+
+	(List<Gate> Gates, List<Box> Boxes) Layout( ShipInterior interior )
+	{
+		if ( _byInterior.TryGetValue( interior, out var cached ) && cached.Boxes.All( b => b.House.IsValid() ) ) return cached;
+		var gates = new List<Gate>();
+		var boxes = new List<Box>();
+		foreach ( var h in StationHouse.In( interior.Ship ) )
+		{
+			if ( !h.Lockable || h.Rooms.Count == 0 ) continue;
+			var min = new Vector2( float.MaxValue ); var max = new Vector2( float.MinValue );
+			foreach ( var r in h.Rooms ) { min = Vector2.Min( min, new Vector2( r.x, r.y ) ); max = Vector2.Max( max, new Vector2( r.x, r.y ) ); }
+			for ( int i = 0; i < h.Doors.Count; i++ )
+			{
+				var d = h.DoorPoint( i );
+				min = Vector2.Min( min, d ); max = Vector2.Max( max, d );
+				if ( !h.IsOutsideDoor( i ) || i >= h.DoorAlong.Count ) continue;
+				float a = h.DoorAlong[i].DegreeToRadian();
+				var along = new Vector2( MathF.Cos( a ), MathF.Sin( a ) );
+				var across = new Vector2( -along.y, along.x );
+				gates.Add( new Gate( h, new ShipInterior.WallRect( d, across, along, GateHalfDepth, GateHalfWidth ) ) );
+			}
+			boxes.Add( new Box( h, min - 150f, max + 150f ) );
+		}
+		var layout = (gates, boxes);
+		_byInterior[interior] = layout;
+		return layout;
+	}
+
+	/// <summary>Push a circle (ship-local) out of the doorways of locked houses <paramref name="who"/> may not enter.
+	/// Someone inside a house can always leave it. True if it moved.</summary>
+	public bool PushOutOfGates( ShipInterior interior, CharacterBase who, ref Vector2 p, float radius )
+	{
+		if ( _info.Count == 0 ) return false;
+		var (gates, _) = Layout( interior );
+		bool moved = false;
+		float reach = GateHalfWidth + radius + 10f;
+		foreach ( var g in gates )
+		{
+			if ( (g.Rect.Center - p).LengthSquared > reach * reach ) continue;
+			if ( Allows( g.House, who ) || IsInside( g.House, who ) ) continue;
+			moved |= ShipInterior.PushOut( ref p, g.Rect, radius );
+		}
+		return moved;
+	}
+
+	/// <summary>The lockable house a ship-local point is in, or null.</summary>
+	public StationHouse HouseAt( ShipInterior interior, Vector2 p )
+	{
+		foreach ( var b in Layout( interior ).Boxes )
+			if ( p.x >= b.Min.x && p.y >= b.Min.y && p.x <= b.Max.x && p.y <= b.Max.y && b.House.RoomAt( p ) != StationHouse.Outside )
+				return b.House;
+		return null;
+	}
+
+	/// <summary>The locked house a ship-local point is in, if <paramref name="who"/> isn't allowed in it; else null.</summary>
+	public StationHouse LockedHouseAt( ShipInterior interior, Vector2 p, CharacterBase who )
+	{
+		var h = HouseAt( interior, p );
+		return h.IsValid() && !Allows( h, who ) ? h : null;
+	}
+}

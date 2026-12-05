@@ -164,7 +164,8 @@ public class CivilianSpawner : Component
 		int people = 0;
 
 		// At home: exactly HomeChance of the houses (random which), and PairChance of those get two. Not where a gang is.
-		var homes = houses.Where( h => !h.Occupied ).OrderBy( _ => Random.Shared.Next() ).Take( (int)MathF.Round( houses.Count * HomeChance ) ).ToList();
+		var locks = HouseLocks.Of( Scene );
+		var homes = houses.Where( h => !h.Occupied && locks?.IsOwned( h ) != true ).OrderBy( _ => Random.Shared.Next() ).Take( (int)MathF.Round( houses.Count * HomeChance ) ).ToList();
 		int pairs = (int)MathF.Round( homes.Count * PairChance );
 		foreach ( var h in homes )
 		{
@@ -244,7 +245,7 @@ public class CivilianSpawner : Component
 			if ( s.Npc is null ) continue;     // still queued to spawn
 			if ( !s.Gone ) { s.Gone = true; s.SinceGone = 0f; continue; }
 			if ( s.SinceGone < RefillDelay || !s.Interior.IsValid() ) continue;
-			if ( s.Role == NpcCharacter.CivRole.Home && (!s.House.IsValid() || s.House.Occupied) ) continue;   // a gang's in
+			if ( s.Role == NpcCharacter.CivRole.Home && (!s.House.IsValid() || s.House.Occupied || HouseLocks.Of( Scene )?.IsOwned( s.House ) == true) ) continue;   // a gang's in, or a player lives there now
 
 			// Somewhere nobody's watching.
 			var spot = s.Role == NpcCharacter.CivRole.Walker

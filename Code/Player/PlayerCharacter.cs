@@ -100,7 +100,9 @@ public class PlayerCharacter : CharacterBase
 	/// <summary>Your own ship's airlock: the tether is always anchored here.</summary>
 	Airlock _airlock;
 
-	public static PlayerCharacter Create( PlayerPilot player, ShipInterior interior )
+	/// <param name="at">Ship-local spot to start at (else the interior's spawn point). Set before the network spawn, so the
+	/// host's motion check never sees a jump from the spawn point.</param>
+	public static PlayerCharacter Create( PlayerPilot player, ShipInterior interior, Vector3? at = null )
 	{
 		var ship = interior.Ship;
 		var go = new GameObject( interior.GameObject, true, "Character" );   // under the interior, like EnterShip (see there)
@@ -116,9 +118,12 @@ public class PlayerCharacter : CharacterBase
 		go.Components.Create<BuildMode>();
 		go.Components.Create<NetParent>();   // its parent (a station) may not be built yet on a joining client
 
+		if ( at is Vector3 spot ) go.LocalPosition = spot;
+
 		if ( Networking.IsActive ) go.NetworkSpawn( Connection.Local );
 
-		if ( interior.SpawnPoint.IsValid() ) c.PlaceAt( interior.SpawnPoint );
+		if ( at is not null ) { }
+		else if ( interior.SpawnPoint.IsValid() ) c.PlaceAt( interior.SpawnPoint );
 		else go.LocalPosition = new Vector3( 0, 0, interior.FloorHeight );
 
 		c.Health = c.MaxHealth;
@@ -344,6 +349,31 @@ public class PlayerCharacter : CharacterBase
 			else if ( home.IsValid() ) SendBack( home.GameObject, default, false );
 			MotionCheck.Warn( GameObject, "character", "changed ship without going through a door" );
 		}
+
+		CheckHouses();
+	}
+
+	StationHouse _inHouse;
+	float _housesQuiet;
+
+	/// <summary>Host: never into a locked house from outside. On the player's own machine the doorway is a wall
+	/// (<see cref="HouseLocks"/>); this catches a client that walks through anyway and puts them back out on the street.
+	/// Someone already inside when a house locks may stay (and leave).</summary>
+	void CheckHouses()
+	{
+		if ( IsEva || !Interior.IsValid() || HouseLocks.Of( Scene ) is not HouseLocks locks ) return;
+		if ( _housesQuiet > 0f ) { _housesQuiet -= Time.Delta; return; }
+		var house = locks.HouseAt( Interior, new Vector2( LocalPosition.x, LocalPosition.y ) );
+		if ( house.IsValid() && house != _inHouse && !locks.Allows( house, this ) )
+		{
+			var outside = house.OutsidePoint();
+			SendBack( Ship.GameObject, new Vector3( outside.x, outside.y, Interior.FloorHeight ), true );
+			MotionCheck.Warn( GameObject, "character", $"walked into {house.DisplayName}, which is locked to them" );
+			_motion?.Reset();
+			_housesQuiet = 1f;      // give the move time to arrive
+			house = null;
+		}
+		_inHouse = house;
 	}
 
 	static Ship ShipOfFrame( GameObject frame ) => frame is null || frame is Scene ? null : frame.GetComponentInParent<Ship>();

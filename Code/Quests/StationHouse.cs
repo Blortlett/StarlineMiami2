@@ -29,7 +29,62 @@ public class StationHouse : Component
 	/// <summary>The two rooms each door joins: door i joins DoorRooms[2i] and DoorRooms[2i+1]. -1 = outside.</summary>
 	[Property] public List<int> DoorRooms { get; set; } = new();
 
+	/// <summary>Direction of the wall each doorway is in (ship-local yaw, degrees), parallel to <see cref="Doors"/>.</summary>
+	[Property] public List<float> DoorAlong { get; set; } = new();
+
+	/// <summary>Slum houses: "lived", "looted" or "ruin" (empty elsewhere). Only lived-in houses lock (<see cref="HouseLocks"/>).</summary>
+	[Property] public string State { get; set; }
+
 	public const int Outside = -1;
+
+	/// <summary>Can this house lock its outside doors (a lived-in slum house)?</summary>
+	public bool Lockable => State == "lived";
+
+	/// <summary>Is doorway <paramref name="door"/> one onto the street or an alley?</summary>
+	public bool IsOutsideDoor( int door ) =>
+		DoorRooms.Count > 2 * door + 1 && (DoorRooms[2 * door] == Outside || DoorRooms[2 * door + 1] == Outside);
+
+	/// <summary>The first doorway onto the outside, or -1.</summary>
+	public int FrontDoor
+	{
+		get
+		{
+			for ( int i = 0; i < Doors.Count; i++ ) if ( IsOutsideDoor( i ) ) return i;
+			return -1;
+		}
+	}
+
+	/// <summary>The room furthest from the front door (where a player whose home this is wakes up).</summary>
+	public int BackRoom
+	{
+		get
+		{
+			int front = FrontDoor;
+			if ( front < 0 || Rooms.Count == 0 ) return Rooms.Count - 1;
+			var f = DoorPoint( front );
+			int best = 0;
+			for ( int i = 1; i < Rooms.Count; i++ )
+				if ( (RoomPoint( i ) - f).LengthSquared > (RoomPoint( best ) - f).LengthSquared ) best = i;
+			return best;
+		}
+	}
+
+	/// <summary>Just outside the front door, on the street side (ship-local), e.g. where someone is put out.</summary>
+	public Vector2 OutsidePoint( float distance = 70f )
+	{
+		int front = FrontDoor;
+		if ( front < 0 ) return Center2;
+		var d = DoorPoint( front );
+		var away = d - Center2;
+		if ( front < DoorAlong.Count )
+		{
+			float a = DoorAlong[front].DegreeToRadian();
+			var n = new Vector2( -MathF.Sin( a ), MathF.Cos( a ) );     // across the wall
+			if ( Vector2.Dot( n, away ) < 0f ) n = -n;
+			return d + n * distance;
+		}
+		return d + (away.LengthSquared > 1f ? away.Normal : Vector2.Zero) * distance;
+	}
 
 	public string DisplayName => $"{Hall} · House {Number}";
 

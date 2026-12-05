@@ -17,20 +17,26 @@ public class CargoHold : Interactable
 
 	public ShipCargo Cargo => Ship?.GetComponent<ShipCargo>();
 
+	/// <summary>The container this opens for <paramref name="character"/> (a ship's hold: the ship's cargo).</summary>
+	public virtual ShipCargo CargoFor( PlayerCharacter character ) => Cargo;
+
 	/// <summary>Standing inside this ship, on foot.</summary>
 	public override bool CanInteract( PlayerCharacter character ) =>
 		base.CanInteract( character ) && character.IsValid() && !character.IsEva && Ship.IsValid() && !Ship.IsDead && character.Ship == Ship && Cargo.IsValid();
 
 	/// <summary>Would the Cargo window open for this character (captain dead, or not an NPC ship)?</summary>
-	public bool CanOpen( PlayerCharacter character ) =>
+	public virtual bool CanOpen( PlayerCharacter character ) =>
 		CanInteract( character ) && (Ship.GetComponent<Boardable>() is not Boardable b || b.IsDerelict);
 
 	public override string GetPrompt( PlayerCharacter character ) => character?.OpenCargo == this ? "Close" : "Open cargo hold";
 
+	/// <summary>Why it won't open (a toast), when <see cref="CanOpen"/> says no.</summary>
+	protected virtual string ClosedReason => "The captain won't let you";
+
 	public override void Interact( PlayerCharacter character )
 	{
 		if ( character.OpenCargo == this ) { character.CloseCargo(); return; }
-		if ( !CanOpen( character ) ) { Toast.Warn( "The captain won't let you" ); return; }
+		if ( !CanOpen( character ) ) { Toast.Warn( ClosedReason ); return; }
 		character.OpenCargoHold( this );
 	}
 }

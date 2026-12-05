@@ -61,6 +61,30 @@ public class PlayerPilot : ShipPilot
 	/// quests - until they come back, and it does nothing meanwhile (no input, no character).</summary>
 	[Sync( SyncFlags.FromHost )] public bool Away { get; set; }
 
+	// ───────────────────────────── Home ─────────────────────────────
+
+	/// <summary>The slum house the host gave this player when they first joined (<see cref="HouseLocks.Allocate"/>), or
+	/// empty if none was free: they wake up in its back room until they have a ship. Kept across reconnects.</summary>
+	[Sync( SyncFlags.FromHost )] public Guid HomeHouseId { get; set; }
+
+	public StationHouse HomeHouse => HomeHouseId == Guid.Empty ? null : Scene.Directory.FindByGuid( HomeHouseId )?.GetComponent<StationHouse>();
+
+	/// <summary>The storage crate in your house: a container on this player object (made by <see cref="SpaceGameManager"/>),
+	/// opened from the crate prop in the house (<see cref="HouseCrate"/>).</summary>
+	public ShipCargo HomeCrate => GameObject.Children.FirstOrDefault( c => c.Name == HomeCrateName )?.GetComponent<ShipCargo>();
+	public const string HomeCrateName = "Home Crate";
+
+	/// <summary>Wake up in your house's back room. False if you have no house (or its station isn't here).</summary>
+	bool SpawnAtHouse()
+	{
+		var house = HomeHouse;
+		var interior = house?.GetComponentInParent<ShipInterior>();
+		if ( !house.IsValid() || !interior.IsValid() ) return false;
+		var p = interior.ResolveCircle( house.RoomPoint( house.BackRoom ), 16f );
+		Character = PlayerCharacter.Create( this, interior, new Vector3( p.x, p.y, interior.FloorHeight ) );
+		return true;
+	}
+
 	bool _ownerStarted;
 
 	/// <summary>Our player: spawn the character. Runs on start, or later when the host hands this object back to a
@@ -93,7 +117,8 @@ public class PlayerPilot : ShipPilot
 		if ( !StartStation.IsValid() ) StartStation = SpaceGameManager.StationStartFor( Scene );
 
 		int index = Math.Clamp( StartingShip - 1, 0, ShipPrefabs.Count - 1 );
-		if ( WalkableMode && StartStation.IsValid() ) SpawnAtStation();
+		if ( WalkableMode && SpawnAtHouse() ) Toast.Show( $"Home sweet home - {HomeHouse.DisplayName} is yours" );
+		else if ( WalkableMode && StartStation.IsValid() ) SpawnAtStation();
 		else if ( WalkableMode ) SpawnHomeShip( index );
 		else SwapToShip( index );
 	}
@@ -582,6 +607,7 @@ public class PlayerPilot : ShipPilot
 		IsDead = false;   // the starter kit was given by the host with the death drop
 		if ( HomeShip.IsValid() && !HomeShip.IsDead && HomeShip.GetComponentInChildren<ShipInterior>() is ShipInterior interior )
 			Character = PlayerCharacter.Create( this, interior );
+		else if ( SpawnAtHouse() ) { }
 		else if ( (StartStation.IsValid() ? StartStation : StartStation = SpaceGameManager.StationStartFor( Scene )).IsValid() )
 			SpawnAtStation();   // (its sector may have unloaded while you were away: StationStartFor loads it again)
 		else

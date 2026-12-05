@@ -75,7 +75,7 @@
 						@* The Cargo window: the hold's grid next to your bag. Drag either way; Take All empties it into your pockets. *@
 						<div class="cargo panel">
 							<div class="cargo-head">
-								<div class="title">CARGO HOLD · @(hold.GetComponent<Ship>()?.DisplayName)</div>
+								<div class="title">@(Character?.OpenCargo is HouseCrate ? "STORAGE CRATE · HOME" : $"CARGO HOLD · {hold.GetComponent<Ship>()?.DisplayName}")</div>
 								<div class="craft" onclick=@(() => TakeAll( hold ))>TAKE ALL</div>
 							</div>
 							<div class="grid">
@@ -540,7 +540,7 @@
 	public enum SlotKind { Inventory, Weapon, Fuel, Cargo }
 
 	/// <summary>The hold whose Cargo window is open, if any.</summary>
-	ShipCargo Cargo => Character?.OpenCargo is CargoHold h && h.IsValid() ? h.Cargo : null;
+	ShipCargo Cargo => Character?.OpenCargo is CargoHold h && h.IsValid() ? h.CargoFor( Character ) : null;
 
 	/// <summary>The captain fighting you aboard their ship (for the health bar), if any.</summary>
 	NpcCharacter FightingCaptain => Character is PlayerCharacter c && !c.IsEva && c.Ship.IsValid()

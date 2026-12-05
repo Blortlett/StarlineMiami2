@@ -257,7 +257,19 @@ public class ShipInterior : Component
 		return p;
 	}
 
-	static bool PushOut( ref Vector2 p, in WallRect w, float radius )
+	/// <summary>
+	/// <see cref="ResolveCircle(Vector2, float)"/> for a character: also keeps <paramref name="who"/> out of the doorways of
+	/// locked houses it isn't let into (<see cref="HouseLocks"/>).
+	/// </summary>
+	public Vector2 ResolveCircle( Vector2 p, float radius, CharacterBase who )
+	{
+		p = ResolveCircle( p, radius );
+		if ( who is null || HouseLocks.Of( Scene ) is not HouseLocks locks ) return p;
+		if ( locks.PushOutOfGates( this, who, ref p, radius ) ) p = ResolveCircle( p, radius );
+		return p;
+	}
+
+	internal static bool PushOut( ref Vector2 p, in WallRect w, float radius )
 	{
 		var d = p - w.Center;
 		float lx = Vector2.Dot( d, w.AxisX ), ly = Vector2.Dot( d, w.AxisY );

@@ -17,7 +17,10 @@ Check( doors.Count > 0, "no doors loaded in the slums" );
 
 // A working door on the road; stand on the road side of it.
 float RoadR( Vector3 p ) { var l = station.WorldTransform.PointToLocal( p ); return new Vector2( l.x, l.y ).Length; }
-var door = doors.Where( d => d.Jammed == 0 && !d.Want ).OrderBy( d => (d.WorldPosition - me.WorldPosition).Length )
+// (one whose house isn't locked to us: civilians' homes are, see house_locks.cs)
+var locks = SpaceBox.HouseLocks.Of( scene );
+bool LockedToMe( SpaceBox.Door d ) { var h = SpaceBox.StationHouse.In( station ).FirstOrDefault( x => x.Hall == d.Hall && x.Number == d.House ); return d.Outer && h.IsValid() && locks.IsLocked( h ) && !locks.Allows( h, me ); }
+var door = doors.Where( d => d.Jammed == 0 && !d.Want && !LockedToMe( d ) ).OrderBy( d => (d.WorldPosition - me.WorldPosition).Length )
 	.First( d => RoadR( d.WorldPosition ) > 14800 && RoadR( d.WorldPosition ) < 15600 );
 var fwd = door.WorldRotation.Forward.WithZ( 0 ).Normal;
 var side = RoadR( door.WorldPosition + fwd * 100 ) > 14850 && RoadR( door.WorldPosition + fwd * 100 ) < 15550 ? fwd : -fwd;
