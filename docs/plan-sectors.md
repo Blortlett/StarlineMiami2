@@ -1,0 +1,59 @@
+# Plan: sectors, jump drive and the pirate station
+
+**Status:** approved 2026-12-05. Builds on the station streaming done in phases 0-2 (see [Station streaming](#done-station-streaming-phases-0-2)). Milestone 1 done; milestone 2 is next.
+
+## Goal
+
+Turn the one-station world into a small solar system: four planets, each with its own patch of space (a **sector**), stations around two of them, and a pirate station around a third. Players fly between sectors with a **jump drive**: a real, straight-line flight at huge speed, not a teleport. Everything loads in around the players and unloads when nobody is near, on the host and on each client.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Sectors | **4 planets**, one sector each. The star is only drawn on the system map: no sector, no 3D art |
+| Order from the star | 1. **Cinder**: small lava planet, pirates, dense asteroids · 2. **Haven**: earth-like, trade station, **starter**, light asteroids · 3. **Ridgeway**: mars-like, copy of the trade station, light asteroids · 4. **Blight**: small toxic planet, pirates, dense asteroids, **the permanent pirate station** (names are placeholders) |
+| Starter | All new players spawn at Haven's station |
+| Planet art | The pack's 14 planet models (`SM_Env_Planet_01`-`14`); the look comes from material tints. Pick 4 from a rendered lineup |
+| Pirate station | `SM_Ship_Station_04` at **2.2×** (~22,300 across). **Two bays** in opposite ring modules, open to space, **2 pads side by side** each (bay ~5,800 × 2,750). Rest of the interior: plain grey-box floor and outer walls, no rooms, no dressing |
+| Pirate missions | Later: a pirate base spawns at either pirate planet. For now one permanent pirate station at Blight |
+| Jump drive | Costs fuel, scaled by distance (a full 50-fuel tank: ~10 to a neighbour, ~35 across the system). Can jump from anywhere. Real straight-line flight at ~50,000 u/s, 5-20 s a trip |
+| World layout | Sectors sit where the map says, ~250,000-1,000,000 units apart (float precision stays ~0.06 units). Each sector's sun light points from the star |
+| Disconnect | The ship stays where it was (frozen). The character disappears; on reconnect you respawn aboard your ship, or at the starter station with no ship. Credits, inventory, quests and home ship are kept by Steam id until the server restarts |
+| Parties | Not yet: quests are for the player who took them |
+| Admin teleports | Numpad keys keep working, scoped to the starter station. **Numpad 1** goes to the pirate station's first bay |
+| Persistence | In memory only; nothing survives a server restart |
+
+## How it fits together
+
+**World → Sector → Site → Section.**
+- **System** (data): the sectors and where each sits on the map.
+- **Sector** (data): position, planet backdrop, sun, asteroid density, NPC traffic, and its sites.
+- **Site**: one station or field, built from a prefab.
+- **Section**: a streamed piece of a site's visuals with baked walls (already built).
+
+**Every machine builds a site itself.** Each machine builds the site from the same prefab (`SiteSpawn`), giving every object an id worked out from the site's own id. So the trader, houses and docks have the same ids everywhere. That is what quests (which refer to houses by id) and players and NPCs (whose parent is the station) need. Only the things that move or change (players, NPCs, ships, pickups) are network-spawned.
+
+**Site objects must stay networkable (snapshot mode), not `NetworkMode.Never`.** The engine only parents a networked object to a networkable parent: with a `Never` station, a client puts every player and NPC at the scene root (34,000 units off), and `SetParent` on a proxy is reset by the network. A client joining mid-game receives the site in the host's snapshot and `SiteSpawn` adopts it (same root id) instead of building a duplicate. Only streamed section visuals and runtime meshes are `Never`. `NetParent` (synced parent id) re-attaches proxies whose parent is built late.
+
+## Milestones
+
+1. ✅ **Sites built at runtime, same ids everywhere.** The trade station stops being a prefab placed in `space.scene`. A site spawner builds it on every machine with ids worked out from a fixed site id, and the editor still previews it. Must still work in multiplayer (host plus a local client). Riskiest step, so first.
+2. **Sector data and streaming.** System, sector and site data files. A sector streamer: the host loads a sector while a player is in it or heading there; clients load the one they're in and their jump destination. Today's world becomes Haven with no visible change. Mined asteroids are kept while a sector is unloaded.
+3. **The four sectors.** Import the planets, pick four, add backdrops, sun direction and asteroid densities, put the second trade station at Ridgeway, re-dress the space around Haven's station, and give each sector its own NPC traffic.
+4. **The pirate station grey-box** at Blight: two bays, a plain interior. Admin teleports scoped to the starter station; numpad 1 to the pirate station.
+5. **Jump drive.** Pick a sector, spool up, turn to face it, lock rotation, collisions off, accelerate, cruise, slow down at the arrival point. Fuel cost; star and dust streaks. The host's speed check allows a jump it has been told about.
+6. **System map UI.** The star, the planets and their stations, distance, time and fuel; a jump button.
+7. **Disconnect and reconnect.** Ships owned by Steam id (connection ids change on every connect); ships stay where they are; respawn aboard on reconnect.
+8. **Later.** Pirate-base missions spawning at either pirate planet, rooms and enemies inside, parties.
+
+## Risks
+
+- **Joining a game in progress:** the joining client gets the networked players and NPCs before its own copy of the station may exist, so their parent (the station) has to be found when the station is built. Solved in milestone 1 (see above); tested with a second local instance: `Tools/tests/net_sites.cs`.
+- **The speed check** (`MotionCheck`) will reject jump speeds unless it knows about the jump.
+- **Two copies of one station:** sections, houses and quests must stay per site (ids are per site, so they should).
+
+## Done: station streaming (phases 0-2)
+
+- `Tools/setup_station.py` writes 33 section prefabs (`prefabs/stations/trade_station/`). The station prefab keeps only gameplay objects and a `StationSection` marker per section, with baked walls, floors and bounds.
+- `SectionStreamer` loads sections in this machine's camera view and tracks which ring halls have a player near them (host). `CivilianSpawner` fills a hall only while someone is near.
+- Results: every spot at the 90 fps cap (was 16-22 ms CPU frames); wall checks 2 µs (was 90). Tests: `Tools/tests/perf_station.cs`, `Tools/tests/station_streaming.cs`.

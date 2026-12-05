@@ -57,6 +57,7 @@ public class Pickup : Component
 		p.Item = item; p.Count = count; p.Ship = ship;
 		Effects.CreateGlow( go, (item?.IconColor ?? Color.White) * 1.6f, new Vector3( 22, 22, 10 ) );
 		Effects.CreateLight( go, item?.IconColor ?? Color.White, 70f );
+		go.Components.Create<NetParent>();   // its parent (a station) may not be built yet on a joining client
 		if ( Networking.IsActive ) go.NetworkSpawn();
 		return p;
 	}

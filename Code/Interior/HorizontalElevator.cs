@@ -231,6 +231,7 @@ public class HorizontalElevator : Component, ShipInterior.IMovingWalls
 	{
 		var go = Child( parent, name, local );
 		var mesh = new GameObject( go, true, "Mesh" );
+		mesh.NetworkMode = NetworkMode.Never;
 		mesh.Flags |= GameObjectFlags.NotSaved;
 		mesh.LocalScale = size / 50f;   // models/dev/box.vmdl is 50 units
 		var r = mesh.Components.Create<ModelRenderer>();

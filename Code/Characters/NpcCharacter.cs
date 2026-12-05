@@ -82,6 +82,7 @@ public partial class NpcCharacter : CharacterBase
 		c.Health = c.MaxHealth;
 		c.CreateBody();
 		if ( c.Body?.GetComponent<SkinnedModelRenderer>() is SkinnedModelRenderer r ) r.Tint = c.Tint;
+		go.Components.Create<NetParent>();   // its parent (a station) may not be built yet on a joining client
 		if ( Networking.IsActive && Networking.IsHost )
 		{
 			go.NetworkSpawn();

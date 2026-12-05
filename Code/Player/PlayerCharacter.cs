@@ -114,6 +114,7 @@ public class PlayerCharacter : CharacterBase
 		c.CreateBody();
 
 		go.Components.Create<BuildMode>();
+		go.Components.Create<NetParent>();   // its parent (a station) may not be built yet on a joining client
 
 		if ( Networking.IsActive ) go.NetworkSpawn( Connection.Local );
 

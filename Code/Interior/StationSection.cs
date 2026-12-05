@@ -69,7 +69,7 @@ public class StationSection : Component, Component.ExecuteInEditor
 		if ( IsLoaded || Content is null ) return;
 		_content = GameObject.Clone( Content, GameObject.WorldTransform, GameObject, true, $"{GameObject.Name} Content" );
 		if ( !_content.IsValid() ) return;
-		_content.NetworkMode = NetworkMode.Never;
+		SiteSpawn.SetNeverNetworked( _content );
 		_content.Flags |= GameObjectFlags.NotSaved;
 		if ( Scene.IsEditor ) _content.Flags |= GameObjectFlags.Hidden;
 		_content.LocalPosition = Vector3.Zero;
