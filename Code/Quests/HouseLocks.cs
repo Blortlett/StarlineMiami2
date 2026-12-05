@@ -54,22 +54,40 @@ public sealed class HouseLocks : GameObjectSystem
 
 	// ───────────────────────────── Who's who ─────────────────────────────
 
-	/// <summary>A player's key (stable across reconnects): their Steam account, or "offline".</summary>
-	public static string PlayerKey( Connection c ) => Networking.IsActive && c is not null ? SpaceGameManager.PlayerKey( c ) : "offline";
+	/// <summary>
+	/// A player's key: the id of their player object (<see cref="PlayerPilot"/>'s). Every machine sees the same id, and the
+	/// host keeps the object for a player who leaves and hands it back when they rejoin, so it lasts across reconnects.
+	/// (Not <see cref="SpaceGameManager.PlayerKey"/>: only the host works that out, and tests swap it.)
+	/// </summary>
+	public static string PlayerKey( PlayerPilot pilot ) => pilot.IsValid() ? pilot.GameObject.Id.ToString() : "";
+
+	/// <summary>The player object a character belongs to (a proxy character doesn't know it: found by owner).</summary>
+	static PlayerPilot PilotOf( PlayerCharacter p )
+	{
+		if ( p.Player.IsValid() ) return p.Player;
+		if ( _pilots.TryGetValue( p, out var known ) && known.IsValid() && known.Network.OwnerId == p.Network.OwnerId ) return known;
+		var found = p.Scene.GetAllComponents<PlayerPilot>().FirstOrDefault( x => x.Network.OwnerId == p.Network.OwnerId );
+		if ( found.IsValid() ) _pilots[p] = found;
+		return found;
+	}
+	static readonly Dictionary<PlayerCharacter, PlayerPilot> _pilots = new();
 
 	/// <summary>A character's whitelist entry.</summary>
 	public static string KeyOf( CharacterBase c ) => c switch
 	{
-		PlayerCharacter p => "p:" + PlayerKey( p.Network.Owner ),
+		PlayerCharacter p => PilotOf( p ) is PlayerPilot pilot ? "p:" + PlayerKey( pilot ) : null,
 		NpcCharacter n => "n:" + n.GameObject.Id,
 		_ => null,
 	};
+
+	/// <summary>How many houses this machine knows are locked (diagnostics).</summary>
+	public int LockedCount => _info.Values.Count( i => i.Locked );
 
 	public Info InfoOf( StationHouse h ) => h.IsValid() && _info.TryGetValue( h.GameObject.Id, out var i ) ? i : null;
 	public bool IsLocked( StationHouse h ) => InfoOf( h )?.Locked == true;
 	public string OwnerOf( StationHouse h ) => InfoOf( h )?.Owner ?? "";
 	public bool IsOwned( StationHouse h ) => !string.IsNullOrEmpty( OwnerOf( h ) );
-	public bool IsOwnedBy( StationHouse h, PlayerCharacter p ) => p.IsValid() && IsOwned( h ) && OwnerOf( h ) == PlayerKey( p.Network.Owner );
+	public bool IsOwnedBy( StationHouse h, PlayerCharacter p ) => p.IsValid() && IsOwned( h ) && OwnerOf( h ) == PlayerKey( PilotOf( p ) );
 
 	/// <summary>May <paramref name="c"/> go through <paramref name="h"/>'s outside doors right now?</summary>
 	public bool Allows( StationHouse h, CharacterBase c )
@@ -80,13 +98,34 @@ public sealed class HouseLocks : GameObjectSystem
 		return key is not null && info.Allow.Contains( key );
 	}
 
-	/// <summary>Is <paramref name="c"/> inside <paramref name="h"/> (in one of its rooms)?</summary>
+	/// <summary>Is <paramref name="c"/> inside <paramref name="h"/> (in one of its rooms, past the doorway)?</summary>
 	public static bool IsInside( StationHouse h, CharacterBase c ) =>
-		c.IsValid() && h.IsValid() && h.RoomAt( new Vector2( c.LocalPosition.x, c.LocalPosition.y ) ) != StationHouse.Outside;
+		c.IsValid() && h.IsValid() && IsInside( h, new Vector2( c.LocalPosition.x, c.LocalPosition.y ) );
+
+	/// <summary>Is the ship-local point <paramref name="p"/> inside <paramref name="h"/>? In one of its rooms, and past the
+	/// inner face of every outside doorway it's near: <see cref="StationHouse.RoomAt"/> alone pads the house generously,
+	/// so standing in (or just outside) the front doorway would count as inside.</summary>
+	public static bool IsInside( StationHouse h, Vector2 p )
+	{
+		if ( !h.IsValid() || h.RoomAt( p ) == StationHouse.Outside ) return false;
+		var centre = h.Center2;
+		for ( int i = 0; i < h.Doors.Count && i < h.DoorAlong.Count; i++ )
+		{
+			if ( !h.IsOutsideDoor( i ) ) continue;
+			var d = h.DoorPoint( i );
+			if ( (p - d).LengthSquared > InsideCheck * InsideCheck ) continue;
+			float a = h.DoorAlong[i].DegreeToRadian();
+			var inward = new Vector2( -MathF.Sin( a ), MathF.Cos( a ) );
+			if ( Vector2.Dot( inward, centre - d ) < 0f ) inward = -inward;
+			if ( Vector2.Dot( p - d, inward ) < GateHalfDepth + 4f ) return false;     // in the doorway or on the street side
+		}
+		return true;
+	}
+	const float InsideCheck = 220f;
 
 	// ───────────────────────────── Host: owners and the whitelist ─────────────────────────────
 
-	/// <summary>Host: give the player with key <paramref name="playerKey"/> a lived-in house on <paramref name="station"/>
+	/// <summary>Host: give the player with key <paramref name="playerKey"/> (<see cref="PlayerKey"/>) a lived-in house on <paramref name="station"/>
 	/// (their own again if they have one). Prefers houses with nobody home and three rooms. Null if none is free.</summary>
 	public StationHouse Allocate( Ship station, string playerKey )
 	{
@@ -229,7 +268,7 @@ public sealed class HouseLocks : GameObjectSystem
 	public StationHouse HouseAt( ShipInterior interior, Vector2 p )
 	{
 		foreach ( var b in Layout( interior ).Boxes )
-			if ( p.x >= b.Min.x && p.y >= b.Min.y && p.x <= b.Max.x && p.y <= b.Max.y && b.House.RoomAt( p ) != StationHouse.Outside )
+			if ( p.x >= b.Min.x && p.y >= b.Min.y && p.x <= b.Max.x && p.y <= b.Max.y && IsInside( b.House, p ) )
 				return b.House;
 		return null;
 	}

@@ -49,7 +49,14 @@ public static class NetDiag
 			$"{c.GameObject.Id.ToString()[..6]}{(c.IsProxy ? "p" : "")}/{c.Network.Owner?.DisplayName ?? "-"}/pilot {(c.Player.IsValid() ? c.Player.GameObject.Id.ToString()[..6] : "-")}" ) );
 		var pilots = string.Join( " ", scene.GetAllComponents<PlayerPilot>().Select( p =>
 			$"{p.GameObject.Id.ToString()[..6]}{(p.IsProxy ? "p" : "")}{(p.GameObject.Network.Active ? "n" : "")}" ) );
-		var line = $"[{who}] pcs: {pcs} | pilots: {pilots} | {me} | ships: {traffic} | sectors: {sectors} | rocks: {rocks} | {np} | stations: {string.Join( "; ", stations )} | chars: {string.Join( ", ", chars )} | at: {string.Join( " ", at )}";
+		var locks = HouseLocks.Of( scene );
+		var home = PlayerPilot.Local?.HomeHouse;
+		var it0 = mine.IsValid() ? mine.Interior : null;
+		var houses = $"home {PlayerPilot.Local?.HomeHouseId.ToString()[..8]} = {home?.DisplayName ?? "none"} key {(mine.IsValid() ? HouseLocks.KeyOf( mine ) : "-")} owner {locks?.OwnerOf( home )} "
+			+ $"locked {locks?.IsLocked( home )} allows-me {(mine.IsValid() ? locks?.Allows( home, mine ) : null)} locked-houses {locks?.LockedCount} doors {scene.GetAllComponents<Door>().Count()} "
+			+ $"loaded [{(it0.IsValid() ? string.Join( ",", it0.Sections.Where( x => x.IsLoaded ).Select( x => $"{x.GameObject.Name.Replace( "Section ", "" )}:{x.GameObject.Children.Sum( c => c.Children.Count )}/{x.Content?.ResourcePath}" ) ) : "-")}] "
+			+ $"renderers {scene.GetAllComponents<ModelRenderer>().Count()}";
+		var line = $"[{who}] {houses} | pcs: {pcs} | pilots: {pilots} | {me} | ships: {traffic} | sectors: {sectors} | rocks: {rocks} | {np} | stations: {string.Join( "; ", stations )} | chars: {string.Join( ", ", chars )} | at: {string.Join( " ", at )}";
 		Log.Info( "NetDiag " + line );
 		Back( line );
 	}

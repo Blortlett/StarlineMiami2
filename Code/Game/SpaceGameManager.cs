@@ -139,7 +139,7 @@ public class SpaceGameManager : Component, Component.INetworkListener
 				pilot.StartStation = FindStartStation();
 				if ( !pilot.StartStation.IsValid() ) Log.Warning( "Station start: no station with an interior in the scene" );
 				// A house in the slums: their spawn until they have a ship (none if every house is taken).
-				var house = HouseLocks.Of( Scene )?.Allocate( pilot.StartStation, HouseLocks.PlayerKey( owner ) );
+				var house = HouseLocks.Of( Scene )?.Allocate( pilot.StartStation, HouseLocks.PlayerKey( pilot ) );
 				if ( house.IsValid() ) pilot.HomeHouseId = house.GameObject.Id;
 				else if ( UnclaimedShipsInDocks && !_dockShipsSpawned )
 				{
