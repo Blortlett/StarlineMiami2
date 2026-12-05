@@ -1,0 +1,98 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits Panel
+
+@* The quest board's body: the jobs on offer on the left, the selected one's details on the right, Accept / Abandon.
+   Shared by the mission broker's panel (PlayerHud) and the station computer's Missions program (MissionsApp). Styles
+   are the qb-* rules in PlayerHud.razor.scss. *@
+
+<root class="qb-body">
+	<div class="qb-list">
+		@foreach ( var q in QuestCatalog.Listings )
+		{
+			var qq = q;
+			<div class="qb-card @(Selected == qq ? "selected" : "") @(qq.Available ? "" : "locked") @(Quests?.Current == qq ? "active" : "")" onclick=@(() => Selected = qq)>
+				<div class="qb-card-top">
+					<div class="qb-card-title">@qq.Title</div>
+					<div class="qb-card-pay">@qq.Payout.ToString( "N0" ) CR</div>
+				</div>
+				<div class="qb-card-sum">@qq.Summary</div>
+				<div class="qb-card-tags">
+					<div class="qb-tag">@qq.Location</div>
+					<div class="qb-tag diff-@qq.Difficulty.ToLower()">@qq.Difficulty</div>
+					@if ( Quests?.Current == qq ) { <div class="qb-tag on">ACTIVE</div> }
+					else if ( !qq.Available ) { <div class="qb-tag soon">COMING SOON</div> }
+				</div>
+			</div>
+		}
+	</div>
+	<div class="qb-detail">
+		@if ( Selected is QuestListing sel )
+		{
+			<div class="qb-d-title">@sel.Title</div>
+			<div class="qb-card-tags">
+				<div class="qb-tag">@sel.Location</div>
+				<div class="qb-tag diff-@sel.Difficulty.ToLower()">@sel.Difficulty</div>
+			</div>
+			<div class="qb-d-desc">@sel.Description</div>
+			<div class="qb-d-label">OBJECTIVES</div>
+			@foreach ( var o in sel.Objectives )
+			{
+				<div class="qb-d-obj">▸ @o</div>
+			}
+			@if ( Quests?.Current == sel && Quests.House is StationHouse h )
+			{
+				<div class="qb-d-label">TARGET</div>
+				<div class="qb-d-obj">@h.DisplayName · @Quests.Remaining of @Quests.Total left</div>
+			}
+			<div class="qb-spacer"></div>
+			<div class="qb-foot">
+				<div class="qb-pay">
+					<div class="qb-d-label">PAYOUT</div>
+					<div class="qb-pay-amt">@sel.Payout.ToString( "N0" ) CR</div>
+				</div>
+				@if ( Quests?.Current == sel )
+				{
+					<div class="qb-btn abandon" onclick=@(() => Quests.RequestAbandon())>ABANDON</div>
+				}
+				else if ( !sel.Available )
+				{
+					<div class="qb-btn disabled">COMING SOON</div>
+				}
+				else if ( Quests?.Current is QuestListing other )
+				{
+					<div class="qb-btn disabled">FINISH "@other.Title" FIRST</div>
+				}
+				else
+				{
+					<div class="qb-btn accept" onclick=@(() => Accept( sel ))>ACCEPT</div>
+				}
+			</div>
+		}
+		else
+		{
+			<div class="qb-empty">
+				<div class="qb-empty-icon">◎</div>
+				<div>Select a contract to see the details</div>
+			</div>
+		}
+	</div>
+</root>
+
+@code
+{
+	/// <summary>Where the job is taken: a <see cref="QuestBoard"/> or a <see cref="StationComputer"/> (<see cref="QuestLog.RequestAccept"/>).</summary>
+	public GameObject Source { get; set; }
+
+	QuestLog Quests => QuestLog.Local;
+	QuestListing Selected;
+
+	void Accept( QuestListing q )
+	{
+		if ( Quests is not QuestLog log || !log.CanAccept( q ) || !Source.IsValid() ) return;
+		log.RequestAccept( Source, Array.IndexOf( QuestCatalog.Listings, q ) );
+	}
+
+	protected override int BuildHash() => HashCode.Combine( Selected, Quests?.Version, Quests?.CurrentIndex, Quests?.Remaining, Quests?.Total, Source );
+}

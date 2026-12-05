@@ -55,15 +55,18 @@ public class QuestLog : Component
 	/// <summary>Quests finished (for tests).</summary>
 	[Sync( SyncFlags.FromHost )] public int Completed { get; private set; }
 
-	/// <summary>Ask the host to take <paramref name="listing"/> at the board <paramref name="boardObject"/> you're standing at.</summary>
+	/// <summary>Ask the host to take <paramref name="listing"/> at <paramref name="source"/>: the board you're standing at, or
+	/// a computer with the Missions program (a station's, or your ship's while it's parked in a station's dock).</summary>
 	[Rpc.Host]
-	public void RequestAccept( GameObject boardObject, int listing )
+	public void RequestAccept( GameObject source, int listing )
 	{
 		if ( !Net.CallerOwns( this ) || listing < 0 || listing >= QuestCatalog.Listings.Length ) return;
-		var board = boardObject?.GetComponent<QuestBoard>();
+		Ship station = null, standingOn = null;
+		if ( source?.GetComponent<QuestBoard>() is QuestBoard board && board.IsValid() ) (station, standingOn) = (board.Station, board.Ship);
+		else if ( source?.GetComponent<Computer>() is Computer pc && pc.IsValid() && pc.Has( ComputerApps.Missions ) ) (station, standingOn) = (pc.MissionStation, pc.Ship);
 		var ch = Net.CharacterOf( Scene, Network.OwnerId );
-		if ( !board.IsValid() || !ch.IsValid() || ch.IsEva || ch.Ship != board.Ship ) return;
-		Accept( QuestCatalog.Listings[listing], board.Station );
+		if ( !station.IsValid() || !ch.IsValid() || ch.IsEva || ch.Ship != standingOn ) return;
+		Accept( QuestCatalog.Listings[listing], station );
 	}
 
 	[Rpc.Host]

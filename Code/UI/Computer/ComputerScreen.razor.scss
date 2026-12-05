@@ -107,6 +107,7 @@ ComputerScreen {
 	&.terminal { background: linear-gradient(to bottom, #2b3049, #1f2335); i { color: $green; } }
 	&.chat { background: linear-gradient(to bottom, #3a2f55, #2a2440); i { color: $magenta; } }
 	&.starmap { background: linear-gradient(to bottom, #1f3a4a, #172a36); i { color: $cyan; } }
+	&.missions { background: linear-gradient(to bottom, #4a3b1f, #362a17); i { color: $yellow; } }
 
 	&.small { width: 36px; height: 36px; border-radius: 10px; i { font-size: 20px; } }
 }
@@ -549,4 +550,18 @@ StarmapApp {
 	border-top: 1px solid rgba(65, 72, 104, 0.5);
 	font-size: 13px;
 	color: $fg;
+}
+
+// ── Missions: the quest board (QuestListings, qb-* styles in PlayerHud.razor.scss) under a small header.
+
+MissionsApp {
+	position: absolute;
+	top: 0; left: 0; right: 0; bottom: 0;
+	flex-direction: column;
+	background: linear-gradient(to bottom, rgba(22, 27, 36, 0.97), rgba(12, 15, 21, 0.97));
+	color: white;
+
+	.qb-head { padding: 12px 18px 10px 20px; }
+	.qb-title { font-size: 22px; }
+	.qb-list { width: 40%; min-width: 260px; }
 }

@@ -1,0 +1,38 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits Panel
+
+@* Missions: a station's quest board in a window, the same list and details as the mission broker's (QuestListings).
+   Station computers show their own station; ship computers show the station whose dock the ship is parked in, and
+   ask you to dock when there's none. Accepting asks the host through this computer (QuestLog.RequestAccept). *@
+
+<root>
+	<div class="qb-head">
+		<div class="qb-title-wrap">
+			<div class="qb-kicker">MISSION BROKER · @(Station?.DisplayName ?? "No station")</div>
+			<div class="qb-title">QUEST BOARD</div>
+		</div>
+		<div class="qb-credits">@((PlayerInventory.Local?.Credits ?? 0).ToString( "N0" )) CR</div>
+	</div>
+	@if ( Station.IsValid() )
+	{
+		<QuestListings Source=@Computer?.GameObject />
+	}
+	else
+	{
+		<div class="qb-empty">
+			<div class="qb-empty-icon">⚓</div>
+			<div>No station in range. Dock at a station to see its contracts.</div>
+		</div>
+	}
+</root>
+
+@code
+{
+	public Computer Computer { get; set; }
+
+	Ship Station => Computer?.MissionStation;
+
+	protected override int BuildHash() => HashCode.Combine( Computer, Station, PlayerInventory.Local?.Credits );
+}

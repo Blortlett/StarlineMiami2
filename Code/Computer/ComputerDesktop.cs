@@ -11,11 +11,13 @@ public static class ComputerApps
 	public static readonly Info Chat = new( "chat", "Station Relay Chat", "forum", 820, 520 );
 	/// <summary>The system map: pick the ship's jump destination (ship computers only).</summary>
 	public static readonly Info Starmap = new( "starmap", "Starmap", "public", 760, 800 );
+	/// <summary>A station's mission board, the same as the mission broker's (ship computers: while docked).</summary>
+	public static readonly Info Missions = new( "missions", "Missions", "assignment", 940, 600 );
 
-	public static readonly Info[] All = { Terminal, Chat, Starmap };
+	public static readonly Info[] All = { Terminal, Chat, Starmap, Missions };
 
 	/// <summary>Programs with one window: opening them again brings that window forward.</summary>
-	public static bool SingleWindow( Info app ) => app == Chat || app == Starmap;
+	public static bool SingleWindow( Info app ) => app == Chat || app == Starmap || app == Missions;
 
 	public static Info Get( string id ) => All.FirstOrDefault( a => a.Id == id );
 }
@@ -86,7 +88,7 @@ public sealed class ComputerDesktop
 		var app = ComputerApps.Get( appId );
 		if ( app is null || !Computer.Has( app ) ) return null;
 
-		// Chat and the starmap are one window each; bring it forward instead of opening another.
+		// Chat, the starmap and missions are one window each; bring it forward instead of opening another.
 		if ( ComputerApps.SingleWindow( app ) && Windows.FirstOrDefault( w => w.App == app ) is DesktopWindow single )
 		{
 			Focus( single );

@@ -5,7 +5,8 @@ namespace SpaceBox;
 /// <summary>
 /// A computer you can walk up to. E opens its screen (PlayerHud draws <see cref="ComputerScreen"/>): a desktop with a
 /// taskbar, a start menu and windowed programs. Each kind of computer says which programs it has (<see cref="Apps"/>):
-/// <see cref="StationComputer"/> (terminal, chat) and <see cref="ShipComputer"/> (terminal, chat, starmap).
+/// <see cref="StationComputer"/> (terminal, chat, missions) and <see cref="ShipComputer"/> (terminal, chat, starmap,
+/// missions).
 ///
 /// The host keeps the computer's disk (<see cref="Disk"/>) and runs every terminal command against it
 /// (<see cref="PlayerInventory.RequestShell"/>), so later systems (door locks, hacking) can trust it. Each player's
@@ -32,6 +33,10 @@ public abstract class Computer : Interactable
 	public virtual string HostName => Shell.UserName( ComputerName );
 
 	public bool Has( ComputerApps.Info app ) => app is not null && Apps.Contains( app );
+
+	/// <summary>The station whose contracts the Missions program lists (<see cref="MissionsApp"/>), or null when there's
+	/// none to reach from here.</summary>
+	public virtual Ship MissionStation => null;
 
 	public override string GetPrompt( PlayerCharacter character ) => character?.OpenComputer == this ? "Log off" : "Use computer";
 
@@ -73,25 +78,28 @@ public abstract class Computer : Interactable
 	}
 }
 
-/// <summary>A computer on a station: terminal and the global chat.</summary>
+/// <summary>A computer on a station: terminal, the global chat and the station's missions (<see cref="MissionsApp"/>).</summary>
 [Title( "Station Computer" ), Category( "SpaceBox/Building" ), Icon( "computer" )]
 public class StationComputer : Computer
 {
-	static readonly ComputerApps.Info[] _apps = { ComputerApps.Terminal, ComputerApps.Chat };
+	static readonly ComputerApps.Info[] _apps = { ComputerApps.Terminal, ComputerApps.Chat, ComputerApps.Missions };
 	public override IReadOnlyList<ComputerApps.Info> Apps => _apps;
 
 	/// <summary>The station this computer is on.</summary>
 	public Ship Station => Ship;
+
+	public override Ship MissionStation => Station;
 }
 
 /// <summary>
 /// A ship's built-in computer: terminal, chat and the starmap, where you pick the jump destination (the jump itself is
-/// K at the helm). The way to work with your ship beyond flying it; more ship programs go here.
+/// K at the helm), and Missions while the ship is parked in a station's dock. The way to work with your ship beyond
+/// flying it; more ship programs go here.
 /// </summary>
 [Title( "Ship Computer" ), Category( "SpaceBox/Building" ), Icon( "dns" )]
 public class ShipComputer : Computer
 {
-	static readonly ComputerApps.Info[] _apps = { ComputerApps.Terminal, ComputerApps.Chat, ComputerApps.Starmap };
+	static readonly ComputerApps.Info[] _apps = { ComputerApps.Terminal, ComputerApps.Chat, ComputerApps.Starmap, ComputerApps.Missions };
 	public override IReadOnlyList<ComputerApps.Info> Apps => _apps;
 
 	public ShipComputer() => ComputerName = "";
@@ -100,4 +108,8 @@ public class ShipComputer : Computer
 	public override string HostName => Shell.UserName( string.IsNullOrWhiteSpace( ComputerName ) ? Ship?.DisplayName ?? "ship" : ComputerName );
 
 	public override string HostDescription => $"{Ship?.DisplayName ?? "Ship"} flight computer";
+
+	/// <summary>The station whose dock this ship is parked in, or null in open space.</summary>
+	public override Ship MissionStation =>
+		Ship.IsValid() && DockZone.Find( Scene, Ship.WorldPosition ) is DockZone d && d.Station != Ship ? d.Station : null;
 }
