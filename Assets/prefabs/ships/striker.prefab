@@ -637,6 +637,60 @@
             "OwnerTransfer": 1,
             "Components": [],
             "Children": []
+          },
+          {
+            "__guid": "b332c57a-23ea-4c1b-8743-3dad278b7a21",
+            "__version": 2,
+            "__Prefab": {
+              "Id": "bc95c5dd-093b-4e59-b4d9-a4534d6a6322",
+              "Path": "prefabs/props/station_computer.prefab"
+            },
+            "__PrefabInstancePatch": {
+              "AddedObjects": [],
+              "RemovedObjects": [],
+              "PropertyOverrides": [
+                {
+                  "Target": {
+                    "Type": "GameObject",
+                    "IdValue": "307cb78b-adf9-507a-ba6b-dce3ef80a060"
+                  },
+                  "Property": "Position",
+                  "Value": "201.218414,45.9778366,-174.143646"
+                },
+                {
+                  "Target": {
+                    "Type": "GameObject",
+                    "IdValue": "307cb78b-adf9-507a-ba6b-dce3ef80a060"
+                  },
+                  "Property": "Rotation",
+                  "Value": "0,0,-0.707106769,0.707106769"
+                },
+                {
+                  "Target": {
+                    "Type": "Component",
+                    "IdValue": "5bd97b4c-6b36-59ed-9090-a2ec408fc9c7"
+                  },
+                  "Property": "ComputerName",
+                  "Value": "Striker-01"
+                }
+              ],
+              "MovedObjects": []
+            },
+            "__PrefabIdToInstanceId": {
+              "307cb78b-adf9-507a-ba6b-dce3ef80a060": "b332c57a-23ea-4c1b-8743-3dad278b7a21",
+              "841df0c1-a6d3-5267-a962-d5cf8a0940e2": "b641529e-bc69-4de8-a45d-6ed96f5c9709",
+              "d8c07418-1293-57c1-b095-dc83399c2dd7": "20eae398-4a9f-4b61-88cd-7437405351e7",
+              "06b7f0c1-ae36-5d8c-9ddb-3c8e4788d6b7": "b9369a7b-4d34-4023-a508-6ee72e87911a",
+              "8ae67f38-f10a-5b79-b502-1d9ad76cf30f": "e678ffb1-1797-4cf4-9711-3ff9dd8f6736",
+              "50066a34-b738-56a2-99e7-23c2d2d5dd7b": "2ac501c9-f485-48cc-8980-d029703adf51",
+              "7e869dfe-fa6c-5f6d-85cf-795a12ebd609": "aebfdb5b-6305-478b-ab5d-89cacca04cef",
+              "5bd97b4c-6b36-59ed-9090-a2ec408fc9c7": "7a6dae77-bd49-4cdc-b55d-57a8f1fc200b",
+              "daf8c61d-1200-5b28-8155-9c01de91060d": "e6f73e85-663e-4c2f-b57c-4d169b588d81",
+              "21ab4b02-5ee2-513a-b6af-108d2946fb59": "1f5554ff-ca7c-4df6-97b5-2d3a4f1a5ad0",
+              "28f6d19f-db46-52d0-8d89-55fb23626d0c": "b76e4235-7043-48fa-9b88-24231d2fa230",
+              "e6cef0db-87c1-57b6-9caa-c12f550b16fe": "0fcb0093-a839-42f7-97dd-c9e39be59f9f",
+              "525babef-5521-5c33-b3ae-8eda9d26885f": "19cc5d31-1093-4459-af62-604da1546687"
+            }
           }
         ]
       }

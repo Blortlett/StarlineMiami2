@@ -1651,6 +1651,52 @@
             "OwnerTransfer": 1,
             "Components": [],
             "Children": []
+          },
+          {
+            "__guid": "f4e748cb-9cbc-4dc5-b2b0-a12fae6aa352",
+            "__version": 2,
+            "__Prefab": {
+              "Id": "bc95c5dd-093b-4e59-b4d9-a4534d6a6322",
+              "Path": "prefabs/props/station_computer.prefab"
+            },
+            "__PrefabInstancePatch": {
+              "AddedObjects": [],
+              "RemovedObjects": [],
+              "PropertyOverrides": [
+                {
+                  "Target": {
+                    "Type": "GameObject",
+                    "IdValue": "307cb78b-adf9-507a-ba6b-dce3ef80a060"
+                  },
+                  "Property": "Position",
+                  "Value": "538.489868,79.0344543,-101.156105"
+                },
+                {
+                  "Target": {
+                    "Type": "GameObject",
+                    "IdValue": "307cb78b-adf9-507a-ba6b-dce3ef80a060"
+                  },
+                  "Property": "Rotation",
+                  "Value": "0,0,-0.707106769,0.707106769"
+                }
+              ],
+              "MovedObjects": []
+            },
+            "__PrefabIdToInstanceId": {
+              "307cb78b-adf9-507a-ba6b-dce3ef80a060": "f4e748cb-9cbc-4dc5-b2b0-a12fae6aa352",
+              "841df0c1-a6d3-5267-a962-d5cf8a0940e2": "37f1408e-3739-4620-a86b-fcad7cd057ff",
+              "d8c07418-1293-57c1-b095-dc83399c2dd7": "4c63f932-b244-4a2d-a9e5-a6c0f0e475d5",
+              "06b7f0c1-ae36-5d8c-9ddb-3c8e4788d6b7": "9a2a9616-7ed5-4397-b6dd-5c263de14717",
+              "8ae67f38-f10a-5b79-b502-1d9ad76cf30f": "b6604343-3770-4a87-9820-1235191cbb6d",
+              "50066a34-b738-56a2-99e7-23c2d2d5dd7b": "20d4aacd-41d0-43ec-8f8f-b9c8b286ad8f",
+              "5bd97b4c-6b36-59ed-9090-a2ec408fc9c7": "fa141c4d-03c4-4077-8ad8-23a0291e3578",
+              "daf8c61d-1200-5b28-8155-9c01de91060d": "f105fac6-2456-4b79-9667-b5d7f7b6eaad",
+              "21ab4b02-5ee2-513a-b6af-108d2946fb59": "88f038d3-a92d-475c-b0f5-b011daf3b039",
+              "28f6d19f-db46-52d0-8d89-55fb23626d0c": "306641ac-0b94-4557-88aa-e6cfdf8b8fc5",
+              "e6cef0db-87c1-57b6-9caa-c12f550b16fe": "22e2f0f2-ba6c-404e-9de7-4ed0557c0123",
+              "525babef-5521-5c33-b3ae-8eda9d26885f": "4da4734b-aded-44bf-9ab2-b1da35821728",
+              "7e869dfe-fa6c-5f6d-85cf-795a12ebd609": "3b0c6ee7-fff7-4090-89b0-4720a8c0126e"
+            }
           }
         ]
       }

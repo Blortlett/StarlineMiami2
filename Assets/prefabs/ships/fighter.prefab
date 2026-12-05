@@ -805,6 +805,60 @@
             "Children": []
           }
         ]
+      },
+      {
+        "__guid": "0c485e49-e3ac-4150-bf10-ebffb0af68fb",
+        "__version": 2,
+        "__Prefab": {
+          "Id": "bc95c5dd-093b-4e59-b4d9-a4534d6a6322",
+          "Path": "prefabs/props/station_computer.prefab"
+        },
+        "__PrefabInstancePatch": {
+          "AddedObjects": [],
+          "RemovedObjects": [],
+          "PropertyOverrides": [
+            {
+              "Target": {
+                "Type": "GameObject",
+                "IdValue": "307cb78b-adf9-507a-ba6b-dce3ef80a060"
+              },
+              "Property": "Position",
+              "Value": "55.2058601,-57.1863098,-105.880577"
+            },
+            {
+              "Target": {
+                "Type": "GameObject",
+                "IdValue": "307cb78b-adf9-507a-ba6b-dce3ef80a060"
+              },
+              "Property": "Rotation",
+              "Value": "0,0,-1,-4.37113883E-08"
+            },
+            {
+              "Target": {
+                "Type": "Component",
+                "IdValue": "5bd97b4c-6b36-59ed-9090-a2ec408fc9c7"
+              },
+              "Property": "ComputerName",
+              "Value": "Fighter-01"
+            }
+          ],
+          "MovedObjects": []
+        },
+        "__PrefabIdToInstanceId": {
+          "307cb78b-adf9-507a-ba6b-dce3ef80a060": "0c485e49-e3ac-4150-bf10-ebffb0af68fb",
+          "841df0c1-a6d3-5267-a962-d5cf8a0940e2": "e9f23ab2-5fde-49e6-a688-1f239a8e6fe1",
+          "d8c07418-1293-57c1-b095-dc83399c2dd7": "03dbf416-a947-4e61-8e53-3f5acb0e2eb4",
+          "06b7f0c1-ae36-5d8c-9ddb-3c8e4788d6b7": "35ff4c3e-91a4-4cbd-b7dc-56009207c279",
+          "8ae67f38-f10a-5b79-b502-1d9ad76cf30f": "a94b17b5-7965-487d-9a2f-f0bed3549aec",
+          "50066a34-b738-56a2-99e7-23c2d2d5dd7b": "31fb48e9-ba14-4e9f-9888-d7ab09ae936a",
+          "5bd97b4c-6b36-59ed-9090-a2ec408fc9c7": "f2d3ae41-83d8-444e-a4ab-e606873ee4d4",
+          "daf8c61d-1200-5b28-8155-9c01de91060d": "2511f14f-0f0c-4312-b551-55e95353dd81",
+          "21ab4b02-5ee2-513a-b6af-108d2946fb59": "4c8cf050-8a34-49b9-a7d5-6be44b14947c",
+          "28f6d19f-db46-52d0-8d89-55fb23626d0c": "bcc614c5-2b1e-465b-af57-54ff5c84022e",
+          "e6cef0db-87c1-57b6-9caa-c12f550b16fe": "647cff42-e43f-4ea8-bd10-998ab814d3d9",
+          "525babef-5521-5c33-b3ae-8eda9d26885f": "347712b0-d2f7-4006-b186-5f8b0cf40f3f",
+          "7e869dfe-fa6c-5f6d-85cf-795a12ebd609": "adab23ff-5db6-43ee-8f68-38f483868e21"
+        }
       }
     ],
     "__properties": {

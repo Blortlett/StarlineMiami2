@@ -251,8 +251,11 @@ public class PlayerPilot : ShipPilot
 
 	/// <summary>Admin / playtest shortcut (numpad 5, editor only): a Pistol, a Rifle, 200 Small Rounds, 100 Metal, 50 Fuel
 	/// and up to 500 Rock, each as much as the bag has room for (in that order, so a bag of Rock can't crowd out the rest),
-	/// in one toast.</summary>
+	/// in one toast, plus <see cref="AdminCredits"/> credits.</summary>
 	public void GiveAdminKit() => Inventory?.RequestAdminKit();
+
+	/// <summary>Credits the admin kit (numpad 5) adds.</summary>
+	public const int AdminCredits = 500_000;
 
 	/// <summary>Host side of <see cref="GiveAdminKit"/>.</summary>
 	internal void GiveAdminKitNow()
@@ -260,6 +263,12 @@ public class PlayerPilot : ShipPilot
 		var given = new List<string>();
 		foreach ( var (item, amount) in new[] { (Items.Pistol, 1), (Items.Rifle, 1), (Items.SmallRounds, 200), (Items.Metal, 100), (Items.Fuel, 50), (Items.Rock, 500) } )
 			if ( GiveAdmin( item, amount ) is int n and > 0 ) given.Add( $"+{n} {item.DisplayName}" );
+
+		if ( Inventory.IsValid() )
+		{
+			Inventory.AddCredits( AdminCredits );
+			given.Add( $"+{AdminCredits:N0} credits" );
+		}
 
 		if ( given.Count == 0 ) Inventory?.Notify( "Admin: no room in your bag", true );
 		else Inventory?.Notify( $"Admin: {string.Join( ", ", given )}" );
