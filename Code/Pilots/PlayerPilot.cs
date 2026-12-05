@@ -129,6 +129,7 @@ public class PlayerPilot : ShipPilot
 		if ( Game.IsEditor && !typing && Input.Keyboard.Pressed( AdminRockKey ) )
 			GiveAdminKit();
 
+		// Admin, editor only: numpad 0 toggles the debug camera (handled in ShipCamera).
 		// Admin, editor only: numpad 3/4/6/7/8/9 teleport in the starter station (warzone SW road / slums road / warzone NE
 		// road / housing road / hub plaza / a dock, cycling through the docks); numpad 1 to the pirate station's first bay.
 		if ( Game.IsEditor && !typing )
@@ -178,6 +179,15 @@ public class PlayerPilot : ShipPilot
 		{
 			input.Turn = ad;
 			input.Strafe = qe;
+		}
+
+		// Debug camera (numpad 0): WASD pans the camera, so the ship holds still.
+		if ( ShipCamera.DebugActive )
+		{
+			input.Throttle = 0f;
+			input.Boost = false;
+			input.Turn = 0f;
+			input.Strafe = 0f;
 		}
 
 		return input;

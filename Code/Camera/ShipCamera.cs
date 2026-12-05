@@ -8,6 +8,8 @@ namespace SpaceBox;
 ///  - On foot (the local <see cref="PlayerCharacter"/> is walking): much closer, centred on the character,
 ///    and turns with the ship so the interior always looks upright.
 /// Switching blends height, position and rotation. Mouse wheel zooms (separately per mode).
+/// Admin, editor only: numpad 0 toggles a free debug camera (WASD pans, wheel zooms much further out); toggling back
+/// returns to the normal framing exactly as it was.
 /// </summary>
 [Title( "Ship Camera" ), Category( "SpaceBox" ), Icon( "videocam" )]
 public class ShipCamera : Component
@@ -46,8 +48,80 @@ public class ShipCamera : Component
 	int _mode;   // 0 flying, 1 inside on foot, 2 spacewalk
 	bool _initialised;
 
+	// ───────────────────────────── Debug camera (admin) ─────────────────────────────
+
+	/// <summary>Keyboard key that toggles the debug camera: numpad 0.</summary>
+	public const string DebugKey = "KP_0";
+
+	/// <summary>True while the local debug camera is on; player and ship movement input is ignored meanwhile.</summary>
+	public static bool DebugActive { get; private set; }
+
+	[Property, Group( "Debug" )] public float DebugMinHeight { get; set; } = 1000f;
+	[Property, Group( "Debug" )] public float DebugMaxHeight { get; set; } = 250000f;
+	/// <summary>Pan speed as a fraction of the camera height per second (so it feels the same at any zoom).</summary>
+	[Property, Group( "Debug" )] public float DebugPanSpeed { get; set; } = 1.2f;
+	[Property, Group( "Debug" )] public float DebugZoomStep { get; set; } = 0.2f;
+
+	Vector3 _debugPos;
+	float _debugHeight;
+	float _savedZFar;
+
+	protected override void OnDisabled()
+	{
+		if ( DebugActive ) SetDebug( false );
+	}
+
+	void SetDebug( bool on )
+	{
+		var cam = GetComponent<CameraComponent>();
+		if ( on )
+		{
+			// Start right where the camera is now, looking straight down, world-aligned.
+			_debugPos = WorldPosition;
+			_debugHeight = MathF.Max( DebugMinHeight, _height );
+			if ( cam.IsValid() ) _savedZFar = cam.ZFar;
+			DebugActive = true;
+			Toast.Show( "Debug camera: WASD pan, wheel zoom, numpad 0 to return" );
+		}
+		else
+		{
+			if ( cam.IsValid() && _savedZFar > 0f ) cam.ZFar = _savedZFar;
+			DebugActive = false;
+		}
+	}
+
+	void UpdateDebug()
+	{
+		float dt = Time.Delta;
+		var rot = Rotation.From( 90f, 0f, 0f );   // world-aligned top-down, like the flying camera
+
+		// Zoom about the point under the camera: only the height changes.
+		if ( Input.MouseWheel.y != 0f )
+		{
+			float ground = _debugPos.z - _debugHeight;
+			_debugHeight = (_debugHeight * (1f - Input.MouseWheel.y * DebugZoomStep)).Clamp( DebugMinHeight, DebugMaxHeight );
+			_debugPos = _debugPos.WithZ( ground + _debugHeight );
+		}
+
+		bool typing = PlayerCharacter.Local?.Typing == true;
+		var move = typing ? Vector2.Zero : new Vector2( InputActions.Axis( "Left", "Right" ), InputActions.Axis( "Backward", "Forward" ) );
+		float speed = _debugHeight * DebugPanSpeed * (!typing && InputActions.Down( "Run", "shift" ) ? 3f : 1f);
+		var pan = rot.Up.WithZ( 0 ).Normal * move.y + rot.Right.WithZ( 0 ).Normal * move.x;
+		_debugPos += pan * speed * dt;
+
+		WorldPosition = _debugPos;
+		WorldRotation = rot;
+
+		var cam = GetComponent<CameraComponent>();
+		if ( cam.IsValid() ) cam.ZFar = MathF.Max( _savedZFar, _debugHeight + _savedZFar );
+	}
+
 	protected override void OnUpdate()
 	{
+		bool typingNow = PlayerCharacter.Local?.Typing == true;
+		if ( Game.IsEditor && !typingNow && Input.Keyboard.Pressed( DebugKey ) ) SetDebug( !DebugActive );
+		if ( DebugActive ) { UpdateDebug(); return; }
+
 		var pilot = PlayerPilot.Local;
 		var character = PlayerCharacter.Local;
 		bool onFoot = !Target.IsValid() && character.IsValid() && character.IsOnFoot && character.Ship.IsValid();

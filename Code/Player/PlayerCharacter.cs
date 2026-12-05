@@ -446,7 +446,7 @@ public class PlayerCharacter : CharacterBase
 		Animate();
 	}
 
-	Vector2 MoveInput => ScriptedMove ?? (Typing ? Vector2.Zero : new Vector2( InputActions.Axis( "Left", "Right" ), InputActions.Axis( "Backward", "Forward" ) ));
+	Vector2 MoveInput => ScriptedMove ?? (Typing || ShipCamera.DebugActive ? Vector2.Zero : new Vector2( InputActions.Axis( "Left", "Right" ), InputActions.Axis( "Backward", "Forward" ) ));
 
 	Vector3 WishWorld()
 	{
@@ -462,7 +462,7 @@ public class PlayerCharacter : CharacterBase
 	void Move( float dt )
 	{
 		var wishLocal3 = Ship.WorldRotation.Inverse * WishWorld();
-		bool sprint = ScriptedSprint ?? (!Typing && InputActions.Down( "Run", "shift" ));
+		bool sprint = ScriptedSprint ?? (!Typing && !ShipCamera.DebugActive && InputActions.Down( "Run", "shift" ));
 		WalkLocal( new Vector2( wishLocal3.x, wishLocal3.y ), dt, sprint );
 	}
 
