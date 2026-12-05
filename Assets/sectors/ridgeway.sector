@@ -1,0 +1,15 @@
+{
+  "DisplayName": "Ridgeway",
+  "Description": "Barren red world with a second trade station. Light asteroids.",
+  "Id": "e8a4f1c2-7d39-4b56-8c0e-3f5a6b7c8d91",
+  "Order": 3,
+  "Position": "-90000,-823538,0",
+  "Radius": 60000,
+  "Prefab": "prefabs/sectors/ridgeway.prefab",
+  "IsStarter": false,
+  "Pirates": false,
+  "Backdrop": "materials/scifi_space/nebula_02.vmat",
+  "BackdropTint": "0.4,0.4,0.45,1",
+  "SunColor": "0.95,0.92,0.88,1",
+  "MapColor": "0.85,0.45,0.3,1"
+}

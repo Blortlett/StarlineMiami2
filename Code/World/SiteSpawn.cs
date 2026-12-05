@@ -68,7 +68,7 @@ public class SiteSpawn : Component, Component.ExecuteInEditor
 			return;
 		}
 		// A client joining a game in progress may already have the site: the host's scene snapshot includes it (same ids).
-		var rootId = Guid.TryParse( Prefab.RootObject?["__guid"]?.ToString(), out var prefabRoot ) ? Derive( siteId, prefabRoot ) : Guid.Empty;
+		var rootId = Guid.TryParse( Content( Prefab )?["__guid"]?.ToString(), out var prefabRoot ) ? Derive( siteId, prefabRoot ) : Guid.Empty;
 		var existing = Scene.Directory.FindByGuid( rootId );
 		_site = existing.IsValid() ? existing : Instantiate( Prefab, siteId, GameObject );
 		if ( _site.IsValid() ) _site.Name = GameObject.Name;    // "Haven Station", not the prefab's file name
@@ -88,7 +88,9 @@ public class SiteSpawn : Component, Component.ExecuteInEditor
 	/// </summary>
 	public static GameObject Instantiate( PrefabFile prefab, Guid siteId, GameObject parent )
 	{
-		var text = prefab.RootObject.ToJsonString();
+		var content = Content( prefab );
+		if ( content is null ) { Log.Warning( $"SiteSpawn: {prefab?.ResourcePath} has no content" ); return null; }
+		var text = content.ToJsonString();
 
 		// Every id in the prefab -> one derived from the site's id; then rewrite the ids and every reference to them
 		// (on the text, so the engine reads them back as parsed JSON, as it does when loading a scene).
@@ -107,6 +109,45 @@ public class SiteSpawn : Component, Component.ExecuteInEditor
 		go.Enabled = true;
 		return go;
 	}
+
+	/// <summary>The prefab's objects as JSON. On a client a prefab that's only referenced (from another prefab, say) isn't
+	/// loaded until something asks for it as a GameObject: <see cref="PrefabFile.RootObject"/> is null until then.</summary>
+	public static JsonObject Content( PrefabFile prefab )
+	{
+		if ( prefab is null ) return null;
+		if ( prefab.RootObject is null && !string.IsNullOrEmpty( prefab.ResourcePath ) ) GameObject.GetPrefab( prefab.ResourcePath );
+		if ( HasObjects( prefab.RootObject ) ) return prefab.RootObject;
+
+		// A client can still get an empty stub: seen in a local client of the editor for a prefab made after the editor
+		// started (the compiled file is there, the resource library never loads it). Read the prefab's JSON ourselves - from
+		// the source file, or from the compiled one (its data block holds the same JSON).
+		var path = prefab.ResourcePath;
+		if ( string.IsNullOrEmpty( path ) ) return prefab.RootObject;
+		if ( _fromFile.TryGetValue( path, out var cached ) ) return cached;
+		var root = ReadPrefabFile( path ) ?? ReadPrefabFile( path + "_c" );
+		if ( !HasObjects( root ) ) { Log.Warning( $"SiteSpawn: can't load {path}" ); return prefab.RootObject; }
+		Log.Info( $"SiteSpawn: {path} wasn't loaded here; read it from its file" );
+		return _fromFile[path] = root;
+	}
+
+	static JsonObject ReadPrefabFile( string path )
+	{
+		if ( !FileSystem.Mounted.FileExists( path ) ) return null;
+		var bytes = FileSystem.Mounted.ReadAllBytes( path ).ToArray();
+		var start = bytes.AsSpan().IndexOf( "{\"RootObject\""u8 );
+		if ( start < 0 ) return null;
+		// The JSON may be followed by more binary data: read exactly one value.
+		var reader = new System.Text.Json.Utf8JsonReader( bytes.AsSpan( start ) );
+		if ( !reader.Read() ) return null;
+		reader.Skip();
+		var json = JsonNode.Parse( bytes.AsSpan( start, (int)reader.BytesConsumed ) );
+		return json?["RootObject"] as JsonObject;
+	}
+
+	static readonly Dictionary<string, JsonObject> _fromFile = new();
+
+	static bool HasObjects( JsonObject o ) =>
+		o is not null && ((o["Components"] as JsonArray)?.Count > 0 || (o["Children"] as JsonArray)?.Count > 0);
 
 	/// <summary>Mark a whole hierarchy as local-only (every machine builds its own copy).</summary>
 	public static void SetNeverNetworked( GameObject go )

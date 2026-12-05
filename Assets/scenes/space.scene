@@ -317,51 +317,6 @@
           "UnclaimedShipsInDocks": true
         },
         {
-          "__type": "SpaceBox.NpcSpawner",
-          "__guid": "a1b0f560-59e5-4559-b623-727adccc707e",
-          "__enabled": true,
-          "Flags": 0,
-          "DerelictDespawnTime": 45,
-          "Entries": [
-            {
-              "Name": "Police",
-              "Prefab": {
-                "_type": "gameobject",
-                "prefab": "prefabs/npcs/police.prefab"
-              },
-              "Count": 2,
-              "Area": "Station"
-            },
-            {
-              "Name": "Explorer",
-              "Prefab": {
-                "_type": "gameobject",
-                "prefab": "prefabs/npcs/explorer.prefab"
-              },
-              "Count": 2,
-              "Area": "SectorEdge"
-            },
-            {
-              "Name": "Miner",
-              "Prefab": {
-                "_type": "gameobject",
-                "prefab": "prefabs/npcs/miner.prefab"
-              },
-              "Count": 3,
-              "Area": "SectorEdge"
-            }
-          ],
-          "OnComponentDestroy": null,
-          "OnComponentDisabled": null,
-          "OnComponentEnabled": null,
-          "OnComponentFixedUpdate": null,
-          "OnComponentStart": null,
-          "OnComponentUpdate": null,
-          "RefillDelay": 30,
-          "SectorRadius": 0,
-          "WreckLifetime": 3
-        },
-        {
           "__type": "SpaceBox.CivilianSpawner",
           "__guid": "a8df8f1f-95f6-4e44-94f5-fc0459a87be4",
           "__enabled": true,
@@ -387,13 +342,26 @@
           "__guid": "1401519f-79a4-4658-8ae5-de5fd14f37d5",
           "__enabled": true,
           "Flags": 0,
+          "Backdrop": null,
           "OnComponentDestroy": null,
           "OnComponentDisabled": null,
           "OnComponentEnabled": null,
           "OnComponentFixedUpdate": null,
           "OnComponentStart": null,
           "OnComponentUpdate": null,
+          "PreviewAllInEditor": false,
           "PreviewInEditor": true,
+          "StarPosition": "-450000,-200000,0",
+          "Sun": null,
+          "System": [
+            "sectors/cinder.sector",
+            {
+              "Id": "5de48c6c-0e9f-49f1-8646-b1857c07db9d",
+              "Path": "sectors/haven.sector"
+            },
+            "sectors/ridgeway.sector",
+            "sectors/blight.sector"
+          ],
           "UnloadDelay": 10,
           "UnloadMargin": 1.25
         }

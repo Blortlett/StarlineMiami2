@@ -7,5 +7,9 @@
   "Radius": 60000,
   "Prefab": "prefabs/sectors/haven.prefab",
   "IsStarter": true,
+  "Pirates": false,
+  "Backdrop": "materials/scifi_space/nebula_01.vmat",
+  "BackdropTint": "0.4,0.4,0.45,1",
+  "SunColor": "1.1,1.05,0.95,1",
   "MapColor": "0.35,0.7,1,1"
 }

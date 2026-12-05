@@ -1,6 +1,6 @@
 # Plan: sectors, jump drive and the pirate station
 
-**Status:** approved 2026-12-05. Builds on the station streaming done in phases 0-2 (see [Station streaming](#done-station-streaming-phases-0-2)). Milestones 1-2 done; milestone 3 is next.
+**Status:** approved 2026-12-05. Builds on the station streaming done in phases 0-2 (see [Station streaming](#done-station-streaming-phases-0-2)). Milestones 1-4 done; milestone 5 (jump drive) is next. Read the client-parenting risk below first.
 
 ## Goal
 
@@ -39,8 +39,8 @@ Turn the one-station world into a small solar system: four planets, each with it
 
 1. ✅ **Sites built at runtime, same ids everywhere.** The trade station stops being a prefab placed in `space.scene`. A site spawner builds it on every machine with ids worked out from a fixed site id, and the editor still previews it. Must still work in multiplayer (host plus a local client). Riskiest step, so first.
 2. ✅ **Sector data and streaming.** System, sector and site data files. A sector streamer: the host loads a sector while a player is in it or heading there; clients load the one they're in and their jump destination. Today's world becomes Haven with no visible change. Mined asteroids are kept while a sector is unloaded.
-3. **The four sectors.** Import the planets, pick four, add backdrops, sun direction and asteroid densities, put the second trade station at Ridgeway, re-dress the space around Haven's station, and give each sector its own NPC traffic.
-4. **The pirate station grey-box** at Blight: two bays, a plain interior. Admin teleports scoped to the starter station; numpad 1 to the pirate station.
+3. ✅ **The four sectors.** Import the planets, pick four, add backdrops, sun direction and asteroid densities, put the second trade station at Ridgeway, re-dress the space around Haven's station, and give each sector its own NPC traffic.
+4. ✅ **The pirate station grey-box** at Blight: two bays, a plain interior. Admin teleports scoped to the starter station; numpad 1 to the pirate station.
 5. **Jump drive.** Pick a sector, spool up, turn to face it, lock rotation, collisions off, accelerate, cruise, slow down at the arrival point. Fuel cost; star and dust streaks. The host's speed check allows a jump it has been told about.
 6. **System map UI.** The star, the planets and their stations, distance, time and fuel; a jump button.
 7. **Disconnect and reconnect.** Ships owned by Steam id (connection ids change on every connect); ships stay where they are; respawn aboard on reconnect.
@@ -55,7 +55,24 @@ Turn the one-station world into a small solar system: four planets, each with it
 - **Asteroids:** mining messages name the field by its object id (the same everywhere). The host remembers changed rocks while a field's sector is unloaded (`AsteroidField.Memory`), including depleted rocks' respawn times. A client asks the host for its field's changed rocks from the field's first update (not `OnStart`: a joining client is still loading then).
 - **Tests:** `Tools/tests/sector_streaming.cs` (offline: load, unload, reload, rocks kept); the multiplayer join was checked with `NetDiag` (sector and rock state now in the report).
 
+### How milestones 3-4 came out
+
+- **Layout** (sector centre, world units; the star sits at -450,000, -200,000, set on the streamer): Cinder (-692,487, -60,000), Haven (0, 0), Ridgeway (-90,000, -823,538), Blight (-623,648, 784,808). Haven to its neighbours is ~690,000-830,000; Haven to Blight ~1,000,000.
+- **Planets:** all 14 pack planets imported (`models/planets`, `Tools/import_art.py`). They're UV-mapped onto the pack's land and cloud masks, not the ship atlas, so `import_art.py` bakes a colour texture per kind from those masks (`materials/planets/planet_{earth,mars,lava,toxic}.vmat`; lava glows). Picked from a rendered lineup: Haven = 05 (earth, 1.8x), Ridgeway = 02 (mars, 1.7x), Cinder = 03 (lava, 1.0x), Blight = 04 (toxic, 1.0x). Each sits ~46,000-48,000 below the flight plane, placed so it shows beside the sector's station.
+- **Per-sector look:** each `.sector` has a nebula backdrop, its tint and a sun colour. The streamer turns the scene's sun so it comes from the star and swaps the backdrop when your camera's sector changes.
+- **Per-sector traffic:** `NpcSpawner` moved from the Game Manager onto each sector prefab's root; it spawns round its own sector, picks that sector's police station and field, and removes its ships when the sector unloads. `ExploreJob` stays in its own sector. Haven: 2 police, 2 explorers, 3 miners. Ridgeway: 2 police, 1 explorer, 2 miners. Cinder and Blight: 1 explorer, 3 miners (no police).
+- **Re-dress:** Haven keeps its asteroid field and capital ships and gets its planet; the decorative stations and the wreck field left it. The wreck field is split between Cinder and Blight. Ridgeway gets a few ships and a decor station. Cinder and Blight have dense fields (220 rocks on the flight plane, 520 below) tinted to their planet.
+- **Ridgeway** has a second copy of the trade station (`SiteSpawn`, its own site id): 172 houses, its own police.
+- **Pirate station** (`Tools/setup_pirate_station.py` -> `prefabs/stations/pirate_station.prefab`): Station_04 at 2.2x across and 1.2x tall, raised 4,500 so the flight plane runs through the ring band and the hub stays under the flying camera. Two bays in the modules at 15 and 195 degrees (5,400 wide, mouth at radius 10,600, 2 pads of 2,500 x 2,000 side by side), each with a dock zone, airlock and a doorway each side into one plain ring hall all the way round. No rooms, hub or spoke interiors. Hull collider: hub, ring segments with gaps at the bays, a wall behind each bay. Placed at Blight (local 15,000, 8,000) as "Blight Pirate Station".
+- **System list:** the streamer's `System` property lists the four `.sector` assets, so they load with the scene (`ResourceLibrary.GetAll` only finds loaded ones). The editor previews only the starter sector unless `PreviewAllInEditor` is on.
+- **Admin keys:** numpad 3/4/6/7/8/9 always use the starter station (loading it again if it unloaded). Numpad 1 goes to the first bay of the first lawless sector with a station (Blight).
+- **Clients tell the host which sectors they have loaded** (`SectorStreamer.WantSectors`), and the host keeps those loaded too: a client's character standing in a sector the host hadn't loaded has no parent on the host, so the host can't tell where it is from its position. Verified: a client going to Ridgeway made the host load Ridgeway with the same ids.
+- **Tests:** `Tools/tests/sectors_system.cs` (offline: the system, numpad 1 to the pirate bay with Blight's look, Haven unloading with its traffic, numpad 8 back, Ridgeway's station).
+
 ## Risks
+
+- **Client-owned objects can't be parented into a sector the client built itself.** Found in milestone 4's multiplayer check: a client moved its character aboard Ridgeway's station (built on the client, with the right ids), and a moment later the network put it back under Haven's interior with the same local offset (so 100,000s of units off). For the engine, an object the client made isn't a parent it may use for something it owns; host-built sites arrive in the snapshot and are fine. Host and single player are unaffected. **This blocks clients jumping between sectors (milestone 5).** Options to try first: (a) the client asks the host to move it (the host parents the character, as for proxies, which already works); (b) the character stays at the scene root while in a client-built site and moves in world space (stations don't move, so local = world - station); (c) network-spawn sector roots from the host. Test with `NetDiag.ClientsToSector`.
+- **Editor-hosted test clients and new assets:** a local client of the editor read a stale 450-byte copy of `pirate_station.prefab_c` (an asset created during that editor session; the copy on disk was complete), so the client couldn't build the pirate station. `SiteSpawn.Content` falls back to reading the prefab file when a prefab's content is empty, which didn't help in that case. Most likely fixed by restarting the editor; check again then.
 
 - **Joining a game in progress:** the joining client gets the networked players and NPCs before its own copy of the station may exist, so their parent (the station) has to be found when the station is built. Solved in milestone 1 (see above); tested with a second local instance: `Tools/tests/net_sites.cs`.
 - **The speed check** (`MotionCheck`) will reject jump speeds unless it knows about the jump.

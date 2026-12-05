@@ -129,10 +129,11 @@ public class PlayerPilot : ShipPilot
 		if ( Game.IsEditor && !typing && Input.Keyboard.Pressed( AdminRockKey ) )
 			GiveAdminKit();
 
-		// Admin, editor only: numpad 3/4/6/7/8/9 teleport (warzone SW road / slums road / warzone NE road / housing road /
-		// hub plaza / a dock, cycling through the docks).
+		// Admin, editor only: numpad 3/4/6/7/8/9 teleport in the starter station (warzone SW road / slums road / warzone NE
+		// road / housing road / hub plaza / a dock, cycling through the docks); numpad 1 to the pirate station's first bay.
 		if ( Game.IsEditor && !typing )
 		{
+			if ( Input.Keyboard.Pressed( "KP_1" ) ) AdminTeleportPirates();
 			if ( Input.Keyboard.Pressed( "KP_3" ) ) AdminTeleport( AdminSpot.WarzoneSW );
 			if ( Input.Keyboard.Pressed( "KP_4" ) ) AdminTeleport( AdminSpot.Slums );
 			if ( Input.Keyboard.Pressed( "KP_6" ) ) AdminTeleport( AdminSpot.WarzoneNE );
@@ -223,7 +224,8 @@ public class PlayerPilot : ShipPilot
 	public bool AdminTeleport( AdminSpot spot )
 	{
 		if ( !Character.IsValid() || !Character.IsOnFoot ) { Toast.Warn( "Admin teleport: leave the helm first" ); return false; }
-		var station = Character.Ship.IsValid() && StationHouse.In( Character.Ship ).Any() ? Character.Ship : StartStation;
+		if ( !StartStation.IsValid() ) StartStation = SpaceGameManager.StationStartFor( Scene );   // its sector had unloaded
+		var station = StartStation;
 		if ( !station.IsValid() ) { Toast.Warn( "Admin teleport: no station" ); return false; }
 
 		switch ( spot )
@@ -263,6 +265,21 @@ public class PlayerPilot : ShipPilot
 				return true;
 			}
 		}
+	}
+
+	/// <summary>Admin / debug teleport (numpad 1, editor only): on foot in the first bay of the pirate station (the first
+	/// sector with <see cref="SectorDefinition.Pirates"/> that has a station), loading that sector here first.</summary>
+	public bool AdminTeleportPirates()
+	{
+		if ( !Character.IsValid() || !Character.IsOnFoot ) { Toast.Warn( "Admin teleport: leave the helm first" ); return false; }
+		var sector = SectorStreamer.Sectors.FirstOrDefault( s => s.Pirates && s.HasStation );
+		var root = SectorStreamer.Of( Scene )?.Ensure( sector );
+		var station = root.IsValid() ? root.GetComponentsInChildren<Ship>().FirstOrDefault( s => s.IsStatic && s.GetComponentInChildren<ShipInterior>().IsValid() ) : null;
+		if ( !station.IsValid() ) { Toast.Warn( "Admin teleport: no pirate station" ); return false; }
+		var bay = station.GetComponentsInChildren<DockZone>().OrderBy( d => d.GameObject.Name ).FirstOrDefault();
+		Character.MoveAboard( station, bay?.Entry.IsValid() == true ? bay.Entry : null );
+		Toast.Show( $"Admin: {station.GameObject.Name}, {bay?.GameObject.Name ?? "spawn"}" );
+		return true;
 	}
 
 	/// <summary>Add up to <paramref name="amount"/> Rock, as much as fits, and toast it. Returns how many were added.</summary>
@@ -497,8 +514,8 @@ public class PlayerPilot : ShipPilot
 		IsDead = false;   // the starter kit was given by the host with the death drop
 		if ( HomeShip.IsValid() && !HomeShip.IsDead && HomeShip.GetComponentInChildren<ShipInterior>() is ShipInterior interior )
 			Character = PlayerCharacter.Create( this, interior );
-		else if ( StartStation.IsValid() )
-			SpawnAtStation();
+		else if ( (StartStation.IsValid() ? StartStation : StartStation = SpaceGameManager.StationStartFor( Scene )).IsValid() )
+			SpawnAtStation();   // (its sector may have unloaded while you were away: StationStartFor loads it again)
 		else
 			SpawnHomeShip( Math.Clamp( StartingShip - 1, 0, ShipPrefabs.Count - 1 ) );
 	}

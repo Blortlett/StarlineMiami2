@@ -41,7 +41,9 @@ public static class NetDiag
 		var field = scene.GetAllComponents<AsteroidField>().FirstOrDefault();
 		var rocks = field is null ? "-" : $"field#{field.GameObject.Id.ToString()[..8]} " + string.Join( " ", Enumerable.Range( 0, 8 ).Select( i => field.RockById( i ) )
 			.Where( r => r is not null ).Select( r => $"{r.RockId}:{(r.IsDepleted ? "x" : r.Remaining.ToString())}" ) );
-		var line = $"[{who}] sectors: {sectors} | rocks: {rocks} | {np} | stations: {string.Join( "; ", stations )} | chars: {string.Join( ", ", chars )} | at: {string.Join( " ", at )}";
+		var mine = PlayerPilot.Local?.Character;
+		var me = mine.IsValid() ? $"me {mine.GameObject.Parent?.Name}/{mine.Ship?.GameObject.Name} @{mine.WorldPosition.x:0},{mine.WorldPosition.y:0} cam @{scene.Camera?.WorldPosition.x:0},{scene.Camera?.WorldPosition.y:0}" : "me -";
+		var line = $"[{who}] {me} | sectors: {sectors} | rocks: {rocks} | {np} | stations: {string.Join( "; ", stations )} | chars: {string.Join( ", ", chars )} | at: {string.Join( " ", at )}";
 		Log.Info( "NetDiag " + line );
 		Back( line );
 	}
@@ -58,6 +60,21 @@ public static class NetDiag
 		var site = SiteSpawn.Instantiate( prefab, siteId, holder );
 		site.Name = "Test Station";
 		Log.Info( $"NetDiag built test site {site.Id}" );
+	}
+
+	/// <summary>Test of a client going somewhere the host hasn't loaded: every client loads the sector itself and moves its
+	/// character aboard that sector's station (as the admin teleports do). The host should load the sector too (the client
+	/// tells it, <see cref="SectorStreamer"/>) and see the client's character aboard.</summary>
+	[Rpc.Broadcast]
+	public static void ClientsToSector( string sectorName )
+	{
+		if ( Networking.IsHost ) return;
+		var me = PlayerPilot.Local?.Character;
+		var sector = SectorStreamer.Sectors.FirstOrDefault( s => s.DisplayName == sectorName );
+		var root = SectorStreamer.Of( Game.ActiveScene )?.Ensure( sector );
+		var station = root.IsValid() ? root.GetComponentsInChildren<Ship>().FirstOrDefault( s => s.IsStatic && s.GetComponentInChildren<ShipInterior>().IsValid() ) : null;
+		if ( me.IsValid() && station.IsValid() ) me.MoveAboard( station );
+		Log.Info( $"NetDiag client to {sectorName}: {(me.IsValid() && station.IsValid() ? station.GameObject.Name : "failed")} root @{root?.WorldPosition} station @{station?.WorldPosition} me @{me?.WorldPosition} local {me?.LocalPosition} parent {me?.GameObject.Parent?.Name}" );
 	}
 
 	[Rpc.Host]

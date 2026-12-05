@@ -8,10 +8,11 @@ namespace SpaceBox;
 /// don't respawn in place - the wreck is cleared and a fresh ship arrives from the edge of the sector
 /// (police: near their station). A derelict (a boarded miner whose captain is dead) counts as alive until nobody has
 /// been aboard or near it for <see cref="DerelictDespawnTime"/>; then it's removed and replaced the same way.
-/// Put it on the Game Manager. Host only.
+/// Put it on a sector's root (in the sector prefab): the sector's rim is centred on it, police come from that sector's
+/// station, and when the sector unloads its ships go with it. Host only.
 ///
-/// In space.scene: 2 police (<see cref="PatrolJob"/>), 2 explorers (<see cref="ExploreJob"/>) and
-/// 3 miners (<see cref="MineJob"/>, prefabs/npcs/miner.prefab), the miners arriving from the sector edge.
+/// Haven: 2 police (<see cref="PatrolJob"/>), 2 explorers (<see cref="ExploreJob"/>) and 3 miners (<see cref="MineJob"/>,
+/// prefabs/npcs/miner.prefab), the miners arriving from the sector edge. Other sectors have their own mix.
 /// </summary>
 [Title( "NPC Spawner" ), Category( "SpaceBox" ), Icon( "groups" )]
 public class NpcSpawner : Component
@@ -68,6 +69,15 @@ public class NpcSpawner : Component
 		if ( !IsSimulator ) return;
 		foreach ( var e in Entries )
 			for ( int i = 0; i < e.Count; i++ ) Spawn( e );
+	}
+
+	/// <summary>The sector is unloading: its traffic goes with it (they're at the scene root, not under the sector).</summary>
+	protected override void OnDestroy()
+	{
+		if ( !IsSimulator ) return;
+		foreach ( var s in _alive.Values.SelectMany( l => l ).Concat( _wrecks.Select( w => w.ship ) ) )
+			if ( s.IsValid() ) s.GameObject.Destroy();
+		_alive.Clear(); _wrecks.Clear();
 	}
 
 	protected override void OnFixedUpdate()
@@ -146,20 +156,23 @@ public class NpcSpawner : Component
 		var r = Random.Shared;
 		float angle = r.Float( 0f, 360f );
 
-		if ( e.Area == SpawnArea.Station && Scene.GetAllComponents<PoliceStation>().OrderBy( _ => r.Next() ).FirstOrDefault() is PoliceStation st )
+		var centre = WorldPosition.WithZ( 0 );
+		if ( e.Area == SpawnArea.Station && PoliceStation.Nearest( Scene, centre ) is PoliceStation st && st.WorldPosition.WithZ( 0 ).Distance( centre ) < Radius() * 1.5f )
 		{
 			var p = st.WorldPosition.WithZ( 0 ) + Rotation.FromYaw( angle ).Forward * st.PatrolRadius;
 			return (p, angle + 90f);   // already heading round the ring
 		}
 
-		float radius = SectorRadius > 0f ? SectorRadius
-			: Scene.GetAllComponents<AsteroidField>().FirstOrDefault() is AsteroidField f ? f.Radius : 30000f;
+		float radius = Radius();
 		// The rim can cross a big station: try other angles rather than spawn inside its hull.
-		for ( int tries = 0; tries < 12 && InsideStation( Rotation.FromYaw( angle ).Forward * radius ); tries++ )
+		for ( int tries = 0; tries < 12 && InsideStation( centre + Rotation.FromYaw( angle ).Forward * radius ); tries++ )
 			angle = r.Float( 0f, 360f );
-		var edge = Rotation.FromYaw( angle ).Forward * radius;
+		var edge = centre + Rotation.FromYaw( angle ).Forward * radius;
 		return (edge, angle + 180f);   // facing into the sector
 	}
+
+	float Radius() => SectorRadius > 0f ? SectorRadius
+		: AsteroidField.Nearest( Scene, WorldPosition ) is AsteroidField f ? f.Radius : 30000f;
 
 	/// <summary>Within a station's footprint (static ship), plus a margin for the spawned ship itself?</summary>
 	bool InsideStation( Vector3 p ) => Scene.GetAllComponents<Ship>()

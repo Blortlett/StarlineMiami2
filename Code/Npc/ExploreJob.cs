@@ -34,7 +34,7 @@ public class ExploreJob : NpcJob
 		get
 		{
 			if ( SectorRadius > 0f ) return SectorRadius;
-			var af = Scene.GetAllComponents<AsteroidField>().FirstOrDefault();
+			var af = AsteroidField.Nearest( Scene, WorldPosition );
 			return af.IsValid() ? af.Radius : 30000f;
 		}
 	}
@@ -56,7 +56,9 @@ public class ExploreJob : NpcJob
 		var r = Random.Shared;
 		var here = WorldPosition.WithZ( 0 );
 
-		if ( r.Float() < StationVisitChance && Scene.GetAllComponents<PoliceStation>().OrderBy( _ => r.Next() ).FirstOrDefault() is PoliceStation st )
+		var centre = SectorStreamer.CentreAt( here );
+		if ( r.Float() < StationVisitChance && Scene.GetAllComponents<PoliceStation>().Where( s => SectorStreamer.CentreAt( s.WorldPosition ) == centre )
+			.OrderBy( _ => r.Next() ).FirstOrDefault() is PoliceStation st )
 		{
 			// Fly past it, outside its patrol ring.
 			var side = Rotation.FromYaw( r.Float( 0f, 360f ) ).Forward;
@@ -67,7 +69,7 @@ public class ExploreJob : NpcJob
 		Vector3 best = here;
 		for ( int i = 0; i < 8; i++ )
 		{
-			var p = Rotation.FromYaw( r.Float( 0f, 360f ) ).Forward * r.Float( 0.3f, 1.1f ) * Radius;
+			var p = centre + Rotation.FromYaw( r.Float( 0f, 360f ) ).Forward * r.Float( 0.3f, 1.1f ) * Radius;
 			best = p;
 			if ( p.Distance( here ) > Radius * 0.66f ) break;
 		}

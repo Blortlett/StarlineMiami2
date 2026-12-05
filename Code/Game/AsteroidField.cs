@@ -71,6 +71,10 @@ public class AsteroidField : Component
 
 	public Mineable RockById( int id ) => id >= 0 && id < _rocks.Count ? _rocks[id] : null;
 
+	/// <summary>The field closest to a world point (the one in that sector), or null.</summary>
+	public static AsteroidField Nearest( Scene scene, Vector3 point ) =>
+		scene.GetAllComponents<AsteroidField>().OrderBy( f => f.WorldPosition.WithZ( 0 ).Distance( point.WithZ( 0 ) ) ).FirstOrDefault();
+
 	static AsteroidField Find( Guid field ) => Game.ActiveScene?.Directory.FindByGuid( field )?.GetComponent<AsteroidField>();
 
 	/// <summary>Client: add to the amount we'll ask the host for (sent five times a second).</summary>

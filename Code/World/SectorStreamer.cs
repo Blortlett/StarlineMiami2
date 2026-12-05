@@ -24,8 +24,26 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 	/// <summary>Seconds a sector stays loaded after nobody wants it.</summary>
 	[Property] public float UnloadDelay { get; set; } = 10f;
 
-	/// <summary>Show every sector in the editor (not saved: edit a sector in its prefab).</summary>
+	/// <summary>Show the starter sector in the editor (not saved: edit a sector in its prefab).</summary>
 	[Property] public bool PreviewInEditor { get; set; } = true;
+
+	/// <summary>Show every sector in the editor, not just the starter (two trade stations and more: slow).</summary>
+	[Property] public bool PreviewAllInEditor { get; set; }
+
+	IEnumerable<SectorDefinition> Previewed => PreviewAllInEditor ? AllSectors : AllSectors.Where( s => s == MyStarter );
+
+	/// <summary>Where the star is (it's only drawn on the system map). Each sector's sunlight comes from here.</summary>
+	[Property] public Vector3 StarPosition { get; set; } = new( -450000, -200000, 0 );
+
+	/// <summary>The scene's sun: turned to face away from the star, and tinted, for the sector you're in. Empty = the
+	/// scene's first directional light.</summary>
+	[Property] public DirectionalLight Sun { get; set; }
+
+	/// <summary>The scene's nebula backdrop: given the sector's material. Empty = the <see cref="SpaceBox.Backdrop"/>'s renderer.</summary>
+	[Property] public ModelRenderer Backdrop { get; set; }
+
+	/// <summary>The sector this machine's camera is in (null in deep space).</summary>
+	public SectorDefinition Current { get; private set; }
 
 	/// <summary>Also keep this sector loaded here (a jump's destination). Null = none.</summary>
 	public SectorDefinition Destination { get; set; }
@@ -40,12 +58,26 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 	readonly Dictionary<SectorDefinition, Loaded> _loaded = new();
 	readonly List<Vector3> _points = new();
 
-	/// <summary>Every sector, closest to the star first.</summary>
+	/// <summary>The solar system: every sector (the scene lists them, so they load with it). Empty = every sector asset
+	/// that happens to be loaded.</summary>
+	[Property] public List<SectorDefinition> System { get; set; } = new();
+
+	/// <summary>This scene's sectors, closest to the star first.</summary>
+	public IReadOnlyList<SectorDefinition> AllSectors =>
+		(System is { Count: > 0 } ? System.Where( s => s is not null ) : ResourceLibrary.GetAll<SectorDefinition>())
+			.Where( s => s.Prefab is not null ).OrderBy( s => s.Order ).ToList();
+
+	/// <summary>The active scene's sectors, closest to the star first.</summary>
 	public static IReadOnlyList<SectorDefinition> Sectors =>
-		ResourceLibrary.GetAll<SectorDefinition>().Where( s => s.Prefab is not null ).OrderBy( s => s.Order ).ToList();
+		Of( Game.ActiveScene )?.AllSectors ?? ResourceLibrary.GetAll<SectorDefinition>().Where( s => s.Prefab is not null ).OrderBy( s => s.Order ).ToList();
 
 	/// <summary>The sector new players start in.</summary>
 	public static SectorDefinition Starter => Sectors.FirstOrDefault( s => s.IsStarter ) ?? Sectors.FirstOrDefault();
+
+	SectorDefinition MyStarter => AllSectors.FirstOrDefault( s => s.IsStarter ) ?? AllSectors.FirstOrDefault();
+
+	/// <summary>The centre of the sector a world position is in (the origin in deep space).</summary>
+	public static Vector3 CentreAt( Vector3 worldPosition ) => At( worldPosition )?.Position ?? Vector3.Zero;
 
 	/// <summary>The sector a world position is in, or null (deep space).</summary>
 	public static SectorDefinition At( Vector3 worldPosition ) =>
@@ -78,12 +110,13 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 		// host's snapshot instead (or builds it when its pilot asks: SpaceGameManager.StationStartFor).
 		if ( !Simulates ) return;
 		AsteroidField.Memory.Clear();
-		Ensure( Starter );
+		_clientWants.Clear();
+		Ensure( MyStarter );
 	}
 
 	protected override void OnEnabled()
 	{
-		if ( Scene.IsEditor && PreviewInEditor ) foreach ( var s in Sectors ) Ensure( s );
+		if ( Scene.IsEditor && PreviewInEditor ) foreach ( var s in Previewed ) Ensure( s );
 	}
 
 	protected override void OnDisabled()
@@ -95,7 +128,7 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 	{
 		if ( !Scene.IsEditor ) return;
 		UnloadAll();
-		if ( PreviewInEditor && Active ) foreach ( var s in Sectors ) Ensure( s );
+		if ( PreviewInEditor && Active ) foreach ( var s in Previewed ) Ensure( s );
 	}
 
 	void UnloadAll()
@@ -131,8 +164,9 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 	public Guid RootIdOf( SectorDefinition sector )
 	{
 		if ( _rootIds.TryGetValue( sector, out var id ) ) return id;
-		id = Guid.TryParse( sector.Prefab?.RootObject?["__guid"]?.ToString(), out var prefabRoot ) ? SiteSpawn.Derive( sector.Guid, prefabRoot ) : Guid.Empty;
-		return _rootIds[sector] = id;
+		id = Guid.TryParse( SiteSpawn.Content( sector.Prefab )?["__guid"]?.ToString(), out var prefabRoot ) ? SiteSpawn.Derive( sector.Guid, prefabRoot ) : Guid.Empty;
+		if ( id != Guid.Empty ) _rootIds[sector] = id;
+		return id;
 	}
 
 	/// <summary>Unload a sector here now (moving networked objects out of it first).</summary>
@@ -170,7 +204,7 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 			if ( PreviewInEditor && _loaded.Count == 0 && _sinceEditorCheck > 2f )
 			{
 				_sinceEditorCheck = 0;
-				foreach ( var s in Sectors ) Ensure( s );
+				foreach ( var s in Previewed ) Ensure( s );
 			}
 			return;
 		}
@@ -178,6 +212,7 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 		// Where the players are: on the host every player (in a ship or on foot); on a client only our own camera.
 		_points.Clear();
 		if ( Scene.Camera.IsValid() ) _points.Add( Scene.Camera.WorldPosition );
+		UpdateLook();
 		if ( Simulates )
 			foreach ( var pilot in Scene.GetAllComponents<PlayerPilot>() )
 			{
@@ -186,12 +221,13 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 			}
 
 		bool loadedOne = false;
-		foreach ( var s in Sectors )
+		foreach ( var s in AllSectors )
 		{
 			bool loaded = IsLoaded( s );
 			// Sent in the host's snapshot when we joined: track it (it unloads like any other if we don't want it).
 			if ( !loaded && Scene.Directory.FindByGuid( RootIdOf( s ) ).IsValid() ) { Ensure( s ); loaded = true; }
-			bool wanted = s == Destination || _points.Any( p => s.Contains( p, loaded ? UnloadMargin : 1f ) );
+			bool wanted = s == Destination || _points.Any( p => s.Contains( p, loaded ? UnloadMargin : 1f ) )
+				|| (Simulates && _clientWants.Any( kv => kv.Value.Contains( s.ResourcePath ) && Connection.Find( kv.Key ) is not null ));
 			if ( wanted )
 			{
 				if ( loaded ) _loaded[s].SinceWanted = 0;
@@ -200,7 +236,61 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 			else if ( loaded && _loaded[s].SinceWanted > UnloadDelay ) Unload( s );
 		}
 
+		if ( !Simulates ) TellHost();
+
 		// Destroyed from outside (e.g. by a test): forget it.
 		foreach ( var dead in _loaded.Where( kv => !kv.Value.Root.IsValid() ).Select( kv => kv.Key ).ToList() ) _loaded.Remove( dead );
+	}
+
+	// ───────────────────────────── Clients tell the host where they are ─────────────────────────────
+	// A client's character can be somewhere the host hasn't loaded (an admin teleport now, a jump's arrival later). Its
+	// parent - a station in that sector - doesn't exist on the host, so the host can't tell where it is from its position.
+	// So each client tells the host which sectors it has loaded, and the host keeps those loaded too.
+
+	readonly Dictionary<Guid, HashSet<string>> _clientWants = new();
+	string _told;
+
+	void TellHost()
+	{
+		var mine = string.Join( ";", LoadedSectors.Select( x => x.ResourcePath ).OrderBy( x => x ) );
+		if ( mine == _told || !Networking.IsActive ) return;
+		_told = mine;
+		WantSectors( mine );
+	}
+
+	[Rpc.Host]
+	static void WantSectors( string paths )
+	{
+		var me = Of( Game.ActiveScene );
+		if ( me is null || Rpc.Caller is null ) return;
+		me._clientWants[Rpc.Caller.Id] = paths.Split( ';', StringSplitOptions.RemoveEmptyEntries ).ToHashSet();
+	}
+
+	// ───────────────────────────── The look of the sector you're in ─────────────────────────────
+
+	void UpdateLook()
+	{
+		// Not set in the inspector: the scene's (only) sun and its nebula backdrop.
+		if ( !Sun.IsValid() ) Sun = Scene.GetAllComponents<DirectionalLight>().FirstOrDefault();
+		if ( !Backdrop.IsValid() ) Backdrop = Scene.GetAllComponents<SpaceBox.Backdrop>().FirstOrDefault()?.GetComponent<ModelRenderer>();
+		var cam = Scene.Camera;
+		var here = cam.IsValid() ? At( cam.WorldPosition ) : null;
+		if ( here == Current ) return;
+		Current = here;
+		if ( here is null ) return;   // deep space: keep the last sector's look
+
+		if ( Sun.IsValid() )
+		{
+			// Light travels from the star to the sector: keep the scene's pitch, turn the yaw.
+			var dir = (here.Position - StarPosition).WithZ( 0 );
+			var angles = Sun.WorldRotation.Angles();
+			if ( dir.Length > 1f ) Sun.WorldRotation = Rotation.From( angles.pitch, Rotation.LookAt( dir ).Yaw(), 0 );
+			Sun.LightColor = here.SunColor;
+		}
+		if ( Backdrop.IsValid() && here.Backdrop is not null )
+		{
+			Backdrop.MaterialOverride = here.Backdrop;
+			Backdrop.Tint = here.BackdropTint;
+		}
 	}
 }

@@ -34,10 +34,25 @@ public class SectorDefinition : GameResource
 	/// <summary>New players start at this sector's station.</summary>
 	[Property] public bool IsStarter { get; set; }
 
+	/// <summary>Lawless: pirates live here (no police). The admin key numpad 1 goes to the first pirate sector's station.</summary>
+	[Property] public bool Pirates { get; set; }
+
+	/// <summary>The nebula far below while you're here (null = keep the scene's).</summary>
+	[Property, Group( "Look" )] public Material Backdrop { get; set; }
+	[Property, Group( "Look" )] public Color BackdropTint { get; set; } = new Color( 0.4f, 0.4f, 0.45f );
+
+	/// <summary>Sunlight here. It always comes from the star (<see cref="SectorStreamer.StarPosition"/>).</summary>
+	[Property, Group( "Look" )] public Color SunColor { get; set; } = new Color( 1.1f, 1.05f, 0.95f );
+
 	/// <summary>Colour on the system map.</summary>
 	[Property, Group( "Map" )] public Color MapColor { get; set; } = Color.White;
 
 	public Guid Guid => Guid.TryParse( Id, out var g ) ? g : Guid.Empty;
+
+	bool? _hasStation;
+
+	/// <summary>The prefab places a station (a <see cref="SiteSpawn"/>) - known without loading the sector.</summary>
+	public bool HasStation => _hasStation ??= SiteSpawn.Content( Prefab )?.ToJsonString().Contains( "\"SpaceBox.SiteSpawn\"" ) == true;
 
 	public bool Contains( Vector3 worldPosition, float scale = 1f ) =>
 		worldPosition.WithZ( 0 ).Distance( Position.WithZ( 0 ) ) < Radius * scale;

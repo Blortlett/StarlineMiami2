@@ -1,0 +1,15 @@
+{
+  "DisplayName": "Blight",
+  "Description": "Small toxic world on the edge of the system. Dense asteroids and a pirate station.",
+  "Id": "2b7e9c4d-6f18-4a30-b5d2-91c3e8f7a6b0",
+  "Order": 4,
+  "Position": "-623648,784808,0",
+  "Radius": 50000,
+  "Prefab": "prefabs/sectors/blight.prefab",
+  "IsStarter": false,
+  "Pirates": true,
+  "Backdrop": "materials/scifi_space/nebula_03.vmat",
+  "BackdropTint": "0.4,0.4,0.45,1",
+  "SunColor": "0.7,0.78,0.85,1",
+  "MapColor": "0.6,0.85,0.25,1"
+}
