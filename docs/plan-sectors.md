@@ -1,6 +1,6 @@
 # Plan: sectors, jump drive and the pirate station
 
-**Status:** approved 2026-12-05. Builds on the station streaming done in phases 0-2 (see [Station streaming](#done-station-streaming-phases-0-2)). Milestone 1 done; milestone 2 is next.
+**Status:** approved 2026-12-05. Builds on the station streaming done in phases 0-2 (see [Station streaming](#done-station-streaming-phases-0-2)). Milestones 1-2 done; milestone 3 is next.
 
 ## Goal
 
@@ -38,13 +38,22 @@ Turn the one-station world into a small solar system: four planets, each with it
 ## Milestones
 
 1. ✅ **Sites built at runtime, same ids everywhere.** The trade station stops being a prefab placed in `space.scene`. A site spawner builds it on every machine with ids worked out from a fixed site id, and the editor still previews it. Must still work in multiplayer (host plus a local client). Riskiest step, so first.
-2. **Sector data and streaming.** System, sector and site data files. A sector streamer: the host loads a sector while a player is in it or heading there; clients load the one they're in and their jump destination. Today's world becomes Haven with no visible change. Mined asteroids are kept while a sector is unloaded.
+2. ✅ **Sector data and streaming.** System, sector and site data files. A sector streamer: the host loads a sector while a player is in it or heading there; clients load the one they're in and their jump destination. Today's world becomes Haven with no visible change. Mined asteroids are kept while a sector is unloaded.
 3. **The four sectors.** Import the planets, pick four, add backdrops, sun direction and asteroid densities, put the second trade station at Ridgeway, re-dress the space around Haven's station, and give each sector its own NPC traffic.
 4. **The pirate station grey-box** at Blight: two bays, a plain interior. Admin teleports scoped to the starter station; numpad 1 to the pirate station.
 5. **Jump drive.** Pick a sector, spool up, turn to face it, lock rotation, collisions off, accelerate, cruise, slow down at the arrival point. Fuel cost; star and dust streaks. The host's speed check allows a jump it has been told about.
 6. **System map UI.** The star, the planets and their stations, distance, time and fuel; a jump button.
 7. **Disconnect and reconnect.** Ships owned by Steam id (connection ids change on every connect); ships stay where they are; respawn aboard on reconnect.
 8. **Later.** Pirate-base missions spawning at either pirate planet, rooms and enemies inside, parties.
+
+### How milestone 2 came out
+
+- **Sector data:** one `.sector` asset per sector (`Assets/sectors/`, type `SectorDefinition`): name, id, order from the star, world position, radius, prefab, starter flag, map colour. There is no separate system or site file: the system is every `.sector` asset, ordered by `Order`, and a sector's sites are the `SiteSpawn`s inside its prefab.
+- **Haven** is `Assets/sectors/haven.sector` (at the origin, radius 60,000, starter) with `prefabs/sectors/haven.prefab`: the asteroid field, the set dressing and the Haven Station spawner, moved out of `space.scene` unchanged. **To edit Haven's space, open that prefab**; the scene only shows it as a preview. `space.scene` keeps what isn't tied to a place: sun, camera, HUD, Game Manager, backdrop, stars and dust.
+- **`SectorStreamer`** (on the Game Manager) builds a sector's prefab at its position with ids derived from the sector id. The host keeps a sector loaded while any player (ship or character) is within its radius; a client keeps the one its camera is in; both keep `Destination` (for the jump drive). A sector unloads 10 s after nobody wants it (1.25x radius, so it doesn't flicker at the edge). Joining clients adopt the host's snapshot copy.
+- **Unloading:** networked objects in the sector are moved out first. On the host, ships and players are kept and NPCs and pickups are removed; on a client, everything networked is kept (the host decides) and `NetParent` re-attaches it when the sector comes back.
+- **Asteroids:** mining messages name the field by its object id (the same everywhere). The host remembers changed rocks while a field's sector is unloaded (`AsteroidField.Memory`), including depleted rocks' respawn times. A client asks the host for its field's changed rocks from the field's first update (not `OnStart`: a joining client is still loading then).
+- **Tests:** `Tools/tests/sector_streaming.cs` (offline: load, unload, reload, rocks kept); the multiplayer join was checked with `NetDiag` (sector and rock state now in the report).
 
 ## Risks
 

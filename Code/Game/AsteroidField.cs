@@ -7,6 +7,10 @@ namespace SpaceBox;
 /// Rocks on the flight plane are solid physics props you can bump; rocks below the plane are
 /// background-only and give the top-down view some parallax depth (the "2.5D" bit).
 /// Generated locally on every client from <see cref="Seed"/>, so nothing needs networking.
+///
+/// A field belongs to a sector (<see cref="SectorStreamer"/>), and its object id is the same on every machine, so mining
+/// messages name the field by id. When the host unloads a sector its fields remember their mined rocks
+/// (<see cref="Memory"/>) and put them back when it loads again.
 /// </summary>
 [Title( "Asteroid Field" ), Category( "SpaceBox" ), Icon( "scatter_plot" )]
 public class AsteroidField : Component
@@ -45,8 +49,14 @@ public class AsteroidField : Component
 	readonly List<(GameObject go, Rotation spin)> _spinners = new();
 
 	// ───────────────────────────── Mining over the network ─────────────────────────────
-	// The rocks are local objects made from the seed, so they're found by RockId. The RPCs are static: they find the field
-	// themselves, so they don't depend on this scene object being networked.
+	// The rocks are local objects made from the seed, so they're found by field id + RockId. The RPCs are static: they find
+	// the field themselves, so they don't depend on it being networked.
+
+	/// <summary>A rock the host changed, kept while its field's sector is unloaded.</summary>
+	public record struct RockSave( int Id, int Remaining, bool Depleted, Vector3 Position, float RespawnAt );
+
+	/// <summary>Host: changed rocks of fields that aren't loaded, by field id. Cleared when the game starts.</summary>
+	public static readonly Dictionary<Guid, List<RockSave>> Memory = new();
 
 	readonly List<Mineable> _rocks = new();
 	readonly Dictionary<int, float> _pendingMine = new();
@@ -61,7 +71,7 @@ public class AsteroidField : Component
 
 	public Mineable RockById( int id ) => id >= 0 && id < _rocks.Count ? _rocks[id] : null;
 
-	static AsteroidField Find() => Game.ActiveScene?.GetAllComponents<AsteroidField>().FirstOrDefault();
+	static AsteroidField Find( Guid field ) => Game.ActiveScene?.Directory.FindByGuid( field )?.GetComponent<AsteroidField>();
 
 	/// <summary>Client: add to the amount we'll ask the host for (sent five times a second).</summary>
 	public void QueueMine( Mineable rock, float amount )
@@ -71,9 +81,17 @@ public class AsteroidField : Component
 
 	protected override void OnUpdate()
 	{
+		// Client: ask once, from the first update - a joining client's fields start while it is still loading the
+		// host's snapshot, before it can send anything.
+		if ( !_askedState && Networking.IsActive && !Networking.IsHost )
+		{
+			_askedState = true;
+			RequestState( GameObject.Id );
+		}
+
 		if ( _pendingMine.Count > 0 && _sinceMineSent > 0.2f )
 		{
-			foreach ( var (id, amount) in _pendingMine ) RequestMine( id, amount );
+			foreach ( var (id, amount) in _pendingMine ) RequestMine( GameObject.Id, id, amount );
 			_pendingMine.Clear();
 			_sinceMineSent = 0f;
 		}
@@ -83,9 +101,9 @@ public class AsteroidField : Component
 	/// <summary>Host: a player mined rock <paramref name="id"/>. The amount is capped by how long since their last
 	/// request at <see cref="MaxMineRate"/>, and they must be near it (on a spacewalk, or in a ship they own).</summary>
 	[Rpc.Host]
-	public static void RequestMine( int id, float amount )
+	public static void RequestMine( Guid fieldId, int id, float amount )
 	{
-		var field = Find();
+		var field = Find( fieldId );
 		var rock = field?.RockById( id );
 		var who = Net.CallerId;
 		if ( rock is null || rock.IsDepleted || amount <= 0f ) return;
@@ -107,7 +125,7 @@ public class AsteroidField : Component
 	public void Publish( Mineable rock )
 	{
 		if ( Networking.IsActive && Networking.IsHost && rock.RockId >= 0 )
-			RockState( rock.RockId, rock.Remaining, rock.IsDepleted, rock.WorldPosition );
+			RockState( GameObject.Id, rock.RockId, rock.Remaining, rock.IsDepleted, rock.WorldPosition );
 	}
 
 	/// <summary>Host: bring a player who just joined up to date with every rock that has changed.</summary>
@@ -115,14 +133,31 @@ public class AsteroidField : Component
 	{
 		using ( Rpc.FilterInclude( connection ) )
 			foreach ( var rock in _rocks.Where( r => r.IsValid() && r.Touched ) )
-				RockState( rock.RockId, rock.Remaining, rock.IsDepleted, rock.WorldPosition );
+				RockState( GameObject.Id, rock.RockId, rock.Remaining, rock.IsDepleted, rock.WorldPosition );
+	}
+
+	/// <summary>Client: our copy of a field was just made (we joined, or its sector loaded here); ask for its changed rocks.</summary>
+	[Rpc.Host]
+	static void RequestState( Guid fieldId )
+	{
+		if ( Rpc.Caller is null ) return;
+		Find( fieldId )?.SendStateTo( Rpc.Caller );
 	}
 
 	[Rpc.Broadcast]
-	static void RockState( int id, int remaining, bool depleted, Vector3 position )
+	static void RockState( Guid fieldId, int id, int remaining, bool depleted, Vector3 position )
 	{
 		if ( Net.IsAuthority ) return;
-		Find()?.RockById( id )?.ApplyState( remaining, depleted, position );
+		Find( fieldId )?.RockById( id )?.ApplyState( remaining, depleted, position );
+	}
+
+	/// <summary>Host: the sector is unloading (or the game ending): remember the rocks that changed.</summary>
+	protected override void OnDestroy()
+	{
+		if ( Scene.IsEditor || !Net.IsAuthority ) return;
+		var changed = _rocks.Where( r => r.IsValid() && r.Touched ).Select( r => r.Save() ).ToList();
+		if ( changed.Count > 0 ) Memory[GameObject.Id] = changed;
+		else Memory.Remove( GameObject.Id );
 	}
 
 	protected override void OnStart()
@@ -145,7 +180,13 @@ public class AsteroidField : Component
 
 		for ( int i = 0; i < BackgroundCount; i++ )
 			Spawn( rng, false );
+
+		// Host: rocks mined before the sector last unloaded. (A client asks the host for its changed rocks: OnUpdate.)
+		if ( Net.IsAuthority && Memory.Remove( GameObject.Id, out var saved ) )
+			foreach ( var save in saved ) if ( RockById( save.Id ) is Mineable rock ) rock.Pending = save;
 	}
+
+	bool _askedState;
 
 	void Spawn( Random rng, bool solid )
 	{

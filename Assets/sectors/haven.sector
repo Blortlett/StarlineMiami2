@@ -1,0 +1,11 @@
+{
+  "DisplayName": "Haven",
+  "Description": "Earth-like world with the starter trade station. Light asteroids.",
+  "Id": "9dc78032-8b4f-4d8d-90fa-beb5a4a55875",
+  "Order": 2,
+  "Position": "0,0,0",
+  "Radius": 60000,
+  "Prefab": "prefabs/sectors/haven.prefab",
+  "IsStarter": true,
+  "MapColor": "0.35,0.7,1,1"
+}

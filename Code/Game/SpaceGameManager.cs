@@ -104,6 +104,14 @@ public class SpaceGameManager : Component, Component.INetworkListener
 	public static bool ShipSwapsAllowed( Scene scene ) =>
 		Game.IsEditor || scene.GetAllComponents<SpaceGameManager>().FirstOrDefault()?.Mode == StartMode.FlightSandbox;
 
-	Ship FindStartStation() => StartStation.IsValid() ? StartStation
-		: Scene.GetAllComponents<Ship>().FirstOrDefault( s => s.IsStatic && s.GetComponentInChildren<ShipInterior>().IsValid() );
+	/// <summary>The inspector's station, else the first station with an interior in the starter sector (loaded here first
+	/// if need be), else in the whole scene.</summary>
+	Ship FindStartStation()
+	{
+		if ( StartStation.IsValid() ) return StartStation;
+		static bool IsStation( Ship s ) => s.IsStatic && s.GetComponentInChildren<ShipInterior>().IsValid();
+		var root = SectorStreamer.Of( Scene )?.Ensure( SectorStreamer.Starter );
+		return (root.IsValid() ? root.GetComponentsInChildren<Ship>().FirstOrDefault( IsStation ) : null)
+			?? Scene.GetAllComponents<Ship>().FirstOrDefault( IsStation );
+	}
 }

@@ -46,12 +46,38 @@ public class Mineable : Component
 	TimeUntil _respawnAt;
 	bool _depleted;
 
+	/// <summary>Host: state to restore on start (the rock was changed before its sector last unloaded).</summary>
+	internal AsteroidField.RockSave? Pending { get; set; }
+
 	protected override void OnStart()
 	{
 		Remaining = MaxAmount;
 		_fullScale = WorldScale;
 		_renderer = GetComponent<ModelRenderer>();
 		_tint = _renderer?.Tint ?? Color.White;
+		if ( Pending is { } p ) Restore( p );
+		Pending = null;
+	}
+
+	/// <summary>Host: this rock's state, to keep while its sector is unloaded.</summary>
+	public AsteroidField.RockSave Save() =>
+		new( RockId, Remaining, IsDepleted, WorldPosition, _depleted ? Time.Now + _respawnAt : 0f );
+
+	void Restore( AsteroidField.RockSave save )
+	{
+		Touched = true;
+		WorldPosition = save.Position;
+		if ( save.Depleted )
+		{
+			Remaining = 0;
+			_depleted = true;
+			_respawnAt = MathF.Max( 0f, save.RespawnAt - Time.Now );   // may be due already: it respawns next update
+			foreach ( var r in Components.GetAll<Renderer>() ) r.Enabled = false;
+			foreach ( var c in Components.GetAll<Collider>() ) c.Enabled = false;
+			return;
+		}
+		Remaining = Math.Clamp( save.Remaining, 1, MaxAmount );
+		WorldScale = _fullScale * MathF.Max( 0.35f, MathF.Pow( Fraction, 1f / 3f ) );
 	}
 
 	/// <summary>

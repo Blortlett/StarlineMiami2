@@ -35,7 +35,13 @@ public static class NetDiag
 			.Select( c => $"{c.GameObject.Id.ToString()[..6]}@{MathF.Round( c.WorldPosition.x / 100 )},{MathF.Round( c.WorldPosition.y / 100 )}" );
 		var nps = scene.GetAllComponents<NetParent>().ToList();
 		var np = $"netparent {nps.Count}: empty {nps.Count( n => n.ParentId == Guid.Empty )}, found {nps.Count( n => n.ParentId != Guid.Empty && scene.Directory.FindByGuid( n.ParentId ).IsValid() )}, proxies {nps.Count( n => n.IsProxy )}, attached {nps.Count( n => n.GameObject.Parent is { } p && !(p is Scene) && p.Id == n.ParentId )}";
-		var line = $"[{who}] {np} | stations: {string.Join( "; ", stations )} | chars: {string.Join( ", ", chars )} | at: {string.Join( " ", at )}";
+		var streamer = SectorStreamer.Of( scene );
+		var sectors = streamer is null ? "-" : string.Join( ",", streamer.LoadedSectors.Select( x => $"{x.DisplayName}#{streamer.RootOf( x ).Id.ToString()[..8]}" ) )
+			+ $" (roots {scene.Children.Count( c => c.Name.StartsWith( "Sector " ) )})";
+		var field = scene.GetAllComponents<AsteroidField>().FirstOrDefault();
+		var rocks = field is null ? "-" : $"field#{field.GameObject.Id.ToString()[..8]} " + string.Join( " ", Enumerable.Range( 0, 8 ).Select( i => field.RockById( i ) )
+			.Where( r => r is not null ).Select( r => $"{r.RockId}:{(r.IsDepleted ? "x" : r.Remaining.ToString())}" ) );
+		var line = $"[{who}] sectors: {sectors} | rocks: {rocks} | {np} | stations: {string.Join( "; ", stations )} | chars: {string.Join( ", ", chars )} | at: {string.Join( " ", at )}";
 		Log.Info( "NetDiag " + line );
 		Back( line );
 	}
