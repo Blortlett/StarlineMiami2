@@ -18,7 +18,7 @@ ITEMS = {
     "metal": ("Metal", "Resource", 50, "MTL", "0.55,0.63,0.72,1", 5, None, None, "Refined metal for crafting."),
     "gatling_rounds": ("Gatling Rounds", "Ammo", 200, "AMO", "0.95,0.82,0.3,1", 1, None, None, "Ammo for gatling cannons."),
     "heavy_missile": ("Heavy Missile", "Ammo", 10, "MSL", "0.9,0.3,0.25,1", 4, None, None, "Ammo for heavy missile launchers."),
-    "hand_miner": ("Hand Miner", "Tool", 1, "HM", "0.35,0.8,0.45,1", 0, None, None, "Beam tool. Hold left click on an asteroid during a spacewalk to mine Rock."),
+    "hand_miner": ("Hand Miner", "Tool", 1, "HM", "0.35,0.8,0.45,1", 15, None, None, "Beam tool. Hold left click on an asteroid during a spacewalk to mine Rock."),
     "mining_laser": ("Mining Laser", "ShipModule", 1, "MLZ", "0.3,0.85,0.75,1", 25, "MiningLaser", None, "Ship beam that mines asteroids far faster than by hand."),
     "pulse_laser": ("Pulse Laser", "ShipModule", 1, "PLS", "0.3,0.75,1,1", 80, "PulseLaser", None, "Accurate energy bolts. No ammo needed."),
     "gatling_cannon": ("Gatling Cannon", "ShipModule", 1, "GAT", "1,0.66,0.3,1", 90, "GatlingCannon", "items/gatling_rounds.item", "Spins up to a stream of tracers. Uses Gatling Rounds."),
@@ -68,6 +68,7 @@ RECIPES = {
     "craft_small_rounds": ("Small Rounds", "CraftingStation", {"metal": 2}, "small_rounds", 30, None, None, None),
     "craft_shotgun_shells": ("Shotgun Shells", "CraftingStation", {"metal": 2}, "shotgun_shells", 12, None, None, None),
     "craft_baseball_bat": ("Baseball Bat", "CraftingStation", {"metal": 4}, "baseball_bat", 1, None, None, None),
+    "craft_hand_miner": ("Hand Miner", "CraftingStation", {"metal": 10}, "hand_miner", 1, None, None, None),
 }
 
 

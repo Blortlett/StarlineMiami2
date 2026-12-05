@@ -1,0 +1,1 @@
+{"DisplayName": "Hand Miner", "Station": "CraftingStation", "Description": null, "SortOrder": 16, "Inputs": [{"Item": "items/metal.item", "Count": 10}], "Output": "items/hand_miner.item", "OutputCount": 1}
