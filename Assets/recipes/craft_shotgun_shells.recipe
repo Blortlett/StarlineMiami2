@@ -1,0 +1,1 @@
+{"DisplayName": "Shotgun Shells", "Station": "CraftingStation", "Description": null, "SortOrder": 14, "Inputs": [{"Item": "items/metal.item", "Count": 2}], "Output": "items/shotgun_shells.item", "OutputCount": 12}

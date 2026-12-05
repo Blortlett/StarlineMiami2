@@ -76,8 +76,12 @@ Guns you carry, used on foot inside ships and on spacewalks. They're **items** (
 | Pistol | 15 | 0.35 s | Semi-auto (one shot per click) | 900 | 1.5° | 8 Metal |
 | Rifle | 10 | 0.1 s | Automatic (hold) | 1,300 | 3° | 20 Metal |
 | Small Rounds (ammo, stack 100) | – | – | One per shot | – | – | 2 Metal → 30 |
+| Shotgun | 9 × 6 pellets | 0.8 s | Semi-auto, 5-shell tube | 650 | 8° | 14 Metal |
+| Shotgun Shells (ammo, stack 50) | – | – | Loaded one at a time | – | – | 2 Metal → 12 |
 
 - **Using one:** put the gun in a hotbar slot, select it (1–6) and left click. The hotbar shows the rounds left on the held gun's slot (red at 0). With no rounds it clicks empty (a small shake and a "*click*" toast).
+- **Magazine guns (Shotgun):** `MagazineSize` > 0 means the gun holds rounds of its own. **R** (or pulling the trigger while it's empty) loads shells from the bag one at a time, `ReloadTime` (0.5 s) each, until it's full or you run out; firing a loaded shell stops the reload. The hotbar shows `loaded/in bag` (with `R` while loading). Loaded shells are tracked per character per gun type, not per gun item. Guns with `MagazineSize` 0 (Pistol, Rifle) still fire straight from the bag.
+- **Pellets:** each of a gun's `Pellets` is its own hitscan shot with its own spread and the full `Damage`, so a point-blank blast lands most of them.
 - **The shot** (`HandWeapon.Fire`, called from `CharacterBase.FireHandWeapon(aim)`, which handles the rate and ammo):
   - hitscan toward the aim point with random spread, out to the gun's range, flattened to the play plane;
   - **inside a ship**: worked out in ship-local 2D. Interior walls aren't colliders ([why](walking.md#why-walls-are-local-space-maths-not-physics)), so `ShipInterior.ClipSegment` stops the shot at the first wall rectangle; then the nearest character aboard the same ship in the line is hit;

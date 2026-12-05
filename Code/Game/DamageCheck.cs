@@ -53,7 +53,7 @@ public static class DamageCheck
 		if ( attacker.GetComponent<CharacterBase>() is CharacterBase ch )
 		{
 			if ( ch.Health <= 0f || ch.ShownWeapon is not ItemDefinition gun || gun.Damage <= 0f ) return false;
-			float hit = ch.HandWeaponDamage( gun );
+			float hit = ch.HandWeaponDamage( gun ) * Math.Max( 1, gun.Pellets );   // a shotgun blast is several hits at once
 			reach = gun.Range;
 			dps = hit / MathF.Max( 0.05f, gun.FireInterval );
 			volley = hit;

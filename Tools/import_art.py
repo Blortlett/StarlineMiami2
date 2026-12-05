@@ -43,7 +43,7 @@ PROPS = ["SM_Ship_Station_01", "SM_Ship_Station_02", "SM_Ship_Station_03", "SM_S
          "SM_Env_Debris_Shell_01", "SM_Env_Debris_Shell_02", "SM_Env_Debris_Shell_03", "SM_Env_Debris_Pipe_01"]
 NEBULAS = ["01", "02", "03", "04"]
 # Hand weapons held by characters (attached to the citizen's hold_R hand attachment in CharacterBase).
-WEAPONS = ["SM_Wep_Pistol_01", "SM_Wep_Rifle_01"]
+WEAPONS = ["SM_Wep_Pistol_01", "SM_Wep_Rifle_01", "SM_Wep_Shotgun_01"]
 # Interior furniture / set dressing (the station plaza's mall-style props; placed by Tools/setup_station.py).
 FURNITURE = ["SM_Prop_CornerSeat_01", "SM_Prop_Pillar_Detail_01", "SM_Prop_Barrel_01", "SM_Prop_Plant_Vase_01",
              "SM_Prop_Plant_Vase_02", "SM_Prop_Detail_SynCola_01", "SM_Prop_Detail_SynCola_02",

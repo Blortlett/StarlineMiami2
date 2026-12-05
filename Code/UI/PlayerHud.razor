@@ -112,7 +112,15 @@
 							@if ( Inv.ActiveHotbar == i && Inv.Slots[r.Index]?.Item is ItemDefinition gun && gun.IsHandWeapon && gun.AmmoItem is not null && Held != r )
 							{
 								var rounds = Inv.Count( gun.AmmoItem );
-								<div class="rounds @(rounds == 0 ? "empty" : "")">@rounds</div>
+								@if ( gun.HasMagazine )
+								{
+									var loaded = Character?.LoadedRounds( gun ) ?? 0;
+									<div class="rounds @(loaded == 0 ? "empty" : "")">@loaded/@rounds@(Character?.IsReloading == true ? " R" : "")</div>
+								}
+								else
+								{
+									<div class="rounds @(rounds == 0 ? "empty" : "")">@rounds</div>
+								}
 							}
 						</div>
 					}
@@ -656,6 +664,7 @@
 		hash = HashCode.Combine( hash, Character?.Build?.IsActive, Character?.Build?.Selected, Character?.Build?.Blocked, Character?.OpenBench, Character?.OpenTrader );
 		hash = HashCode.Combine( hash, Cargo, Cargo?.Version, FightingCaptain, FightingCaptain?.Health.CeilToInt() );
 		hash = HashCode.Combine( hash, Wanted.Local?.IsWanted, Wanted.Local?.WantedFor.CeilToInt() );
+		hash = HashCode.Combine( hash, Character?.LoadedRounds( Character?.HeldWeapon ), Character?.IsReloading );
 		hash = HashCode.Combine( hash, Character?.OpenQuestBoard, Quests?.Version, Quests?.Remaining, MarkerPos?.x.FloorToInt(), MarkerPos?.y.FloorToInt(), MarkerDistance );
 		hash = HashCode.Combine( hash, QuestLogOpen, SelectedKey, Quests?.TrackedKey, Character?.OpenShipyard, SelectedShip, ShipyardTrader.OwnedShip( PlayerPilot.Local ) );
 		hash = HashCode.Combine( hash, Character?.OpenBlackjack, Character?.OpenComputer );

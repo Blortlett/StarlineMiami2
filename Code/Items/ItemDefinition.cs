@@ -7,7 +7,7 @@ public enum ItemKind
 	Tool,
 	/// <summary>Equips into a ship weapon slot (weapons, mining laser; later shields, thrusters...).</summary>
 	ShipModule,
-	/// <summary>A gun used on foot (Pistol, Rifle): hold it in the hotbar and left click. See <see cref="HandWeapon"/>.</summary>
+	/// <summary>A gun used on foot (Pistol, Rifle, Shotgun): hold it in the hotbar and left click. See <see cref="HandWeapon"/>.</summary>
 	HandWeapon,
 }
 
@@ -45,6 +45,14 @@ public class ItemDefinition : GameResource
 	/// <summary>Hand weapons: random aim error either side, in degrees.</summary>
 	[Property, Group( "Hand Weapon" )] public float Spread { get; set; } = 1f;
 	[Property, Group( "Hand Weapon" )] public Color TracerColor { get; set; } = new Color( 1f, 0.85f, 0.45f );
+	/// <summary>Hand weapons: shots per trigger pull (a shotgun's pellets), each with its own spread and full <see cref="Damage"/>.</summary>
+	[Property, Group( "Hand Weapon" )] public int Pellets { get; set; } = 1;
+	/// <summary>Hand weapons: rounds the gun holds (a shotgun's tube). 0 = no magazine: each shot comes straight out of the bag.
+	/// With a magazine, rounds are loaded from the bag one at a time (<see cref="ReloadTime"/> each, R or firing empty).</summary>
+	[Property, Group( "Hand Weapon" )] public int MagazineSize { get; set; }
+	/// <summary>Hand weapons with a magazine: seconds to load one round.</summary>
+	[Property, Group( "Hand Weapon" )] public float ReloadTime { get; set; } = 0.5f;
+	public bool HasMagazine => MagazineSize > 0;
 
 	public bool IsHandWeapon => Kind == ItemKind.HandWeapon;
 
@@ -84,4 +92,6 @@ public static class Items
 	public static ItemDefinition Pistol => Get( "items/pistol.item" );
 	public static ItemDefinition Rifle => Get( "items/rifle.item" );
 	public static ItemDefinition SmallRounds => Get( "items/small_rounds.item" );
+	public static ItemDefinition Shotgun => Get( "items/shotgun.item" );
+	public static ItemDefinition Shells => Get( "items/shotgun_shells.item" );
 }

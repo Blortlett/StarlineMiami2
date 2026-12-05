@@ -26,6 +26,8 @@ ITEMS = {
     "small_rounds": ("Small Rounds", "Ammo", 100, "SR", "0.85,0.78,0.55,1", 1, None, None, "Ammo for the Pistol and Rifle. One per shot."),
     "pistol": ("Pistol", "HandWeapon", 1, "PST", "0.75,0.8,0.9,1", 15, None, "items/small_rounds.item", "Semi-automatic sidearm. Click to fire, on foot inside ships or on a spacewalk. Uses Small Rounds."),
     "rifle": ("Rifle", "HandWeapon", 1, "RFL", "0.55,0.7,0.95,1", 35, None, "items/small_rounds.item", "Automatic rifle. Hold to fire; longer reach, wider spread. Uses Small Rounds."),
+    "shotgun_shells": ("Shotgun Shells", "Ammo", 50, "SHL", "0.9,0.35,0.3,1", 2, None, None, "Ammo for the Shotgun. Loaded one at a time."),
+    "shotgun": ("Shotgun", "HandWeapon", 1, "SHG", "0.8,0.55,0.4,1", 25, None, "items/shotgun_shells.item", "Pump shotgun: a spray of pellets, short reach. Holds 5 shells; R loads them one at a time. Uses Shotgun Shells."),
 }
 
 # Hand weapon stats (Hand Weapon group on ItemDefinition).
@@ -33,6 +35,14 @@ ITEMS = {
 HAND_WEAPONS = {
     "pistol": (15, 0.35, False, 900, 1.5, "1,0.85,0.45,1"),
     "rifle": (10, 0.1, True, 1300, 3.0, "1,0.7,0.35,1"),
+    "shotgun": (9, 0.8, False, 650, 8.0, "1,0.6,0.3,1"),
+}
+# Extra hand-weapon settings, merged as-is. Magazine guns load rounds from the bag one at a time (ReloadTime each).
+HAND_WEAPON_EXTRA = {
+    "pistol": {"HoldType": "Pistol", "Handedness": "Right", "HeldModel": "models/weapons/sm_wep_pistol_01.vmdl"},
+    "rifle": {"HoldType": "Rifle", "Handedness": "Both", "HeldModel": "models/weapons/sm_wep_rifle_01.vmdl"},
+    "shotgun": {"Pellets": 6, "MagazineSize": 5, "ReloadTime": 0.5, "HoldType": "Shotgun", "Handedness": "Both",
+                "HeldModel": "models/weapons/sm_wep_shotgun_01.vmdl"},
 }
 
 # Listed in the order they appear at their station (SortOrder = position in this dict).
@@ -50,7 +60,9 @@ RECIPES = {
     "craft_heavy_missiles": ("Heavy Missiles", "CraftingStation", {"metal": 3, "fuel": 2}, "heavy_missile", 2, None, None, None),
     "craft_pistol": ("Pistol", "CraftingStation", {"metal": 8}, "pistol", 1, None, None, None),
     "craft_rifle": ("Rifle", "CraftingStation", {"metal": 20}, "rifle", 1, None, None, None),
+    "craft_shotgun": ("Shotgun", "CraftingStation", {"metal": 14}, "shotgun", 1, None, None, None),
     "craft_small_rounds": ("Small Rounds", "CraftingStation", {"metal": 2}, "small_rounds", 30, None, None, None),
+    "craft_shotgun_shells": ("Shotgun Shells", "CraftingStation", {"metal": 2}, "shotgun_shells", 12, None, None, None),
 }
 
 
@@ -82,6 +94,7 @@ if not only or "items" in only:
         if key in HAND_WEAPONS:
             dmg, interval, auto, rng, spread, tracer = HAND_WEAPONS[key]
             d.update({"Damage": dmg, "FireInterval": interval, "Automatic": auto, "Range": rng, "Spread": spread, "TracerColor": tracer})
+            d.update(HAND_WEAPON_EXTRA.get(key, {}))
         upsert(f"items/{key}.item", "item", d)
 
 if not only or "recipes" in only:

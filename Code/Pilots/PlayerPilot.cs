@@ -272,7 +272,7 @@ public class PlayerPilot : ShipPilot
 	/// <summary>Keyboard key for <see cref="GiveAdminKit"/>: numpad 5.</summary>
 	public const string AdminRockKey = "KP_5";
 
-	/// <summary>Admin / playtest shortcut (numpad 5, editor only): a Pistol, a Rifle, 200 Small Rounds, 100 Metal, 50 Fuel
+	/// <summary>Admin / playtest shortcut (numpad 5, editor only): a Pistol, a Rifle, a Shotgun, 200 Small Rounds, 40 Shotgun Shells, 100 Metal, 50 Fuel
 	/// and up to 500 Rock, each as much as the bag has room for (in that order, so a bag of Rock can't crowd out the rest),
 	/// in one toast, plus <see cref="AdminCredits"/> credits.</summary>
 	public void GiveAdminKit() => Inventory?.RequestAdminKit();
@@ -284,7 +284,7 @@ public class PlayerPilot : ShipPilot
 	internal void GiveAdminKitNow()
 	{
 		var given = new List<string>();
-		foreach ( var (item, amount) in new[] { (Items.Pistol, 1), (Items.Rifle, 1), (Items.SmallRounds, 200), (Items.Metal, 100), (Items.Fuel, 50), (Items.Rock, 500) } )
+		foreach ( var (item, amount) in new[] { (Items.Pistol, 1), (Items.Rifle, 1), (Items.Shotgun, 1), (Items.SmallRounds, 200), (Items.Shells, 40), (Items.Metal, 100), (Items.Fuel, 50), (Items.Rock, 500) } )
 			if ( GiveAdmin( item, amount ) is int n and > 0 ) given.Add( $"+{n} {item.DisplayName}" );
 
 		if ( Inventory.IsValid() )

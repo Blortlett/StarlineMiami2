@@ -134,6 +134,7 @@ public abstract class CharacterBase : Component
 		{
 			NetVelocity = vel;
 			NetHeldWeapon = HeldWeapon?.ResourcePath;
+			UpdateReload();
 		}
 		Anim.WithVelocity( vel );
 		Anim.WithWishVelocity( vel );
@@ -323,9 +324,59 @@ public abstract class CharacterBase : Component
 
 	TimeSince _sinceShot = 999f;
 
-	/// <summary>Fire the held hand weapon at a world point, if its fire interval has passed. Uses one round of its
-	/// <see cref="ItemDefinition.AmmoItem"/> (<see cref="TakeRound"/>); with none it clicks empty. Semi-auto vs automatic is
-	/// the caller's business (when to call); this only enforces the rate. One method so it can become a host RPC.</summary>
+	/// <summary>Rounds sitting in each magazine gun this character has used (per gun type; see <see cref="ItemDefinition.MagazineSize"/>).</summary>
+	readonly Dictionary<ItemDefinition, int> _loaded = new();
+	ItemDefinition _reloading;
+	TimeSince _sinceLoad;
+
+	/// <summary>Rounds loaded in <paramref name="gun"/>'s magazine (0 for a gun without one).</summary>
+	public int LoadedRounds( ItemDefinition gun ) => gun is not null && _loaded.TryGetValue( gun, out var n ) ? n : 0;
+
+	/// <summary>Loading rounds into the held gun's magazine right now.</summary>
+	public bool IsReloading => _reloading is not null;
+
+	/// <summary>Start loading the held gun one round at a time (R, or firing it empty). False if it has no magazine, is
+	/// full, or there are no rounds to load. Firing a loaded round stops the reload.</summary>
+	public bool StartReload()
+	{
+		var gun = HeldWeapon;
+		if ( gun is null || !gun.HasMagazine || IsReloading || LoadedRounds( gun ) >= gun.MagazineSize ) return false;
+		if ( gun.AmmoItem is not null && RoundsLeft( gun.AmmoItem ) <= 0 ) return false;
+		_reloading = gun;
+		_sinceLoad = 0f;
+		return true;
+	}
+
+	/// <summary>Owner, every frame (from <see cref="Animate"/>): load the next round when its <see cref="ItemDefinition.ReloadTime"/> is up.</summary>
+	void UpdateReload()
+	{
+		var gun = _reloading;
+		if ( gun is null ) return;
+		if ( HeldWeapon != gun || Health <= 0f ) { _reloading = null; return; }   // put away or died: stop
+		if ( _sinceLoad < gun.ReloadTime ) return;
+		_sinceLoad = 0f;
+
+		if ( LoadedRounds( gun ) >= gun.MagazineSize || (gun.AmmoItem is not null && !TakeRound( gun.AmmoItem )) ) { _reloading = null; return; }
+		_loaded[gun] = LoadedRounds( gun ) + 1;
+		ReloadEffects( gun.AmmoItem?.ResourcePath );
+		if ( LoadedRounds( gun ) >= gun.MagazineSize ) _reloading = null;
+	}
+
+	/// <summary>One round loaded, on every machine: the hold type's reload animation, and on the host a remote player's
+	/// round comes out of their inventory (the owner only predicted it).</summary>
+	[Rpc.Broadcast]
+	void ReloadEffects( string ammoPath )
+	{
+		if ( Net.IsAuthority && IsProxy && this is PlayerCharacter && !string.IsNullOrEmpty( ammoPath ) )
+			Net.InventoryOf( Scene, Network.OwnerId )?.Remove( ResourceLibrary.Get<ItemDefinition>( ammoPath ), 1 );
+		Anim?.Target?.Set( "b_reload", true );
+	}
+
+	/// <summary>Fire the held hand weapon at a world point, if its fire interval has passed. A gun without a magazine uses
+	/// one round of its <see cref="ItemDefinition.AmmoItem"/> from the bag (<see cref="TakeRound"/>); one with a magazine uses
+	/// a loaded round, and fired empty starts a reload. With nothing to fire it clicks empty. Each of the gun's
+	/// <see cref="ItemDefinition.Pellets"/> is its own hitscan shot. Semi-auto vs automatic is the caller's business (when
+	/// to call); this only enforces the rate. One method so it can become a host RPC.</summary>
 	public ShotResult FireHandWeapon( Vector3 aim )
 	{
 		var gun = HeldWeapon;
@@ -333,21 +384,35 @@ public abstract class CharacterBase : Component
 		if ( _sinceShot < gun.FireInterval ) return ShotResult.Cooldown;
 		_sinceShot = 0f;
 
-		if ( gun.AmmoItem is not null && !TakeRound( gun.AmmoItem ) )
+		if ( gun.HasMagazine )
+		{
+			if ( LoadedRounds( gun ) <= 0 )
+			{
+				if ( !StartReload() && !IsReloading ) OnDryFire( gun );
+				return ShotResult.Empty;
+			}
+			_loaded[gun] = LoadedRounds( gun ) - 1;
+			_reloading = null;
+		}
+		else if ( gun.AmmoItem is not null && !TakeRound( gun.AmmoItem ) )
 		{
 			OnDryFire( gun );
 			return ShotResult.Empty;
 		}
 
 		ShotsFired++;
-		var shot = HandWeapon.Fire( this, gun, aim );
-
 		// Everyone sees the shot. Inside a ship it's sent in the ship's own frame, so it lines up with each machine's copy of the ship.
 		var ship = !IsEva && Ship.IsValid() ? Ship.GameObject : null;
-		var from = ship is null ? shot.From : ship.WorldTransform.PointToLocal( shot.From );
-		var to = ship is null ? shot.To : ship.WorldTransform.PointToLocal( shot.To );
-		var impact = shot.Victim.IsValid() ? ShotImpact.Flesh : shot.Blocked ? ShotImpact.Wall : ShotImpact.None;
-		ShotEffects( ship, ship is not null, from, to, gun.TracerColor, impact, gun.AmmoItem?.ResourcePath );
+		// A magazine gun's round left the bag when it was loaded (ReloadEffects), so the shot takes nothing more.
+		var ammoPath = gun.HasMagazine ? null : gun.AmmoItem?.ResourcePath;
+		for ( int i = 0; i < Math.Max( 1, gun.Pellets ); i++ )
+		{
+			var shot = HandWeapon.Fire( this, gun, aim );
+			var from = ship is null ? shot.From : ship.WorldTransform.PointToLocal( shot.From );
+			var to = ship is null ? shot.To : ship.WorldTransform.PointToLocal( shot.To );
+			var impact = shot.Victim.IsValid() ? ShotImpact.Flesh : shot.Blocked ? ShotImpact.Wall : ShotImpact.None;
+			ShotEffects( ship, ship is not null, from, to, gun.TracerColor, impact, i == 0 ? ammoPath : null );
+		}
 		return ShotResult.Fired;
 	}
 

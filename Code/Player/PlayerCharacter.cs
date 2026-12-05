@@ -671,6 +671,10 @@ public class PlayerCharacter : CharacterBase
 			bool trigger = ScriptedUse || (gun.Automatic ? Input.Down( "Attack1" ) : Input.Pressed( "Attack1" ));
 			if ( trigger ) FireHandWeapon( gunAim );
 		}
+		// Magazine guns (the shotgun): R loads them a round at a time (R also rotates in build mode, so not there).
+		if ( HeldWeapon is ItemDefinition mag && mag.HasMagazine && inv?.IsOpen != true && !Typing && Build?.IsActive != true
+			&& InputActions.Pressed( "Reload", "r" ) )
+			StartReload();
 
 		bool holdingMiner = inv?.ActiveItem?.Item == Items.HandMiner;
 		bool firing = holdingMiner && IsEva && inv?.IsOpen != true && (ScriptedUse || Input.Down( "Attack1" ));
