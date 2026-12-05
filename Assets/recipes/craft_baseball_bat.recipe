@@ -1,0 +1,1 @@
+{"DisplayName": "Baseball Bat", "Station": "CraftingStation", "Description": null, "SortOrder": 15, "Inputs": [{"Item": "items/metal.item", "Count": 4}], "Output": "items/baseball_bat.item", "OutputCount": 1}

@@ -27,6 +27,7 @@ ITEMS = {
     "pistol": ("Pistol", "HandWeapon", 1, "PST", "0.75,0.8,0.9,1", 15, None, "items/small_rounds.item", "Semi-automatic sidearm. Click to fire, on foot inside ships or on a spacewalk. Uses Small Rounds."),
     "rifle": ("Rifle", "HandWeapon", 1, "RFL", "0.55,0.7,0.95,1", 35, None, "items/small_rounds.item", "Automatic rifle. Hold to fire; longer reach, wider spread. Uses Small Rounds."),
     "shotgun_shells": ("Shotgun Shells", "Ammo", 50, "SHL", "0.9,0.35,0.3,1", 2, None, None, "Ammo for the Shotgun. Loaded one at a time."),
+    "baseball_bat": ("Baseball Bat", "MeleeWeapon", 1, "BAT", "0.7,0.5,0.3,1", 8, None, None, "A solid swing at whoever's in front of you. No ammo needed."),
     "shotgun": ("Shotgun", "HandWeapon", 1, "SHG", "0.8,0.55,0.4,1", 25, None, "items/shotgun_shells.item", "Pump shotgun: a spray of pellets, short reach. Holds 5 shells; R loads them one at a time. Uses Shotgun Shells."),
 }
 
@@ -36,6 +37,7 @@ HAND_WEAPONS = {
     "pistol": (15, 0.35, False, 900, 1.5, "1,0.85,0.45,1"),
     "rifle": (10, 0.1, True, 1300, 3.0, "1,0.7,0.35,1"),
     "shotgun": (9, 0.8, False, 650, 8.0, "1,0.6,0.3,1"),
+    "baseball_bat": (25, 0.75, False, 60, 0.0, "1,1,1,1"),   # Range = reach past the target's body; Spread unused
 }
 # Extra hand-weapon settings, merged as-is. Magazine guns load rounds from the bag one at a time (ReloadTime each).
 HAND_WEAPON_EXTRA = {
@@ -43,6 +45,8 @@ HAND_WEAPON_EXTRA = {
     "rifle": {"HoldType": "Rifle", "Handedness": "Both", "HeldModel": "models/weapons/sm_wep_rifle_01.vmdl"},
     "shotgun": {"Pellets": 6, "MagazineSize": 5, "ReloadTime": 0.5, "HoldType": "Shotgun", "Handedness": "Both",
                 "HeldModel": "models/weapons/sm_wep_shotgun_01.vmdl"},
+    "baseball_bat": {"SwingArc": 100, "HitDelay": 0.2, "HoldType": "Swing", "Handedness": "Both",
+                     "HeldModel": "weaponmodels/baseball_bat/mod_baseball_bat.vmdl", "HeldAngles": "90,0,0"},
 }
 
 # Listed in the order they appear at their station (SortOrder = position in this dict).
@@ -63,6 +67,7 @@ RECIPES = {
     "craft_shotgun": ("Shotgun", "CraftingStation", {"metal": 14}, "shotgun", 1, None, None, None),
     "craft_small_rounds": ("Small Rounds", "CraftingStation", {"metal": 2}, "small_rounds", 30, None, None, None),
     "craft_shotgun_shells": ("Shotgun Shells", "CraftingStation", {"metal": 2}, "shotgun_shells", 12, None, None, None),
+    "craft_baseball_bat": ("Baseball Bat", "CraftingStation", {"metal": 4}, "baseball_bat", 1, None, None, None),
 }
 
 

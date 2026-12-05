@@ -9,6 +9,9 @@ public enum ItemKind
 	ShipModule,
 	/// <summary>A gun used on foot (Pistol, Rifle, Shotgun): hold it in the hotbar and left click. See <see cref="HandWeapon"/>.</summary>
 	HandWeapon,
+	/// <summary>A melee weapon used on foot (Baseball Bat): hold it in the hotbar and left click to swing. See <see cref="Melee"/>.
+	/// Uses the Hand Weapon group's Damage, FireInterval (time between swings) and Range (reach), plus the Melee group.</summary>
+	MeleeWeapon,
 }
 
 /// <summary>
@@ -54,7 +57,15 @@ public class ItemDefinition : GameResource
 	[Property, Group( "Hand Weapon" )] public float ReloadTime { get; set; } = 0.5f;
 	public bool HasMagazine => MagazineSize > 0;
 
+	/// <summary>Melee: width of the swing in front of you, in degrees (everyone inside it and within Range is hit).</summary>
+	[Property, Group( "Melee" )] public float SwingArc { get; set; } = 100f;
+	/// <summary>Melee: seconds from the click to the hit, so it lands when the swing animation connects.</summary>
+	[Property, Group( "Melee" )] public float HitDelay { get; set; } = 0.2f;
+
 	public bool IsHandWeapon => Kind == ItemKind.HandWeapon;
+	public bool IsMeleeWeapon => Kind == ItemKind.MeleeWeapon;
+	/// <summary>Anything held and used with left click to hurt people: guns and melee weapons.</summary>
+	public bool IsWeapon => IsHandWeapon || IsMeleeWeapon;
 
 	/// <summary>Held in the hand (hand weapons): how the citizen holds it - picks the pose, aim, fire and reload animations.</summary>
 	[Property, Group( "Held" )] public Sandbox.Citizen.CitizenAnimationHelper.HoldTypes HoldType { get; set; } = Sandbox.Citizen.CitizenAnimationHelper.HoldTypes.None;
@@ -94,4 +105,5 @@ public static class Items
 	public static ItemDefinition SmallRounds => Get( "items/small_rounds.item" );
 	public static ItemDefinition Shotgun => Get( "items/shotgun.item" );
 	public static ItemDefinition Shells => Get( "items/shotgun_shells.item" );
+	public static ItemDefinition BaseballBat => Get( "items/baseball_bat.item" );
 }

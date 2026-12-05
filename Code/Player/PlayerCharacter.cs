@@ -642,8 +642,8 @@ public class PlayerCharacter : CharacterBase
 
 	// ───────────────────────────── Hand weapons ─────────────────────────────
 
-	/// <summary>The selected hotbar item, if it's a gun.</summary>
-	public override ItemDefinition HeldWeapon => Player?.Inventory?.ActiveItem?.Item is ItemDefinition i && i.IsHandWeapon ? i : null;
+	/// <summary>The selected hotbar item, if it's a weapon (gun or melee).</summary>
+	public override ItemDefinition HeldWeapon => Player?.Inventory?.ActiveItem?.Item is ItemDefinition i && i.IsWeapon ? i : null;
 
 	/// <summary>A predicted round: the host takes the real one when the shot's broadcast reaches it (<see cref="CharacterBase.ShotEffects"/>).</summary>
 	protected override bool TakeRound( ItemDefinition ammo ) => Player?.Inventory?.ConsumePredicted( ammo, 1 ) == true;
@@ -665,7 +665,7 @@ public class PlayerCharacter : CharacterBase
 		AimedMineable = null;
 		var inv = Player?.Inventory;
 
-		// Guns: the pistol fires once per click, the rifle while held. Scripted use (tests) clicks as fast as the gun allows.
+		// Weapons: the pistol fires (and the bat swings) once per click, the rifle while held. Scripted use (tests) clicks as fast as the gun allows.
 		if ( HeldWeapon is ItemDefinition gun && inv?.IsOpen != true && AimPoint() is Vector3 gunAim )
 		{
 			bool trigger = ScriptedUse || (gun.Automatic ? Input.Down( "Attack1" ) : Input.Pressed( "Attack1" ));

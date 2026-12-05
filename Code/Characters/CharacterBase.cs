@@ -135,6 +135,7 @@ public abstract class CharacterBase : Component
 			NetVelocity = vel;
 			NetHeldWeapon = HeldWeapon?.ResourcePath;
 			UpdateReload();
+			UpdateSwing();
 		}
 		Anim.WithVelocity( vel );
 		Anim.WithWishVelocity( vel );
@@ -380,9 +381,10 @@ public abstract class CharacterBase : Component
 	public ShotResult FireHandWeapon( Vector3 aim )
 	{
 		var gun = HeldWeapon;
-		if ( gun is null || !gun.IsHandWeapon ) return ShotResult.NoWeapon;
+		if ( gun is null || !gun.IsWeapon ) return ShotResult.NoWeapon;
 		if ( _sinceShot < gun.FireInterval ) return ShotResult.Cooldown;
 		_sinceShot = 0f;
+		if ( gun.IsMeleeWeapon ) return StartSwing( gun, aim );
 
 		if ( gun.HasMagazine )
 		{
@@ -414,6 +416,61 @@ public abstract class CharacterBase : Component
 			ShotEffects( ship, ship is not null, from, to, gun.TracerColor, impact, i == 0 ? ammoPath : null );
 		}
 		return ShotResult.Fired;
+	}
+
+	// ───────────────────────────── Melee ─────────────────────────────
+
+	ItemDefinition _swinging;
+	Vector3 _swingAim;
+	TimeSince _sinceSwing;
+
+	/// <summary>Swings landed on someone (for tests).</summary>
+	public int MeleeHits { get; protected set; }
+
+	/// <summary>Start a melee swing: the animation plays now (upper body only, so walking carries on) and the hit lands
+	/// after the weapon's <see cref="ItemDefinition.HitDelay"/> (<see cref="UpdateSwing"/>).</summary>
+	ShotResult StartSwing( ItemDefinition weapon, Vector3 aim )
+	{
+		ShotsFired++;
+		_swinging = weapon;
+		_swingAim = aim;
+		_sinceSwing = 0f;
+		SwingEffects();
+		return ShotResult.Fired;
+	}
+
+	/// <summary>Owner, every frame (from <see cref="Animate"/>): land a pending swing's hit once its delay is up.</summary>
+	void UpdateSwing()
+	{
+		var weapon = _swinging;
+		if ( weapon is null || _sinceSwing < weapon.HitDelay ) return;
+		_swinging = null;
+		if ( HeldWeapon != weapon || Health <= 0f ) return;   // put away or died mid-swing
+
+		var ship = !IsEva && Ship.IsValid() ? Ship.GameObject : null;
+		foreach ( var (_, at) in Melee.Swing( this, weapon, _swingAim ) )
+		{
+			MeleeHits++;
+			MeleeHitEffects( ship, ship is not null, ship is null ? at : ship.WorldTransform.PointToLocal( at ) );
+		}
+	}
+
+	/// <summary>A swing's animation on every machine (the Swing hold type's attack).</summary>
+	[Rpc.Broadcast]
+	void SwingEffects()
+	{
+		Anim?.Target?.Set( "holdtype_attack", 0f );
+		Anim?.Target?.Set( "b_attack", true );
+	}
+
+	/// <summary>A melee hit's flash on every machine. <paramref name="inShip"/>: <paramref name="at"/> is local to <paramref name="ship"/>.</summary>
+	[Rpc.Broadcast]
+	void MeleeHitEffects( GameObject ship, bool inShip, Vector3 at )
+	{
+		if ( inShip && !ship.IsValid() ) return;
+		if ( inShip ) at = ship.WorldTransform.PointToWorld( at );
+		Effects.Impact( Scene, at, new Color( 1f, 0.3f, 0.25f ), 18f );
+		if ( !IsProxy && this is PlayerCharacter ) Scene.Camera?.AddShake( amplitude: 1.2f, frequency: 30f, duration: 0.08f );
 	}
 
 	public enum ShotImpact { None, Wall, Flesh }
