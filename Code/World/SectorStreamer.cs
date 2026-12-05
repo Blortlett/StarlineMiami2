@@ -83,7 +83,13 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 	public static SectorDefinition At( Vector3 worldPosition ) =>
 		Sectors.Where( s => s.Contains( worldPosition ) ).OrderBy( s => s.Position.WithZ( 0 ).Distance( worldPosition.WithZ( 0 ) ) ).FirstOrDefault();
 
-	public static SectorStreamer Of( Scene scene ) => scene?.GetAllComponents<SectorStreamer>().FirstOrDefault();
+	public static SectorStreamer Of( Scene scene )
+	{
+		if ( _of.IsValid() && _of.Scene == scene ) return _of;
+		return _of = scene?.GetAllComponents<SectorStreamer>().FirstOrDefault();
+	}
+
+	static SectorStreamer _of;
 
 	public bool IsLoaded( SectorDefinition sector ) => sector is not null && _loaded.TryGetValue( sector, out var l ) && l.Root.IsValid();
 
@@ -210,12 +216,18 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 		}
 
 		// Where the players are: on the host every player (in a ship or on foot); on a client only our own camera.
+		// A ship on a jump's travel wants only its destination: the sectors it passes on the way aren't loaded.
 		_points.Clear();
-		if ( Scene.Camera.IsValid() ) _points.Add( Scene.Camera.WorldPosition );
+		_jumpTargets.Clear();
+		bool travelling = ShipOf( PlayerPilot.Local ) is Ship mine && mine.JumpPhase == JumpPhase.Travel;
+		if ( Scene.Camera.IsValid() && !travelling ) _points.Add( Scene.Camera.WorldPosition );
 		UpdateLook();
 		if ( Simulates )
 			foreach ( var pilot in Scene.GetAllComponents<PlayerPilot>() )
 			{
+				var ship = ShipOf( pilot );
+				if ( ship?.HostJumpTarget is SectorDefinition target ) _jumpTargets.Add( target );
+				if ( ship.IsValid() && ship.JumpPhase == JumpPhase.Travel ) continue;
 				if ( pilot.Ship.IsValid() ) _points.Add( pilot.Ship.WorldPosition );
 				if ( pilot.Character.IsValid() ) _points.Add( pilot.Character.WorldPosition );
 			}
@@ -226,7 +238,7 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 			bool loaded = IsLoaded( s );
 			// Sent in the host's snapshot when we joined: track it (it unloads like any other if we don't want it).
 			if ( !loaded && Scene.Directory.FindByGuid( RootIdOf( s ) ).IsValid() ) { Ensure( s ); loaded = true; }
-			bool wanted = s == Destination || _points.Any( p => s.Contains( p, loaded ? UnloadMargin : 1f ) )
+			bool wanted = s == Destination || _jumpTargets.Contains( s ) || _points.Any( p => s.Contains( p, loaded ? UnloadMargin : 1f ) )
 				|| (Simulates && _clientWants.Any( kv => kv.Value.Contains( s.ResourcePath ) && Connection.Find( kv.Key ) is not null ));
 			if ( wanted )
 			{
@@ -241,6 +253,12 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 		// Destroyed from outside (e.g. by a test): forget it.
 		foreach ( var dead in _loaded.Where( kv => !kv.Value.Root.IsValid() ).Select( kv => kv.Key ).ToList() ) _loaded.Remove( dead );
 	}
+
+	readonly HashSet<SectorDefinition> _jumpTargets = new();
+
+	/// <summary>The ship a player is in: flying it, or aboard it on foot.</summary>
+	static Ship ShipOf( PlayerPilot pilot ) =>
+		pilot is null ? null : pilot.Ship.IsValid() ? pilot.Ship : pilot.Character.IsValid() && pilot.Character.Ship.IsValid() ? pilot.Character.Ship : null;
 
 	// ───────────────────────────── Clients tell the host where they are ─────────────────────────────
 	// A client's character can be somewhere the host hasn't loaded (an admin teleport now, a jump's arrival later). Its
@@ -257,6 +275,10 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 		_told = mine;
 		WantSectors( mine );
 	}
+
+	/// <summary>Host: does <paramref name="connection"/> have <paramref name="sector"/> loaded? (Unknown yet = yes.)</summary>
+	public bool ConnectionWants( Guid connection, SectorDefinition sector ) =>
+		!_clientWants.TryGetValue( connection, out var paths ) || paths.Contains( sector.ResourcePath );
 
 	[Rpc.Host]
 	static void WantSectors( string paths )

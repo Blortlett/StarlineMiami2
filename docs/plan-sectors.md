@@ -1,6 +1,6 @@
 # Plan: sectors, jump drive and the pirate station
 
-**Status:** approved 2026-12-05. Builds on the station streaming done in phases 0-2 (see [Station streaming](#done-station-streaming-phases-0-2)). Milestones 1-4 done; milestone 5 (jump drive) is next. Read the client-parenting risk below first.
+**Status:** approved 2026-12-05. Builds on the station streaming done in phases 0-2 (see [Station streaming](#done-station-streaming-phases-0-2)). Milestones 1-5 done; milestone 6 (system map) is next.
 
 ## Goal
 
@@ -41,7 +41,7 @@ Turn the one-station world into a small solar system: four planets, each with it
 2. ✅ **Sector data and streaming.** System, sector and site data files. A sector streamer: the host loads a sector while a player is in it or heading there; clients load the one they're in and their jump destination. Today's world becomes Haven with no visible change. Mined asteroids are kept while a sector is unloaded.
 3. ✅ **The four sectors.** Import the planets, pick four, add backdrops, sun direction and asteroid densities, put the second trade station at Ridgeway, re-dress the space around Haven's station, and give each sector its own NPC traffic.
 4. ✅ **The pirate station grey-box** at Blight: two bays, a plain interior. Admin teleports scoped to the starter station; numpad 1 to the pirate station.
-5. **Jump drive.** Pick a sector, spool up, turn to face it, lock rotation, collisions off, accelerate, cruise, slow down at the arrival point. Fuel cost; star and dust streaks. The host's speed check allows a jump it has been told about.
+5. ✅ **Jump drive.** Pick a sector, spool up, turn to face it, lock rotation, collisions off, accelerate, cruise, slow down at the arrival point. Fuel cost; star and dust streaks. The host's speed check allows a jump it has been told about.
 6. **System map UI.** The star, the planets and their stations, distance, time and fuel; a jump button.
 7. **Disconnect and reconnect.** Ships owned by Steam id (connection ids change on every connect); ships stay where they are; respawn aboard on reconnect.
 8. **Later.** Pirate-base missions spawning at either pirate planet, rooms and enemies inside, parties.
@@ -69,13 +69,26 @@ Turn the one-station world into a small solar system: four planets, each with it
 - **Clients tell the host which sectors they have loaded** (`SectorStreamer.WantSectors`), and the host keeps those loaded too: a client's character standing in a sector the host hadn't loaded has no parent on the host, so the host can't tell where it is from its position. Verified: a client going to Ridgeway made the host load Ridgeway with the same ids.
 - **Tests:** `Tools/tests/sectors_system.cs` (offline: the system, numpad 1 to the pirate bay with Blight's look, Haven unloading with its traffic, numpad 8 back, Ridgeway's station).
 
+### How milestone 5 came out
+
+- **The client-parenting "blocker" was our own anti-cheat, not the engine.** Traced with a parent-change hook on the client: the host's character motion check (`PlayerCharacter.CheckMotion`) saw the character change ship without going through a door and sent it back (`SendBack`). So no networked anchors are needed. Admin moves on a client now ask the host first (`PlayerCharacter.AllowAdminMove`: editor host only, loads the target sector there and lets the next moves through for 2 s). Verified: `NetDiag.ClientsToSector("Ridgeway")` keeps the client aboard Ridgeway's station. Engine rules learnt on the way: a client can't parent its own object under a networked object someone else owns (`GameObject.CanChangeParent`), but snapshot or locally built objects are fine.
+- **Jump drive** (`Code/Ships/Ship.Jump.cs`, part of `Ship`): `StartJump(sector)` -> the host checks and takes the fuel (`RequestJump`) and remembers the jump -> spool 2.5 s (the ship stops) -> turn to face the arrival point (120 deg/s) -> travel: rotation locked, body kinematic, collider off, 2 s ramps, cruise at 50,000 u/s or faster for long trips (at most ~18 s of travel) -> arrive at half the sector's radius short of its centre, coasting. Fuel: `ceil(distance / 40,000 - 7.5)`, at least 3 (Haven to Ridgeway 12; across the system ~35). Cancel (K) while spooling or turning; the fuel is spent.
+- **Host checks:** the ship's speed check and the fuel watcher stand aside while the ship is near the approved line, until the owner says it arrived (or a timeout). Characters aboard don't move relative to the ship, so nothing changes for them.
+- **Streaming:** the destination loads when the jump is approved (owner: `Destination`; host: approved jumps), and a ship on its travel leg doesn't load the sectors it passes.
+- **Controls (stand-in until the map):** J picks the next sector, K jumps; the flight HUD shows destination, distance, fuel and time, then the phase. Stars and dust stretch into streaks above 6,000 u/s of camera speed (`Starfield`).
+- **Per-connection relevancy:** `SectorVisibility` on NPC ships, pickups and unclaimed ships: the host only sends them to clients that have their sector loaded (the engine's `INetworkVisible`; the component also turns off `AlwaysTransmit`). Verified: after a client left Ridgeway, Ridgeway's networked NPC ships were gone on that client while the host kept running them. NPCs on foot keep their own 16,000-unit range.
+- **`NetParent`** now waits 0.5 s before re-attaching a proxy (the owner's parent change arrives before its synced id).
+- **Tests:** `Tools/tests/jump_drive.cs` (offline: costs, phases, straight line, streaks, streaming, arrival, still aboard). Multiplayer checked by hand with `NetDiag.ClientsTakeShip` / `ClientsJump`: a client jumped Haven -> Ridgeway, the host followed it without a pull-back and charged 13 fuel.
+
 ## Risks
 
-- **Client-owned objects can't be parented into a sector the client built itself.** Found in milestone 4's multiplayer check: a client moved its character aboard Ridgeway's station (built on the client, with the right ids), and a moment later the network put it back under Haven's interior with the same local offset (so 100,000s of units off). For the engine, an object the client made isn't a parent it may use for something it owns; host-built sites arrive in the snapshot and are fine. Host and single player are unaffected. **This blocks clients jumping between sectors (milestone 5).** Options to try first: (a) the client asks the host to move it (the host parents the character, as for proxies, which already works); (b) the character stays at the scene root while in a client-built site and moves in world space (stations don't move, so local = world - station); (c) network-spawn sector roots from the host. Test with `NetDiag.ClientsToSector`.
+- **Duplicate player characters on the host** (found in milestone 5's multiplayer runs, not caused by it): right after a client joins, the host has two copies of that client's character, and a ship swap adds a third; the stale ones sit at the spawn point and spam "Pulled back ... changed ship" warnings. The editor test flow (play first, then host) also leaves an ownerless host character. Needs its own look.
+- **Editor test flow:** NPCs spawned before `network_start_hosting` aren't networked at all (each machine runs its own copy). Test relevancy with sectors loaded after hosting.
+- **Helm in offline tests:** `TakeHelm` right after `SwapHomeShip` is refused ("You need to be aboard") even with the character aboard; `jump_drive.cs` doesn't need the helm.
+
 - **Editor-hosted test clients and new assets:** a local client of the editor read a stale 450-byte copy of `pirate_station.prefab_c` (an asset created during that editor session; the copy on disk was complete), so the client couldn't build the pirate station. `SiteSpawn.Content` falls back to reading the prefab file when a prefab's content is empty, which didn't help in that case. Most likely fixed by restarting the editor; check again then.
 
 - **Joining a game in progress:** the joining client gets the networked players and NPCs before its own copy of the station may exist, so their parent (the station) has to be found when the station is built. Solved in milestone 1 (see above); tested with a second local instance: `Tools/tests/net_sites.cs`.
-- **The speed check** (`MotionCheck`) will reject jump speeds unless it knows about the jump.
 - **Two copies of one station:** sections, houses and quests must stay per site (ids are per site, so they should).
 
 ## Done: station streaming (phases 0-2)

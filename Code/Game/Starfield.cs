@@ -40,7 +40,19 @@ public class Starfield : Component
 		public GameObject Go;
 		public Vector2 Offset; // position relative to the area it wraps in, -1..1
 		public float Z;
+		public float Scale;
 	}
+
+	/// <summary>Camera speed (units/s) above which points stretch into streaks (a jump; normal flight stays below it).</summary>
+	[Property, Group( "Streaks" )] public float StreakSpeed { get; set; } = 6000f;
+
+	/// <summary>Longest streak, as a multiple of a point's size.</summary>
+	[Property, Group( "Streaks" )] public float MaxStreak { get; set; } = 40f;
+
+	Vector2 _lastCam;
+	bool _haveCam;
+	float _streak = 1f;
+	float _streakYaw;
 
 	readonly List<Point> _points = new();
 	Vector2 _anchor;
@@ -61,6 +73,7 @@ public class Starfield : Component
 
 			float size = rng.Float( Size.Min, Size.Max );
 			go.WorldScale = size / modelSize;
+			float scale = size / modelSize;
 
 			var r = go.Components.Create<ModelRenderer>();
 			r.Model = Model;
@@ -73,6 +86,7 @@ public class Starfield : Component
 				Go = go,
 				Offset = new Vector2( rng.Float( -1f, 1f ), rng.Float( -1f, 1f ) ),
 				Z = rng.Float( Depth.Min, Depth.Max ),
+				Scale = scale,
 			} );
 		}
 	}
@@ -95,6 +109,17 @@ public class Starfield : Component
 		// The anchor is a fixed world origin; points live at anchor + offset * extent, wrapped around the camera.
 		if ( !_anchored ) { _anchor = camXY; _anchored = true; }
 
+		// Streaks: stretch every point along the camera's motion when it moves at jump speeds.
+		var vel = _haveCam && Time.Delta > 0f ? (camXY - _lastCam) / Time.Delta : Vector2.Zero;
+		_lastCam = camXY; _haveCam = true;
+		float speed = vel.Length;
+		if ( speed > 300000f ) speed = 0f;   // a teleport, not a flight
+		float want = speed > StreakSpeed ? MathF.Min( MaxStreak, speed / StreakSpeed ) : 1f;
+		_streak += (want - _streak) * (1f - MathF.Exp( -5f * Time.Delta ));
+		if ( speed > StreakSpeed ) _streakYaw = MathF.Atan2( vel.y, vel.x ).RadianToDegree();
+		bool streaking = _streak > 1.01f;
+		var streakRot = Rotation.FromYaw( _streakYaw );
+
 		for ( int i = 0; i < _points.Count; i++ )
 		{
 			var p = _points[i];
@@ -109,6 +134,11 @@ public class Starfield : Component
 			world.y = Wrap( world.y - camXY.y + extent, area ) + camXY.y - extent;
 
 			p.Go.WorldPosition = new Vector3( world.x, world.y, p.Z );
+			if ( p.Scale > 0f && (streaking || p.Go.WorldScale.x != p.Scale) )   // 0: made before a hot reload
+			{
+				p.Go.WorldRotation = streakRot;
+				p.Go.WorldScale = new Vector3( p.Scale * _streak, p.Scale, p.Scale );
+			}
 		}
 	}
 

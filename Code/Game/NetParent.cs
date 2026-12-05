@@ -9,12 +9,23 @@ namespace SpaceBox;
 /// stands in (joining a game in progress, or later arriving in a sector). The engine then can't find the parent and
 /// leaves the object at the scene root. So the owner keeps the parent's id in <see cref="ParentId"/>, and everyone else
 /// re-attaches the object as soon as an object with that id exists here. Add it before the object is network-spawned.
+///
+/// Only a mismatch that lasts (<see cref="Patience"/>) is corrected. The owner's parent change arrives at once (an engine
+/// message) but <see cref="ParentId"/> only with the next sync, so for a moment the proxy is under its new parent while the
+/// id still names the old one. Correcting that on the host would be fatal: a parent change made by the host is
+/// authoritative, so it would pull the owner's own character back to where it was.
 /// </summary>
 [Title( "Net Parent" ), Category( "SpaceBox" ), Icon( "account_tree" )]
 public sealed class NetParent : Component
 {
 	/// <summary>The parent's id on the owner's machine (empty = the scene root).</summary>
 	[Sync] public Guid ParentId { get; set; }
+
+	/// <summary>How long the parent and <see cref="ParentId"/> must disagree before a proxy is re-attached.</summary>
+	const float Patience = 0.5f;
+
+	TimeSince _mismatch;
+	bool _mismatched;
 
 	protected override void OnUpdate()
 	{
@@ -28,7 +39,9 @@ public sealed class NetParent : Component
 			return;
 		}
 
-		if ( current == ParentId ) return;
+		if ( current == ParentId ) { _mismatched = false; return; }
+		if ( !_mismatched ) { _mismatched = true; _mismatch = 0; }
+		if ( _mismatch < Patience ) return;
 		if ( ParentId == Guid.Empty ) { GameObject.SetParent( null, false ); return; }
 		var want = Scene.Directory.FindByGuid( ParentId );
 		if ( want.IsValid() ) GameObject.SetParent( want, false );   // not built here yet: try again next frame

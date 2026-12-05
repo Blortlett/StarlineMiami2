@@ -13,7 +13,7 @@ namespace SpaceBox;
 /// Networking: the owner simulates; proxies just receive the synced transform and state.
 /// </summary>
 [Title( "Ship" ), Category( "SpaceBox" ), Icon( "rocket_launch" )]
-public class Ship : Component
+public partial class Ship : Component
 {
 	// ───────────────────────────── Identity ─────────────────────────────
 
@@ -164,7 +164,7 @@ public class Ship : Component
 		?? (IsClaimed && Networking.IsActive ? Net.InventoryOf( Scene, ClaimedBy ) : null)
 		?? Scene.GetAllComponents<PlayerPilot>().FirstOrDefault( p => p.HomeShip == this )?.Inventory;
 
-	public Vector3 Velocity => Body.IsValid() ? Body.Velocity.WithZ( 0 ) : Vector3.Zero;
+	public Vector3 Velocity => JumpPhase == JumpPhase.Travel ? NetVelocity : Body.IsValid() ? Body.Velocity.WithZ( 0 ) : Vector3.Zero;
 	public float Speed => Velocity.Length;
 
 	/// <summary>Current yaw rate in deg/s (positive = turning left / counter-clockwise).</summary>
@@ -255,6 +255,17 @@ public class Ship : Component
 			return;
 		}
 
+		// The jump drive flies the ship (see Ship.Jump.cs): no input, no fuel burn (the jump was paid for).
+		if ( IsJumping )
+		{
+			LastInput = ShipInput.None;
+			JumpFixedUpdate( dt );
+			EngineOutput = JumpPhase == JumpPhase.Travel ? 2f : 0.3f;
+			if ( JumpPhase != JumpPhase.Travel ) NetVelocity = Velocity;
+			NetYawRate = YawRate;
+			return;
+		}
+
 		// A disabled pilot component means "hands off the controls".
 		bool piloted = Pilot.IsValid() && Pilot.Active;
 		var input = piloted ? Pilot.BuildInput( this ) : ShipInput.None;
@@ -287,7 +298,9 @@ public class Ship : Component
 	{
 		// Dead ships vanish and stop colliding until they respawn (runs on every client from synced IsDead).
 		if ( Visual.IsValid() && Visual.Enabled == IsDead ) Visual.Enabled = !IsDead;
-		if ( GetComponent<BoxCollider>( true ) is BoxCollider col && col.Enabled == IsDead ) col.Enabled = !IsDead;
+		// ... and stop colliding while on a jump's travel.
+		bool solid = !IsDead && JumpPhase != JumpPhase.Travel;
+		if ( GetComponent<BoxCollider>( true ) is BoxCollider col && col.Enabled != solid ) col.Enabled = solid;
 		if ( _engineLight.IsValid() && _engineLight.Enabled == IsDead ) _engineLight.Enabled = !IsDead;
 
 		UpdateVisuals( Time.Delta );
@@ -553,6 +566,7 @@ public class Ship : Component
 	void CheckMotion()
 	{
 		_motion ??= new MotionCheck();
+		if ( HostJumpAllows() ) { _motion.Reset(); return; }   // on a jump the host approved, along its line
 		if ( _motion.Check( GameObject, false, ( a, b ) => MaxSpeed * BoostSpeedMultiplier, 400f ) == MotionCheck.Verdict.TooFast )
 		{
 			PullBack( _motion.Good );

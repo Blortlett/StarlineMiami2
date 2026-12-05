@@ -43,7 +43,9 @@ public static class NetDiag
 			.Where( r => r is not null ).Select( r => $"{r.RockId}:{(r.IsDepleted ? "x" : r.Remaining.ToString())}" ) );
 		var mine = PlayerPilot.Local?.Character;
 		var me = mine.IsValid() ? $"me {mine.GameObject.Parent?.Name}/{mine.Ship?.GameObject.Name} @{mine.WorldPosition.x:0},{mine.WorldPosition.y:0} cam @{scene.Camera?.WorldPosition.x:0},{scene.Camera?.WorldPosition.y:0}" : "me -";
-		var line = $"[{who}] {me} | sectors: {sectors} | rocks: {rocks} | {np} | stations: {string.Join( "; ", stations )} | chars: {string.Join( ", ", chars )} | at: {string.Join( " ", at )}";
+		var traffic = string.Join( ",", scene.GetAllComponents<Ship>().Where( x => !x.IsStatic && x.GameObject.Name.Contains( "(home" ) == false )
+			.GroupBy( x => SectorStreamer.At( x.WorldPosition )?.DisplayName ?? "space" ).Select( g => $"{g.Key} {g.Count()} (x sum {g.Sum( x => (int)x.WorldPosition.x )})" ) );
+		var line = $"[{who}] {me} | ships: {traffic} | sectors: {sectors} | rocks: {rocks} | {np} | stations: {string.Join( "; ", stations )} | chars: {string.Join( ", ", chars )} | at: {string.Join( " ", at )}";
 		Log.Info( "NetDiag " + line );
 		Back( line );
 	}
@@ -73,8 +75,38 @@ public static class NetDiag
 		var sector = SectorStreamer.Sectors.FirstOrDefault( s => s.DisplayName == sectorName );
 		var root = SectorStreamer.Of( Game.ActiveScene )?.Ensure( sector );
 		var station = root.IsValid() ? root.GetComponentsInChildren<Ship>().FirstOrDefault( s => s.IsStatic && s.GetComponentInChildren<ShipInterior>().IsValid() ) : null;
-		if ( me.IsValid() && station.IsValid() ) me.MoveAboard( station );
+		if ( me.IsValid() && station.IsValid() ) { me.AllowAdminMove( sector ); me.MoveAboard( station ); }
 		Log.Info( $"NetDiag client to {sectorName}: {(me.IsValid() && station.IsValid() ? station.GameObject.Name : "failed")} root @{root?.WorldPosition} station @{station?.WorldPosition} me @{me?.WorldPosition} local {me?.LocalPosition} parent {me?.GameObject.Parent?.Name}" );
+	}
+
+	/// <summary>Jump test: every client gets its first starter ship, boards it and parks it at <paramref name="at"/>.
+	/// (The host then fills its tank: fuel is the host's.)</summary>
+	[Rpc.Broadcast]
+	public static async void ClientsTakeShip( Vector3 at )
+	{
+		if ( Networking.IsHost ) return;
+		var pilot = PlayerPilot.Local;
+		if ( pilot is null ) return;
+		if ( !pilot.HomeShip.IsValid() ) pilot.SwapHomeShip( 0 );
+		for ( int i = 0; i < 50 && !pilot.HomeShip.IsValid(); i++ ) await GameTask.DelayRealtimeSeconds( 0.1f );
+		var ship = pilot.HomeShip;
+		if ( !ship.IsValid() ) { Back( "client: no ship" ); return; }
+		ship.WorldPosition = at.WithZ( ship.WorldPosition.z );
+		ship.SetMotion( Vector3.Zero, 0 );
+		await GameTask.DelayRealtimeSeconds( 0.5f );
+		if ( pilot.Character.Ship != ship ) { pilot.Character.AllowAdminMove( null ); pilot.Character.MoveAboard( ship ); }
+		await GameTask.DelayRealtimeSeconds( 1f );
+		Back( $"client: aboard {pilot.Character.Ship?.DisplayName} @{ship.WorldPosition}" );
+	}
+
+	/// <summary>Jump test: every client's home ship jumps to <paramref name="sectorName"/>.</summary>
+	[Rpc.Broadcast]
+	public static void ClientsJump( string sectorName )
+	{
+		if ( Networking.IsHost ) return;
+		var ship = PlayerPilot.Local?.HomeShip;
+		var sector = SectorStreamer.Sectors.FirstOrDefault( s => s.DisplayName == sectorName );
+		Back( $"client: jump to {sectorName}: {(ship.IsValid() ? ship.StartJump( sector ) ?? "started" : "no ship")}" );
 	}
 
 	[Rpc.Host]

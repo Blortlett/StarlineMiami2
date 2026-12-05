@@ -142,7 +142,7 @@ public class ShipLoadout : Component
 	protected override void OnFixedUpdate()
 	{
 		var ship = Ship;
-		if ( !Networking.IsActive || !Networking.IsHost || !IsProxy || InfiniteFuel || !MotionCheck.Enabled || !ship.IsValid() || ship.IsDead )
+		if ( !Networking.IsActive || !Networking.IsHost || !IsProxy || InfiniteFuel || !MotionCheck.Enabled || !ship.IsValid() || ship.IsDead || ship.HostJumpActive )
 		{
 			_fuelWatching = false;
 			return;

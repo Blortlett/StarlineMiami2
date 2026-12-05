@@ -34,6 +34,7 @@ public class UnclaimedShip : Component
 			Fit( ship );
 			if ( Networking.IsActive )
 			{
+				go.Components.GetOrCreate<SectorVisibility>();   // only sent to players with its sector loaded
 				go.NetworkSpawn();
 				go.Network.SetOwnerTransfer( OwnerTransfer.Fixed );      // only the host hands it out
 				go.Network.SetOrphanedMode( NetworkOrphaned.Host );      // its pilot leaving gives it back to the host

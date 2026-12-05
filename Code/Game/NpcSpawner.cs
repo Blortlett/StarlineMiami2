@@ -146,6 +146,7 @@ public class NpcSpawner : Component
 		ship.RespawnAfterDeath = false;
 		if ( go.GetComponent<ShipLoadout>() is ShipLoadout loadout ) loadout.InfiniteFuel = true;
 
+		go.Components.GetOrCreate<SectorVisibility>();   // only sent to players with its sector loaded
 		if ( Networking.IsActive ) go.NetworkSpawn();
 		For( _alive, e ).Add( ship );
 		return ship;

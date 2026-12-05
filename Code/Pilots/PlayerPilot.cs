@@ -147,6 +147,7 @@ public class PlayerPilot : ShipPilot
 
 		if ( InputActions.Pressed( "FlightMode", "c" ) ) Ship.ToggleFlightMode();
 		if ( InputActions.Pressed( "FlightAssist", "space" ) ) Ship.ToggleFlightAssist();
+		if ( !typing ) JumpKeys();
 
 		if ( Character.IsValid() && InputActions.Pressed( "LeaveHelm", "f" ) )
 		{
@@ -193,6 +194,28 @@ public class PlayerPilot : ShipPilot
 		return input;
 	}
 
+	// ───────────────────────────── Jump drive ─────────────────────────────
+
+	/// <summary>The sector the jump drive is set to: J picks the next one, K jumps (or cancels while spooling). A stand-in
+	/// until the system map (plan-sectors milestone 6).</summary>
+	public SectorDefinition JumpSelection { get; set; }
+
+	void JumpKeys()
+	{
+		if ( InputActions.Pressed( "JumpSelect", "j" ) )
+		{
+			var others = SectorStreamer.Sectors.Where( s => !s.Contains( Ship.WorldPosition ) ).ToList();
+			if ( others.Count > 0 ) JumpSelection = others[(others.IndexOf( JumpSelection ) + 1) % others.Count];
+		}
+		if ( InputActions.Pressed( "JumpEngage", "k" ) )
+		{
+			if ( Ship.IsJumping ) { Ship.CancelJump(); return; }
+			if ( JumpSelection is null ) { Toast.Warn( "Jump: pick a destination first (J)" ); return; }
+			var why = Ship.StartJump( JumpSelection );
+			if ( why is not null ) Toast.Warn( $"Jump: {why}" );
+		}
+	}
+
 	// ───────────────────────────── Admin ─────────────────────────────
 
 	/// <summary>Keyboard key for <see cref="GiveAdminKit"/>: numpad 5.</summary>
@@ -237,6 +260,7 @@ public class PlayerPilot : ShipPilot
 		if ( !StartStation.IsValid() ) StartStation = SpaceGameManager.StationStartFor( Scene );   // its sector had unloaded
 		var station = StartStation;
 		if ( !station.IsValid() ) { Toast.Warn( "Admin teleport: no station" ); return false; }
+		Character.AllowAdminMove( SectorStreamer.Of( Scene )?.SectorOf( station.GameObject ) );
 
 		switch ( spot )
 		{
@@ -287,6 +311,7 @@ public class PlayerPilot : ShipPilot
 		var station = root.IsValid() ? root.GetComponentsInChildren<Ship>().FirstOrDefault( s => s.IsStatic && s.GetComponentInChildren<ShipInterior>().IsValid() ) : null;
 		if ( !station.IsValid() ) { Toast.Warn( "Admin teleport: no pirate station" ); return false; }
 		var bay = station.GetComponentsInChildren<DockZone>().OrderBy( d => d.GameObject.Name ).FirstOrDefault();
+		Character.AllowAdminMove( sector );
 		Character.MoveAboard( station, bay?.Entry.IsValid() == true ? bay.Entry : null );
 		Toast.Show( $"Admin: {station.GameObject.Name}, {bay?.GameObject.Name ?? "spawn"}" );
 		return true;

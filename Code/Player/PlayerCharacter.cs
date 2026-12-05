@@ -279,6 +279,25 @@ public class PlayerCharacter : CharacterBase
 	/// in your home ship), so don't treat that as a cheat.</summary>
 	internal void ExpectAboard( Ship ship ) => _expectAboard = ship;
 
+	RealTimeUntil _adminGrace;
+
+	/// <summary>Owner, before an admin move (editor numpad keys, tests) that puts the character anywhere: on a client, ask
+	/// the host to let the next moves through (its checks would send us back) and to load <paramref name="sector"/>, so it
+	/// can place us there.</summary>
+	public void AllowAdminMove( SectorDefinition sector )
+	{
+		if ( Networking.IsActive && !Networking.IsHost ) HostAllowAdminMove( sector?.ResourcePath );
+	}
+
+	[Rpc.Host]
+	void HostAllowAdminMove( string sectorPath )
+	{
+		if ( !Game.IsEditor || Rpc.Caller?.Id != Network.OwnerId ) return;   // admin keys are for the editor's host only
+		var sector = SectorStreamer.Sectors.FirstOrDefault( s => s.ResourcePath == sectorPath );
+		if ( sector is not null ) SectorStreamer.Of( Scene )?.Ensure( sector );
+		_adminGrace = 2f;
+	}
+
 	/// <summary>Host, for another player's character: did it move faster than a person can, or change ship without going
 	/// through a door (see <see cref="MotionCheck"/>, <see cref="BoardingAllowed"/>)?
 	/// Aboard: walking or sprinting, or the elevator's top speed along an elevator track. On a spacewalk: jetpack plus being
@@ -286,6 +305,7 @@ public class PlayerCharacter : CharacterBase
 	void CheckMotion()
 	{
 		_motion ??= new MotionCheck();
+		if ( _adminGrace > 0f ) { _motion.Reset(); return; }
 		var home = Scene.GetAllComponents<Ship>().FirstOrDefault( s => s.IsClaimedBy( Network.OwnerId ) && !s.IsDead );
 		MotionCheck.Verdict verdict;
 		if ( IsEva )

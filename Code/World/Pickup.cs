@@ -40,6 +40,7 @@ public class Pickup : Component
 		p.Item = item; p.Count = count; p.Velocity = velocity.WithZ( 0 );
 		Effects.CreateGlow( go, (item?.IconColor ?? Color.White) * 1.6f, new Vector3( 34, 34, 34 ) );
 		Effects.CreateLight( go, item?.IconColor ?? Color.White, 140f );
+		go.Components.GetOrCreate<SectorVisibility>();   // only sent to players with its sector loaded
 		if ( Networking.IsActive ) go.NetworkSpawn();
 		return p;
 	}
@@ -58,6 +59,7 @@ public class Pickup : Component
 		Effects.CreateGlow( go, (item?.IconColor ?? Color.White) * 1.6f, new Vector3( 22, 22, 10 ) );
 		Effects.CreateLight( go, item?.IconColor ?? Color.White, 70f );
 		go.Components.Create<NetParent>();   // its parent (a station) may not be built yet on a joining client
+		go.Components.GetOrCreate<SectorVisibility>();   // only sent to players with its sector loaded
 		if ( Networking.IsActive ) go.NetworkSpawn();
 		return p;
 	}

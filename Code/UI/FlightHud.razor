@@ -60,6 +60,11 @@
 			<div class="mode @(Ship.Mode == FlightMode.Drive ? "on" : "")">DRIVE</div>
 			<div class="mode assist @(Ship.FlightAssist ? "on" : "off")">ASSIST @(Ship.FlightAssist ? "ON" : "OFF")</div>
 		</div>
+
+		@if ( JumpLine is string jump )
+		{
+			<div class="jump @(Ship.IsJumping ? "active" : "")">@jump</div>
+		}
 	}
 
 	@if ( !string.IsNullOrEmpty( Prompt ) )
@@ -93,6 +98,7 @@
 			<span><b>SHIFT</b> boost</span>
 			<span><b>C</b> mode</span>
 			<span><b>SPACE</b> assist</span>
+			<span><b>J/K</b> jump</span>
 			<span><b>TAB</b> inventory</span>
 			@if ( Pilot?.Character is not null )
 			{
@@ -114,6 +120,30 @@
 	string Prompt => OnFoot && PlayerCharacter.Local is PlayerCharacter c && c.IsValid() && c.Focus is Interactable f && f.IsValid() ? $"[E]  {f.GetPrompt( c )}" : null;
 
 	List<string> ShipNames => new();
+
+	/// <summary>The jump drive: where it's set to and what the trip costs, or how the jump is going.</summary>
+	string JumpLine
+	{
+		get
+		{
+			if ( Ship is null ) return null;
+			var target = Ship.JumpTarget;
+			switch ( Ship.JumpPhase )
+			{
+				case JumpPhase.Spool: return $"JUMP DRIVE SPOOLING  >  {target?.DisplayName}   [K] cancel";
+				case JumpPhase.Align: return $"ALIGNING  >  {target?.DisplayName}   [K] cancel";
+				case JumpPhase.Travel:
+					var left = target is null ? 0f : Ship.WorldPosition.Distance( Ship.JumpArrival( target, Ship.WorldPosition ) );
+					return $"JUMPING  >  {target?.DisplayName}   {left / 1000f:0}k";
+			}
+			var sel = Pilot?.JumpSelection;
+			if ( sel is null ) return "[J] set jump destination";
+			float d = Ship.WorldPosition.Distance( Ship.JumpArrival( sel, Ship.WorldPosition ) );
+			var why = Ship.JumpBlocked( sel );
+			var trip = $"JUMP  {sel.DisplayName}   {d / 1000f:0}k u  ·  {Ship.JumpFuelCost( d )} fuel  ·  {Ship.JumpTravelTime( d ):0} s";
+			return why is null ? trip + "   [K] jump  [J] next" : $"{trip}   ({why})  [J] next";
+		}
+	}
 
 	static float Pct( float v, float max ) => max <= 0 ? 0 : Math.Clamp( v / max * 100f, 0f, 100f );
 
@@ -150,6 +180,6 @@
 			hash = HashCode.Combine( hash, (int)(g.Ready * 20f), g.Lock );
 
 		hash = HashCode.Combine( hash, Wanted.Local?.IsWanted, Wanted.Local?.WantedFor.CeilToInt() );
-		return HashCode.Combine( hash, Ship?.IsDead, Ship?.RespawnIn.CeilToInt(), OnFoot, Prompt, Ship?.CruiseControl, Ship?.OutOfFuel, PlayerInventory.Local?.IsOpen );
+		return HashCode.Combine( hash, Ship?.IsDead, Ship?.RespawnIn.CeilToInt(), OnFoot, Prompt, Ship?.CruiseControl, Ship?.OutOfFuel, HashCode.Combine( PlayerInventory.Local?.IsOpen, JumpLine ) );
 	}
 }
