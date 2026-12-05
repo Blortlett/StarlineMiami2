@@ -47,11 +47,11 @@ public class PlayerCharacter : CharacterBase
 	/// <summary>The blackjack table (PlayerHud draws it), if you're sitting at one.</summary>
 	public BlackjackDealer OpenBlackjack { get; set; }
 
-	/// <summary>The station computer whose screen is up (PlayerHud draws it), if any. Keys go to the computer while it is.</summary>
-	public StationComputer OpenComputer { get; set; }
+	/// <summary>The computer (station or ship) whose screen is up (PlayerHud draws it), if any. Keys go to the computer while it is.</summary>
+	public Computer OpenComputer { get; set; }
 
 	/// <summary>A full-screen menu (quest board, shipyard, computer) is open: no aiming or using the held item.</summary>
-	public bool MenuOpen => OpenQuestBoard is not null || OpenShipyard is not null || OpenBlackjack is not null || OpenComputer is not null || SystemMap.IsOpen;
+	public bool MenuOpen => OpenQuestBoard is not null || OpenShipyard is not null || OpenBlackjack is not null || OpenComputer is not null;
 
 	/// <summary>The computer screen has the keyboard: no walking, hotbar or Use key.</summary>
 	public bool Typing => OpenComputer is not null;

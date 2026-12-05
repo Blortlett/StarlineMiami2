@@ -9,7 +9,7 @@ public partial class PlayerInventory
 	public void RequestShell( GameObject computer, int session, string line )
 	{
 		if ( !Net.CallerOwns( this ) ) return;
-		var pc = computer?.GetComponent<StationComputer>();
+		var pc = computer?.GetComponent<Computer>();
 		if ( !pc.IsValid() ) return;
 
 		ShellResult r;
@@ -22,7 +22,7 @@ public partial class PlayerInventory
 	[Rpc.Owner]
 	void ReceiveShell( GameObject computer, int session, string output, string cwd, bool clear, string launch, bool exit )
 	{
-		computer?.GetComponent<StationComputer>()?.ReceiveShell( session, new ShellResult
+		computer?.GetComponent<Computer>()?.ReceiveShell( session, new ShellResult
 		{
 			Output = output, Cwd = cwd, Clear = clear, Launch = string.IsNullOrEmpty( launch ) ? null : launch, Exit = exit,
 		} );
@@ -45,7 +45,7 @@ public partial class PlayerInventory
 	{
 		if ( !Net.CallerOwns( this ) ) return;
 		var body = Body;
-		if ( !Scene.GetAllComponents<StationComputer>().Any( c => Near( body, c ) ) ) { Notify( "Chat needs a computer", true ); return; }
+		if ( !Scene.GetAllComponents<Computer>().Any( c => Near( body, c ) ) ) { Notify( "Chat needs a computer", true ); return; }
 
 		var msg = ChatRelay.Post( Scene, Network.OwnerId, Net.CallerName, text, out var why );
 		if ( msg is null ) { if ( why is not null ) Notify( why, true ); return; }

@@ -37,7 +37,7 @@ public sealed class FsNode
 }
 
 /// <summary>
-/// A computer's disk: folders and text files in memory, kept by the host (<see cref="StationComputer"/>). Lost when the
+/// A computer's disk: folders and text files in memory, kept by the host (<see cref="Computer"/>). Lost when the
 /// server restarts. Home (<c>~</c>) is the root for now. Limits keep one player from filling the host's memory.
 /// </summary>
 public sealed class VirtualFs
@@ -53,13 +53,13 @@ public sealed class VirtualFs
 
 	int _count = 1;
 
-	/// <summary>A fresh disk: the root and /apps with the two programs.</summary>
-	public static VirtualFs CreateDefault( string hostname )
+	/// <summary>A fresh disk: the root and /apps with the computer's programs.</summary>
+	public static VirtualFs CreateDefault( string hostname, IEnumerable<ComputerApps.Info> programs )
 	{
 		var fs = new VirtualFs();
 		var apps = fs.Add( fs.Root, new FsNode { Name = "apps", IsDir = true } );
-		fs.Add( apps, new FsNode { Name = "terminal", App = "terminal", Content = "ELF terminal emulator" } );
-		fs.Add( apps, new FsNode { Name = "chat", App = "chat", Content = "ELF station relay chat client" } );
+		foreach ( var app in programs )
+			fs.Add( apps, new FsNode { Name = app.Id, App = app.Id, Content = $"ELF {app.Title.ToLowerInvariant()}" } );
 		fs.Add( fs.Root, new FsNode
 		{
 			Name = "readme.txt",

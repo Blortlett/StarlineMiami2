@@ -1,0 +1,150 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits Panel
+
+@* Starmap (ship computers): the star, each sector's planet on its orbit, and where this ship is. Click a planet to set
+   it as the jump destination; the jump itself is K at the helm. Scales to fit its window. *@
+
+<root class="starmap">
+	<div class="map-area" @ref="Area">
+		<div class="map" style="left: @(Offset.x)px; top: @(Offset.y)px; width: @(Size)px; height: @(Size)px;">
+			@foreach ( var d in Dots() )
+			{
+				<div class="map-dot" style="left: @(d.x)px; top: @(d.y)px;"></div>
+			}
+
+			<div class="map-body sun" style="left: @(Centre - 70)px; top: @(Centre - SunSize / 2 - 22 * K)px;">
+				<div class="ring"><div class="icon" style="width: @(SunSize)px; height: @(SunSize)px; background-image: url( ui/map/sun.png );"></div></div>
+				<label class="name">Sun</label>
+			</div>
+
+			@foreach ( var s in SectorStreamer.Sectors )
+			{
+				var sector = s;
+				var at = ToMap( sector.Position );
+				float size = sector.MapSize * K;
+				bool selected = Pilot?.JumpSelection == sector;
+				bool here = Here == sector;
+				<div class="map-body @(selected ? "selected" : "") @(here ? "here" : "")" style="left: @(at.x - 70)px; top: @(at.y - size / 2 - 12)px;" onclick=@(() => Select( sector ))>
+					<div class="ring"><div class="icon" style="width: @(size)px; height: @(size)px; background-image: url( @(sector.MapIcon) );"></div></div>
+					<label class="name">@sector.DisplayName</label>
+					@if ( here ) { <label class="you-here">you are here</label> }
+				</div>
+			}
+
+			@if ( You is Vector2 you )
+			{
+				<div class="map-you" style="left: @(you.x - 5)px; top: @(you.y - 5)px;"></div>
+			}
+		</div>
+	</div>
+	<div class="map-footer"><label>@Footer</label></div>
+</root>
+
+@code
+{
+	public ComputerDesktop Desktop { get; set; }
+	public DesktopWindow Window { get; set; }
+
+	/// <summary>The map's design size: positions, orbits and icons are laid out for this and scaled by <see cref="K"/>.</summary>
+	const float DesignSize = 900f;
+	/// <summary>Radius of the outermost orbit at the design size.</summary>
+	const float DesignOrbit = 395f;
+	const float DesignSun = 110f;
+	/// <summary>Gap between the dots of an orbit line.</summary>
+	const float DotSpacing = 11f;
+
+	Panel Area;
+
+	/// <summary>Side of the map square in UI pixels: fits the window.</summary>
+	float Size { get; set; } = 600f;
+	/// <summary>Where the square sits in the map area (centred).</summary>
+	Vector2 Offset { get; set; }
+	float K => Size / DesignSize;
+	float Centre => Size / 2f;
+	float SunSize => DesignSun * K;
+
+	PlayerPilot Pilot => PlayerPilot.Local;
+	SectorStreamer Streamer => SectorStreamer.Of( Game.ActiveScene );
+	Vector3 Star => Streamer?.StarPosition ?? Vector3.Zero;
+
+	/// <summary>The ship this computer is in (a ship computer), else the ship you fly.</summary>
+	Ship MapShip => Desktop?.Computer is ShipComputer sc && sc.Ship.IsValid() ? sc.Ship : Pilot?.CurrentShip;
+
+	Vector3? Position => MapShip is Ship s && s.IsValid() ? s.WorldPosition
+		: Pilot?.Character is PlayerCharacter c && c.IsValid() ? c.WorldPosition : null;
+
+	SectorDefinition Here => Position is Vector3 p ? SectorStreamer.At( p ) : null;
+
+	float Scale
+	{
+		get
+		{
+			var far = SectorStreamer.Sectors.Select( s => (s.Position - Star).WithZ( 0 ).Length ).DefaultIfEmpty( 1f ).Max();
+			return DesignOrbit * K / MathF.Max( far, 1f );
+		}
+	}
+
+	/// <summary>World to map: drawn like the game's top-down view (world +x up, +y left).</summary>
+	Vector2 ToMap( Vector3 world )
+	{
+		var d = (world - Star) * Scale;
+		return new Vector2( Centre - d.y, Centre - d.x );
+	}
+
+	Vector2? You => Position is Vector3 p ? ToMap( p ) : null;
+
+	IEnumerable<Vector2> Dots()
+	{
+		foreach ( var s in SectorStreamer.Sectors )
+		{
+			float r = (s.Position - Star).WithZ( 0 ).Length * Scale;
+			int n = Math.Max( 24, (int)(2f * MathF.PI * r / DotSpacing) );
+			for ( int i = 0; i < n; i++ )
+			{
+				float a = 2f * MathF.PI * i / n;
+				yield return new Vector2( Centre + MathF.Cos( a ) * r - 1.5f, Centre + MathF.Sin( a ) * r - 1.5f );
+			}
+		}
+	}
+
+	void Select( SectorDefinition sector )
+	{
+		if ( Pilot is null ) return;
+		Pilot.JumpSelection = sector;
+		Toast.Show( $"Jump destination: {sector.DisplayName}" );
+	}
+
+	string Footer
+	{
+		get
+		{
+			var sel = Pilot?.JumpSelection;
+			if ( sel is null ) return "Click a planet to set the jump destination.";
+			var ship = MapShip;
+			if ( !ship.IsValid() ) return $"Destination: {sel.DisplayName}. You need a ship to jump.";
+			float d = ship.WorldPosition.Distance( Ship.JumpArrival( sel, ship.WorldPosition ) );
+			var trip = $"Destination: {sel.DisplayName}  ·  {d / 1000f:0}k u  ·  {Ship.JumpFuelCost( d )} fuel  ·  {Ship.JumpTravelTime( d ):0} s";
+			if ( ship.JumpBlocked( sel ) is string why ) return $"{trip}  ·  {why}";
+			return Pilot.Ship == ship ? $"{trip}  ·  [K] jump" : $"{trip}  ·  take the helm and press K to jump";
+		}
+	}
+
+	public override void Tick()
+	{
+		if ( Area is null ) return;
+		var box = Area.Box.Rect.Size * Area.ScaleFromScreen;
+		if ( box.x < 50 || box.y < 50 ) return;
+		float size = MathF.Floor( MathF.Min( box.x, box.y ) - 16f );
+		if ( MathF.Abs( size - Size ) >= 2f ) Size = MathF.Max( 200f, size );
+		var offset = new Vector2( MathF.Floor( (box.x - Size) / 2f ), MathF.Floor( (box.y - Size) / 2f ) );
+		if ( (offset - Offset).Length >= 2f ) Offset = offset;
+	}
+
+	protected override int BuildHash()
+	{
+		var you = You;
+		return HashCode.Combine( (int)Size, ((int)Offset.x, (int)Offset.y), Pilot?.JumpSelection, Here, you is Vector2 v ? ((int)v.x, (int)v.y) : default, Footer );
+	}
+}

@@ -810,8 +810,8 @@
         "__guid": "0c485e49-e3ac-4150-bf10-ebffb0af68fb",
         "__version": 2,
         "__Prefab": {
-          "Id": "bc95c5dd-093b-4e59-b4d9-a4534d6a6322",
-          "Path": "prefabs/props/station_computer.prefab"
+          "Id": "0bca3426-683a-4ea9-80f7-9964a700c0d8",
+          "Path": "prefabs/props/ship_computer.prefab"
         },
         "__PrefabInstancePatch": {
           "AddedObjects": [],

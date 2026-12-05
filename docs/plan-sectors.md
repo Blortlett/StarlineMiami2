@@ -87,6 +87,7 @@ Turn the one-station world into a small solar system: four planets, each with it
 - While the map is open the mouse belongs to it: the ship doesn't turn to the cursor or fire, and on foot it counts as a menu (no aiming or using).
 - **Icons:** `Tools/map_icons.py` bakes `Assets/ui/map/planet_{earth,mars,lava,toxic}.png` and `sun.png` from the planet textures (sphere-mapped, lit from the upper left, rim glow). Each `.sector` has `MapIcon` and `MapSize` (Map group).
 - Checked in play mode by screenshot (map open, destination set). Clicking a planet wasn't tested by the cli (no mouse); try it in game.
+- **Moved into the ship computer (2026-12-05).** M no longer opens a map, and the full-screen `SystemMap` is gone. The map is now the **starmap** program on each ship's computer (`Code/UI/Computer/StarmapApp.razor`), in a window that scales to fit. It shows the ship the computer is in. Station and ship computers share an abstract `Computer` base (`Code/Computer/Computer.cs`); each kind lists its programs (`Apps`), which also fill its `/apps` folder. `StationComputer` has terminal and chat; `ShipComputer` adds starmap. Ships use `prefabs/props/ship_computer.prefab`. The interceptor has no computer yet. Test: `Tools/tests/ship_computer.cs`.
 
 ### How milestone 7 came out
 

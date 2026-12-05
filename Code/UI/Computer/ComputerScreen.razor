@@ -3,7 +3,7 @@
 @namespace SpaceBox
 @inherits Panel
 
-@* A station computer's screen (PlayerHud shows it while PlayerCharacter.OpenComputer is set). Fills most of the screen,
+@* A computer's screen (PlayerHud shows it while PlayerCharacter.OpenComputer is set). Fills most of the screen,
    leaving a dimmed edge of the world around it. Desktop with an icon grid, draggable windows, a floating taskbar and a
    start menu. Clicking the edge, Escape or the power button logs off. *@
 
@@ -23,7 +23,7 @@
 			</div>
 
 			<div class="icons">
-				@foreach ( var app in ComputerApps.All )
+				@foreach ( var app in Computer?.Apps ?? ComputerApps.All )
 				{
 					<div class="dicon @(Selected == app.Id ? "selected" : "")"
 						onmousedown=@((PanelEvent e) => { e.StopPropagation(); StartOpen = false; Selected = app.Id; })
@@ -58,6 +58,10 @@
 							{
 								<ChatApp Window=@w />
 							}
+							else if ( w.App == ComputerApps.Starmap )
+							{
+								<StarmapApp Desktop=@D Window=@w />
+							}
 						</div>
 						@if ( !w.Maximized )
 						{
@@ -78,7 +82,7 @@
 						</div>
 					</div>
 					<label class="sm-section">applications</label>
-					@foreach ( var app in ComputerApps.All )
+					@foreach ( var app in Computer?.Apps ?? ComputerApps.All )
 					{
 						<div class="sm-item" onclick=@(() => { StartOpen = false; Open( app.Id ); })>
 							<div class="glyph small @app.Id"><i>@app.Icon</i></div>
@@ -131,7 +135,7 @@
 
 @code
 {
-	public StationComputer Computer { get; set; }
+	public Computer Computer { get; set; }
 
 	ComputerDesktop D => Computer?.Desktop;
 	Panel DesktopPanel;

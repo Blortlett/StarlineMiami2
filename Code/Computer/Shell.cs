@@ -55,7 +55,7 @@ public static class Shell
 		("exit", "exit", "close this terminal"),
 	};
 
-	public static ShellResult Run( StationComputer computer, ShellSession session, string user, string line )
+	public static ShellResult Run( Computer computer, ShellSession session, string user, string line )
 	{
 		var fs = computer.Disk;
 		var cwd = fs.Resolve( session.Cwd, fs.Root );
@@ -79,7 +79,7 @@ public static class Shell
 		return r;
 	}
 
-	static void Execute( StationComputer computer, VirtualFs fs, ref FsNode cwd, string user, List<string> args, ShellResult r, StringBuilder o )
+	static void Execute( Computer computer, VirtualFs fs, ref FsNode cwd, string user, List<string> args, ShellResult r, StringBuilder o )
 	{
 		// Output redirection: "cmd ... > file" or ">> file", for any command.
 		string redirect = null;
@@ -275,7 +275,7 @@ public static class Shell
 		return fs.Add( parent, new FsNode { Name = name, IsDir = dir } );
 	}
 
-	static void Neofetch( StationComputer computer, VirtualFs fs, string user, StringBuilder o )
+	static void Neofetch( Computer computer, VirtualFs fs, string user, StringBuilder o )
 	{
 		string[] logo =
 		{
@@ -293,7 +293,7 @@ public static class Shell
 			title,
 			new string( '-', user.Length + computer.HostName.Length + 1 ),
 			$"[[blue]][[bold]]OS[[/]]: StationOS x86_64",
-			$"[[blue]][[bold]]Host[[/]]: {computer.Station?.DisplayName ?? "Station"} terminal",
+			$"[[blue]][[bold]]Host[[/]]: {computer.HostDescription}",
 			$"[[blue]][[bold]]Kernel[[/]]: 6.2.0-sbx",
 			$"[[blue]][[bold]]Shell[[/]]: sh",
 			$"[[blue]][[bold]]Files[[/]]: {fs.Root.Children.Count} in ~",

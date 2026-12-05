@@ -3,27 +3,35 @@ using System;
 namespace SpaceBox;
 
 /// <summary>
-/// A computer on a station. E opens its screen (PlayerHud draws <see cref="ComputerScreen"/>): a desktop with a taskbar,
-/// a start menu and windowed apps (terminal, chat).
+/// A computer you can walk up to. E opens its screen (PlayerHud draws <see cref="ComputerScreen"/>): a desktop with a
+/// taskbar, a start menu and windowed programs. Each kind of computer says which programs it has (<see cref="Apps"/>):
+/// <see cref="StationComputer"/> (terminal, chat) and <see cref="ShipComputer"/> (terminal, chat, starmap).
 ///
 /// The host keeps the computer's disk (<see cref="Disk"/>) and runs every terminal command against it
 /// (<see cref="PlayerInventory.RequestShell"/>), so later systems (door locks, hacking) can trust it. Each player's
 /// machine keeps only its own view: open windows and terminal scrollback (<see cref="Desktop"/>).
 /// </summary>
-[Title( "Station Computer" ), Category( "SpaceBox/Building" ), Icon( "computer" )]
-public class StationComputer : Interactable
+public abstract class Computer : Interactable
 {
 	/// <summary>The computer's name, as its prompt shows it (lower-cased), e.g. "Apartment04".</summary>
 	[Property] public string ComputerName { get; set; } = "Apartment04";
 
-	public StationComputer()
+	protected Computer()
 	{
 		Prompt = "Use computer";
 		Range = 120f;
 	}
 
+	/// <summary>The programs on this computer, in desktop and start-menu order. Each gets a file in /apps.</summary>
+	public abstract IReadOnlyList<ComputerApps.Info> Apps { get; }
+
+	/// <summary>What neofetch calls the machine, e.g. "Haven Station terminal".</summary>
+	public virtual string HostDescription => $"{Ship?.DisplayName ?? "Station"} terminal";
+
 	/// <summary>Linux-style host name: "apartment04".</summary>
-	public string HostName => Shell.UserName( ComputerName );
+	public virtual string HostName => Shell.UserName( ComputerName );
+
+	public bool Has( ComputerApps.Info app ) => app is not null && Apps.Contains( app );
 
 	public override string GetPrompt( PlayerCharacter character ) => character?.OpenComputer == this ? "Log off" : "Use computer";
 
@@ -34,9 +42,6 @@ public class StationComputer : Interactable
 		character.CloseMenus( except: this );
 		if ( character.Player?.Inventory is PlayerInventory inv ) inv.IsOpen = false;
 	}
-
-	/// <summary>The station this computer is on.</summary>
-	public Ship Station => Ship;
 
 	// ───────────────────────────── Client side: this machine's view ─────────────────────────────
 
@@ -54,7 +59,7 @@ public class StationComputer : Interactable
 	readonly Dictionary<(Guid, int), ShellSession> _sessions = new();
 
 	/// <summary>Host: the computer's disk (made on first use, wiped with the server).</summary>
-	public VirtualFs Disk => _disk ??= VirtualFs.CreateDefault( HostName );
+	public VirtualFs Disk => _disk ??= VirtualFs.CreateDefault( HostName, Apps );
 
 	/// <summary>Host: run <paramref name="line"/> in terminal <paramref name="session"/> of connection <paramref name="who"/>.</summary>
 	public ShellResult RunCommand( Guid who, int session, string user, string line )
@@ -66,4 +71,33 @@ public class StationComputer : Interactable
 		}
 		return Shell.Run( this, s, user, line );
 	}
+}
+
+/// <summary>A computer on a station: terminal and the global chat.</summary>
+[Title( "Station Computer" ), Category( "SpaceBox/Building" ), Icon( "computer" )]
+public class StationComputer : Computer
+{
+	static readonly ComputerApps.Info[] _apps = { ComputerApps.Terminal, ComputerApps.Chat };
+	public override IReadOnlyList<ComputerApps.Info> Apps => _apps;
+
+	/// <summary>The station this computer is on.</summary>
+	public Ship Station => Ship;
+}
+
+/// <summary>
+/// A ship's built-in computer: terminal, chat and the starmap, where you pick the jump destination (the jump itself is
+/// K at the helm). The way to work with your ship beyond flying it; more ship programs go here.
+/// </summary>
+[Title( "Ship Computer" ), Category( "SpaceBox/Building" ), Icon( "dns" )]
+public class ShipComputer : Computer
+{
+	static readonly ComputerApps.Info[] _apps = { ComputerApps.Terminal, ComputerApps.Chat, ComputerApps.Starmap };
+	public override IReadOnlyList<ComputerApps.Info> Apps => _apps;
+
+	public ShipComputer() => ComputerName = "";
+
+	/// <summary>The ship's own name ("fighter") unless <see cref="Computer.ComputerName"/> is set.</summary>
+	public override string HostName => Shell.UserName( string.IsNullOrWhiteSpace( ComputerName ) ? Ship?.DisplayName ?? "ship" : ComputerName );
+
+	public override string HostDescription => $"{Ship?.DisplayName ?? "Ship"} flight computer";
 }

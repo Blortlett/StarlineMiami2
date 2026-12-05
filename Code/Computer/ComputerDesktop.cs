@@ -9,8 +9,13 @@ public static class ComputerApps
 
 	public static readonly Info Terminal = new( "terminal", "Terminal", "terminal", 760, 460 );
 	public static readonly Info Chat = new( "chat", "Station Relay Chat", "forum", 820, 520 );
+	/// <summary>The system map: pick the ship's jump destination (ship computers only).</summary>
+	public static readonly Info Starmap = new( "starmap", "Starmap", "public", 760, 800 );
 
-	public static readonly Info[] All = { Terminal, Chat };
+	public static readonly Info[] All = { Terminal, Chat, Starmap };
+
+	/// <summary>Programs with one window: opening them again brings that window forward.</summary>
+	public static bool SingleWindow( Info app ) => app == Chat || app == Starmap;
 
 	public static Info Get( string id ) => All.FirstOrDefault( a => a.Id == id );
 }
@@ -53,18 +58,18 @@ public sealed class DesktopWindow
 }
 
 /// <summary>
-/// The local player's desktop on one <see cref="StationComputer"/>: open windows, which is in front, and terminal
+/// The local player's desktop on one <see cref="Computer"/>: open windows, which is in front, and terminal
 /// scrollback. Lives on the player's own machine; commands go to the host and come back through <see cref="ReceiveShell"/>.
 /// </summary>
 public sealed class ComputerDesktop
 {
-	public StationComputer Computer { get; }
+	public Computer Computer { get; }
 	public List<DesktopWindow> Windows { get; } = new();
 	public int Version { get; private set; }
 
 	int _nextId = 1, _topZ = 1;
 
-	public ComputerDesktop( StationComputer computer ) => Computer = computer;
+	public ComputerDesktop( Computer computer ) => Computer = computer;
 
 	/// <summary>The window in front (not minimised), if any.</summary>
 	public DesktopWindow Active => Windows.Where( w => !w.Minimized ).OrderByDescending( w => w.Z ).FirstOrDefault();
@@ -79,13 +84,13 @@ public sealed class ComputerDesktop
 	{
 		float desktopW = Size.x, desktopH = Size.y;
 		var app = ComputerApps.Get( appId );
-		if ( app is null ) return null;
+		if ( app is null || !Computer.Has( app ) ) return null;
 
-		// Chat is one window; bring it forward instead of opening another.
-		if ( app == ComputerApps.Chat && Windows.FirstOrDefault( w => w.App == app ) is DesktopWindow chat )
+		// Chat and the starmap are one window each; bring it forward instead of opening another.
+		if ( ComputerApps.SingleWindow( app ) && Windows.FirstOrDefault( w => w.App == app ) is DesktopWindow single )
 		{
-			Focus( chat );
-			return chat;
+			Focus( single );
+			return single;
 		}
 
 		int n = Windows.Count;
