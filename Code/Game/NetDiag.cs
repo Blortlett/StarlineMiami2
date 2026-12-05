@@ -45,7 +45,11 @@ public static class NetDiag
 		var me = mine.IsValid() ? $"me {mine.GameObject.Parent?.Name}/{mine.Ship?.GameObject.Name} @{mine.WorldPosition.x:0},{mine.WorldPosition.y:0} cam @{scene.Camera?.WorldPosition.x:0},{scene.Camera?.WorldPosition.y:0}" : "me -";
 		var traffic = string.Join( ",", scene.GetAllComponents<Ship>().Where( x => !x.IsStatic && x.GameObject.Name.Contains( "(home" ) == false )
 			.GroupBy( x => SectorStreamer.At( x.WorldPosition )?.DisplayName ?? "space" ).Select( g => $"{g.Key} {g.Count()} (x sum {g.Sum( x => (int)x.WorldPosition.x )})" ) );
-		var line = $"[{who}] {me} | ships: {traffic} | sectors: {sectors} | rocks: {rocks} | {np} | stations: {string.Join( "; ", stations )} | chars: {string.Join( ", ", chars )} | at: {string.Join( " ", at )}";
+		var pcs = string.Join( " ", scene.GetAllComponents<PlayerCharacter>().Select( c =>
+			$"{c.GameObject.Id.ToString()[..6]}{(c.IsProxy ? "p" : "")}/{c.Network.Owner?.DisplayName ?? "-"}/pilot {(c.Player.IsValid() ? c.Player.GameObject.Id.ToString()[..6] : "-")}" ) );
+		var pilots = string.Join( " ", scene.GetAllComponents<PlayerPilot>().Select( p =>
+			$"{p.GameObject.Id.ToString()[..6]}{(p.IsProxy ? "p" : "")}{(p.GameObject.Network.Active ? "n" : "")}" ) );
+		var line = $"[{who}] pcs: {pcs} | pilots: {pilots} | {me} | ships: {traffic} | sectors: {sectors} | rocks: {rocks} | {np} | stations: {string.Join( "; ", stations )} | chars: {string.Join( ", ", chars )} | at: {string.Join( " ", at )}";
 		Log.Info( "NetDiag " + line );
 		Back( line );
 	}

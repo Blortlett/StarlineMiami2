@@ -32,17 +32,23 @@ public class SpaceGameManager : Component, Component.INetworkListener
 
 	bool _dockShipsSpawned;
 
+	/// <summary>The player made while playing offline (<see cref="OnStart"/>). Removed when hosting starts: left in the
+	/// scene it would be sent to joining clients with the snapshot, run there as their own pilot and spawn a second
+	/// character for them.</summary>
+	GameObject _offlinePlayer;
+
 	/// <summary>Players spawn scattered within this radius of the manager.</summary>
 	[Property] public float SpawnRadius { get; set; } = 1575f;
 
 	protected override void OnStart()
 	{
 		if ( !Networking.IsActive )
-			SpawnPlayer( null );
+			_offlinePlayer = SpawnPlayer( null );
 	}
 
 	void INetworkListener.OnActive( Connection connection )
 	{
+		if ( connection == Connection.Local ) RemoveOfflinePlayer();
 		SpawnPlayer( connection );
 		foreach ( var field in Scene.GetAllComponents<AsteroidField>() ) field.SendStateTo( connection );   // mined-out rocks
 	}
@@ -58,12 +64,26 @@ public class SpaceGameManager : Component, Component.INetworkListener
 		}
 	}
 
-	void SpawnPlayer( Connection owner )
+	/// <summary>Host: hosting started after playing offline. The networked player made for us next takes over.</summary>
+	void RemoveOfflinePlayer()
+	{
+		if ( !_offlinePlayer.IsValid() ) return;
+		if ( _offlinePlayer.GetComponent<PlayerPilot>() is PlayerPilot pilot )
+		{
+			pilot.Character?.GameObject.Destroy();
+			if ( pilot.Ship.IsValid() && pilot.Ship != pilot.HomeShip && !pilot.Ship.IsStatic ) pilot.Ship.GameObject.Destroy();
+			pilot.HomeShip?.GameObject.Destroy();
+		}
+		_offlinePlayer.Destroy();
+		_offlinePlayer = null;
+	}
+
+	GameObject SpawnPlayer( Connection owner )
 	{
 		if ( !PlayerPrefab.IsValid() )
 		{
 			Log.Warning( "SpaceGameManager has no PlayerPrefab" );
-			return;
+			return null;
 		}
 
 		var offset = Vector3.Random.WithZ( 0 ).Normal * Game.Random.Float( 0f, SpawnRadius );
@@ -89,6 +109,7 @@ public class SpaceGameManager : Component, Component.INetworkListener
 
 		if ( owner is not null )
 			go.NetworkSpawn( owner );
+		return go;
 	}
 
 	/// <summary>The station players start at in <see cref="StartMode.Station"/>, or null in the other modes. Each machine works

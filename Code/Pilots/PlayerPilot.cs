@@ -55,6 +55,9 @@ public class PlayerPilot : ShipPilot
 		base.OnStart();
 
 		if ( IsProxy ) return;
+		// Online, every player is network-spawned by the host (SpaceGameManager). One that isn't came from the scene
+		// snapshot (an offline player left over on the host): it isn't ours, and must not spawn a character.
+		if ( Networking.IsActive && !GameObject.Network.Active ) { GameObject.Destroy(); return; }
 
 		Local = this;
 		Components.GetOrCreate<Wanted>();
@@ -447,11 +450,9 @@ public class PlayerPilot : ShipPilot
 			if ( wasFlying ) { _helmAfterSwap = ship.GetComponentInChildren<Helm>(); _sinceSwap = 0f; }   // see OnUpdate
 		}
 
-		if ( old.IsValid() && old != ship )
-		{
-			oldCharacter?.GameObject.Destroy();
-			old.GameObject.Destroy();
-		}
+		// The character we had (on the old ship, or at the station when we had no ship) is replaced by the new one.
+		if ( oldCharacter.IsValid() && oldCharacter != Character ) oldCharacter.GameObject.Destroy();
+		if ( old.IsValid() && old != ship ) old.GameObject.Destroy();
 	}
 
 	Helm _helmAfterSwap;
