@@ -47,6 +47,12 @@ public class SectorDefinition : GameResource
 	/// <summary>Colour on the system map.</summary>
 	[Property, Group( "Map" )] public Color MapColor { get; set; } = Color.White;
 
+	/// <summary>The planet's picture on the system map (baked by Tools/map_icons.py).</summary>
+	[Property, Group( "Map" ), ImageAssetPath] public string MapIcon { get; set; } = "ui/map/planet_earth.png";
+
+	/// <summary>The planet's size on the system map, in UI pixels.</summary>
+	[Property, Group( "Map" )] public float MapSize { get; set; } = 60f;
+
 	public Guid Guid => Guid.TryParse( Id, out var g ) ? g : Guid.Empty;
 
 	bool? _hasStation;

@@ -177,6 +177,10 @@
           "__guid": "5b71e9f6-6876-5fc0-9ab3-c4cf0ccc4872",
           "__enabled": true,
           "Flags": 0,
+          "DebugMaxHeight": 250000,
+          "DebugMinHeight": 1000,
+          "DebugPanSpeed": 1.2,
+          "DebugZoomStep": 0.2,
           "EvaHeight": 4600,
           "FootHeight": 1700,
           "FootLookAhead": 0.12,
@@ -268,6 +272,18 @@
         {
           "__type": "SpaceBox.PlayerHud",
           "__guid": "b29fc38e-5eae-4bcd-97bb-f17986f1e761",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        },
+        {
+          "__type": "SpaceBox.SystemMap",
+          "__guid": "0a57aaca-3798-42b2-8fd8-cd7e5dd0b78d",
           "__enabled": true,
           "Flags": 0,
           "OnComponentDestroy": null,
@@ -467,6 +483,7 @@
             "Id": "9a61abdc-3490-4a92-86c3-ad0953a32259",
             "Path": "materials/scifi_space/star.vmat"
           },
+          "MaxStreak": 40,
           "Model": {
             "Id": "00000000-0000-0000-f09f-a6f0fe7f0000",
             "Path": "models/dev/sphere.vmdl"
@@ -478,7 +495,8 @@
           "OnComponentStart": null,
           "OnComponentUpdate": null,
           "Seed": 7,
-          "Size": "20.9976006 57.7434006"
+          "Size": "20.9976006 57.7434006",
+          "StreakSpeed": 6000
         }
       ],
       "Children": []
@@ -514,6 +532,7 @@
             "Id": "9a61abdc-3490-4a92-86c3-ad0953a32259",
             "Path": "materials/scifi_space/star.vmat"
           },
+          "MaxStreak": 40,
           "Model": {
             "Id": "00000000-0000-0000-f09f-a6f0fe7f0000",
             "Path": "models/dev/sphere.vmdl"
@@ -525,7 +544,8 @@
           "OnComponentStart": null,
           "OnComponentUpdate": null,
           "Seed": 11,
-          "Size": "10.4988003 23.6223011"
+          "Size": "10.4988003 23.6223011",
+          "StreakSpeed": 6000
         }
       ],
       "Children": []

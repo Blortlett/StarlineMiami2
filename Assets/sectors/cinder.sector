@@ -11,5 +11,7 @@
   "Backdrop": "materials/scifi_space/nebula_04.vmat",
   "BackdropTint": "0.4,0.4,0.45,1",
   "SunColor": "1.45,1.1,0.8,1",
-  "MapColor": "1,0.45,0.15,1"
+  "MapColor": "1,0.45,0.15,1",
+  "MapIcon": "ui/map/planet_lava.png",
+  "MapSize": 56
 }

@@ -98,7 +98,8 @@
 			<span><b>SHIFT</b> boost</span>
 			<span><b>C</b> mode</span>
 			<span><b>SPACE</b> assist</span>
-			<span><b>J/K</b> jump</span>
+			<span><b>M</b> map</span>
+			<span><b>K</b> jump</span>
 			<span><b>TAB</b> inventory</span>
 			@if ( Pilot?.Character is not null )
 			{
@@ -137,11 +138,11 @@
 					return $"JUMPING  >  {target?.DisplayName}   {left / 1000f:0}k";
 			}
 			var sel = Pilot?.JumpSelection;
-			if ( sel is null ) return "[J] set jump destination";
+			if ( sel is null ) return "[M] map: pick a jump destination";
 			float d = Ship.WorldPosition.Distance( Ship.JumpArrival( sel, Ship.WorldPosition ) );
 			var why = Ship.JumpBlocked( sel );
 			var trip = $"JUMP  {sel.DisplayName}   {d / 1000f:0}k u  ·  {Ship.JumpFuelCost( d )} fuel  ·  {Ship.JumpTravelTime( d ):0} s";
-			return why is null ? trip + "   [K] jump  [J] next" : $"{trip}   ({why})  [J] next";
+			return why is null ? trip + "   [K] jump" : $"{trip}   ({why})";
 		}
 	}
 

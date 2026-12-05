@@ -1,6 +1,6 @@
 # Plan: sectors, jump drive and the pirate station
 
-**Status:** approved 2026-12-05. Builds on the station streaming done in phases 0-2 (see [Station streaming](#done-station-streaming-phases-0-2)). Milestones 1-5 done; milestone 6 (system map) is next.
+**Status:** approved 2026-12-05. Builds on the station streaming done in phases 0-2 (see [Station streaming](#done-station-streaming-phases-0-2)). Milestones 1-6 done; milestone 7 (disconnect and reconnect) is next.
 
 ## Goal
 
@@ -42,7 +42,7 @@ Turn the one-station world into a small solar system: four planets, each with it
 3. ✅ **The four sectors.** Import the planets, pick four, add backdrops, sun direction and asteroid densities, put the second trade station at Ridgeway, re-dress the space around Haven's station, and give each sector its own NPC traffic.
 4. ✅ **The pirate station grey-box** at Blight: two bays, a plain interior. Admin teleports scoped to the starter station; numpad 1 to the pirate station.
 5. ✅ **Jump drive.** Pick a sector, spool up, turn to face it, lock rotation, collisions off, accelerate, cruise, slow down at the arrival point. Fuel cost; star and dust streaks. The host's speed check allows a jump it has been told about.
-6. **System map UI.** The star, the planets and their stations, distance, time and fuel; a jump button.
+6. ✅ **System map UI.** The star, the planets and their stations, distance, time and fuel; a jump button.
 7. **Disconnect and reconnect.** Ships owned by Steam id (connection ids change on every connect); ships stay where they are; respawn aboard on reconnect.
 8. **Later.** Pirate-base missions spawning at either pirate planet, rooms and enemies inside, parties.
 
@@ -75,10 +75,18 @@ Turn the one-station world into a small solar system: four planets, each with it
 - **Jump drive** (`Code/Ships/Ship.Jump.cs`, part of `Ship`): `StartJump(sector)` -> the host checks and takes the fuel (`RequestJump`) and remembers the jump -> spool 2.5 s (the ship stops) -> turn to face the arrival point (120 deg/s) -> travel: rotation locked, body kinematic, collider off, 2 s ramps, cruise at 50,000 u/s or faster for long trips (at most ~18 s of travel) -> arrive at half the sector's radius short of its centre, coasting. Fuel: `ceil(distance / 40,000 - 7.5)`, at least 3 (Haven to Ridgeway 12; across the system ~35). Cancel (K) while spooling or turning; the fuel is spent.
 - **Host checks:** the ship's speed check and the fuel watcher stand aside while the ship is near the approved line, until the owner says it arrived (or a timeout). Characters aboard don't move relative to the ship, so nothing changes for them.
 - **Streaming:** the destination loads when the jump is approved (owner: `Destination`; host: approved jumps), and a ship on its travel leg doesn't load the sectors it passes.
-- **Controls (stand-in until the map):** J picks the next sector, K jumps; the flight HUD shows destination, distance, fuel and time, then the phase. Stars and dust stretch into streaks above 6,000 u/s of camera speed (`Starfield`).
+- **Controls:** K at the helm jumps (the destination comes from the system map, milestone 6); the flight HUD shows destination, distance, fuel and time, then the phase. Stars and dust stretch into streaks above 6,000 u/s of camera speed (`Starfield`).
 - **Per-connection relevancy:** `SectorVisibility` on NPC ships, pickups and unclaimed ships: the host only sends them to clients that have their sector loaded (the engine's `INetworkVisible`; the component also turns off `AlwaysTransmit`). Verified: after a client left Ridgeway, Ridgeway's networked NPC ships were gone on that client while the host kept running them. NPCs on foot keep their own 16,000-unit range.
 - **`NetParent`** now waits 0.5 s before re-attaching a proxy (the owner's parent change arrives before its synced id).
 - **Tests:** `Tools/tests/jump_drive.cs` (offline: costs, phases, straight line, streaks, streaming, arrival, still aboard). Multiplayer checked by hand with `NetDiag.ClientsTakeShip` / `ClientsJump`: a client jumped Haven -> Ridgeway, the host followed it without a pull-back and charged 13 fuel.
+
+### How milestone 6 came out
+
+- **`SystemMap`** (`Code/UI/SystemMap.razor`, on the scene's HUD object): M opens and closes it anywhere, on foot or flying. Drawn like the game's top-down view (world +x up): the sun in the middle, a dotted orbit per sector at its real distance from the star (scaled so the outermost fits), each planet where its sector is, with its name. Your position is a small marker; the sector you're in says "you are here". No description text.
+- **Picking a destination:** click a planet; it gets an orange frame and becomes `PlayerPilot.JumpSelection`. The footer shows distance, fuel and travel time, or why you can't jump. Jumping is still K, and only at the helm. J (the stand-in) is gone.
+- While the map is open the mouse belongs to it: the ship doesn't turn to the cursor or fire, and on foot it counts as a menu (no aiming or using).
+- **Icons:** `Tools/map_icons.py` bakes `Assets/ui/map/planet_{earth,mars,lava,toxic}.png` and `sun.png` from the planet textures (sphere-mapped, lit from the upper left, rim glow). Each `.sector` has `MapIcon` and `MapSize` (Map group).
+- Checked in play mode by screenshot (map open, destination set). Clicking a planet wasn't tested by the cli (no mouse); try it in game.
 
 ## Risks
 

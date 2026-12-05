@@ -125,6 +125,9 @@ public class PlayerPilot : ShipPilot
 
 		// Tab: inventory (on foot or piloting).
 		bool typing = Character?.Typing == true;
+		// M: the system map (anywhere). Destinations are picked there; jumping is K at the helm.
+		if ( !typing && InputActions.Pressed( "Map", "m" ) ) SystemMap.IsOpen = !SystemMap.IsOpen;
+
 		if ( Inventory is not null && !typing && InputActions.Pressed( "Inventory", "tab" ) )
 			Inventory.IsOpen = !Inventory.IsOpen;
 
@@ -158,7 +161,7 @@ public class PlayerPilot : ShipPilot
 			return;
 		}
 
-		AimPoint = MouseOnPlane( Ship.WorldPosition.z );
+		AimPoint = SystemMap.IsOpen ? null : MouseOnPlane( Ship.WorldPosition.z );   // the mouse is the map's while it's open
 	}
 
 	public override ShipInput BuildInput( Ship ship )
@@ -168,8 +171,8 @@ public class PlayerPilot : ShipPilot
 			Throttle = InputActions.Axis( "Backward", "Forward" ),
 			Boost = InputActions.Down( "Boost", "shift" ),
 			AimPoint = AimPoint,
-			FirePrimary = Input.Down( "Attack1" ),
-			FireSecondary = Input.Down( "Attack2" ),
+			FirePrimary = !SystemMap.IsOpen && Input.Down( "Attack1" ),
+			FireSecondary = !SystemMap.IsOpen && Input.Down( "Attack2" ),
 		};
 
 		float qe = (InputActions.Down( "StrafeRight", "e" ) ? 1f : 0f) - (InputActions.Down( "StrafeLeft", "q" ) ? 1f : 0f);
@@ -199,21 +202,16 @@ public class PlayerPilot : ShipPilot
 
 	// ───────────────────────────── Jump drive ─────────────────────────────
 
-	/// <summary>The sector the jump drive is set to: J picks the next one, K jumps (or cancels while spooling). A stand-in
-	/// until the system map (plan-sectors milestone 6).</summary>
+	/// <summary>The sector the jump drive is set to: picked on the system map (<see cref="SystemMap"/>). K at the helm
+	/// jumps there (or cancels while spooling).</summary>
 	public SectorDefinition JumpSelection { get; set; }
 
 	void JumpKeys()
 	{
-		if ( InputActions.Pressed( "JumpSelect", "j" ) )
-		{
-			var others = SectorStreamer.Sectors.Where( s => !s.Contains( Ship.WorldPosition ) ).ToList();
-			if ( others.Count > 0 ) JumpSelection = others[(others.IndexOf( JumpSelection ) + 1) % others.Count];
-		}
 		if ( InputActions.Pressed( "JumpEngage", "k" ) )
 		{
 			if ( Ship.IsJumping ) { Ship.CancelJump(); return; }
-			if ( JumpSelection is null ) { Toast.Warn( "Jump: pick a destination first (J)" ); return; }
+			if ( JumpSelection is null ) { Toast.Warn( "Jump: pick a destination on the map first (M)" ); return; }
 			var why = Ship.StartJump( JumpSelection );
 			if ( why is not null ) Toast.Warn( $"Jump: {why}" );
 		}

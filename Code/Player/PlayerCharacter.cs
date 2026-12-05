@@ -51,7 +51,7 @@ public class PlayerCharacter : CharacterBase
 	public StationComputer OpenComputer { get; set; }
 
 	/// <summary>A full-screen menu (quest board, shipyard, computer) is open: no aiming or using the held item.</summary>
-	public bool MenuOpen => OpenQuestBoard is not null || OpenShipyard is not null || OpenBlackjack is not null || OpenComputer is not null;
+	public bool MenuOpen => OpenQuestBoard is not null || OpenShipyard is not null || OpenBlackjack is not null || OpenComputer is not null || SystemMap.IsOpen;
 
 	/// <summary>The computer screen has the keyboard: no walking, hotbar or Use key.</summary>
 	public bool Typing => OpenComputer is not null;

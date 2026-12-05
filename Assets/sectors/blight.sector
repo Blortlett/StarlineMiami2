@@ -11,5 +11,7 @@
   "Backdrop": "materials/scifi_space/nebula_03.vmat",
   "BackdropTint": "0.4,0.4,0.45,1",
   "SunColor": "0.7,0.78,0.85,1",
-  "MapColor": "0.6,0.85,0.25,1"
+  "MapColor": "0.6,0.85,0.25,1",
+  "MapIcon": "ui/map/planet_toxic.png",
+  "MapSize": 58
 }
