@@ -54,15 +54,40 @@ public class PlayerPilot : ShipPilot
 	{
 		base.OnStart();
 
-		if ( IsProxy ) return;
+		if ( !IsProxy ) StartAsOwner();
+	}
+
+	/// <summary>Host: the player left (<see cref="SpaceGameManager"/>). The host holds this object - credits, inventory,
+	/// quests - until they come back, and it does nothing meanwhile (no input, no character).</summary>
+	[Sync( SyncFlags.FromHost )] public bool Away { get; set; }
+
+	bool _ownerStarted;
+
+	/// <summary>Our player: spawn the character. Runs on start, or later when the host hands this object back to a
+	/// player who reconnected (it was the host's, a proxy, when it arrived here).</summary>
+	void StartAsOwner()
+	{
+		if ( _ownerStarted || Away ) return;
 		// Online, every player is network-spawned by the host (SpaceGameManager). One that isn't came from the scene
 		// snapshot (an offline player left over on the host): it isn't ours, and must not spawn a character.
 		if ( Networking.IsActive && !GameObject.Network.Active ) { GameObject.Destroy(); return; }
+		_ownerStarted = true;
 
 		Local = this;
+		Inventory?.BecomeLocal();
 		Components.GetOrCreate<Wanted>();
 
 		if ( Ship.IsValid() || ShipPrefabs.Count == 0 ) return;
+
+		// Back after a disconnect: the host kept our ship (claimed for us). Wake up aboard it.
+		if ( Networking.IsActive && Scene.GetAllComponents<Ship>().FirstOrDefault( s => s.IsClaimedBy( Connection.Local.Id ) && !s.IsDead ) is Ship kept
+			&& kept.GetComponentInChildren<ShipInterior>() is ShipInterior keptInterior )
+		{
+			AdoptHomeShip( kept, announce: false );
+			Character = PlayerCharacter.Create( this, keptInterior );
+			Toast.Show( $"Welcome back - you're aboard your {kept.DisplayName}" );
+			return;
+		}
 
 		// The host sets StartStation before spawning us, but it isn't networked: on a joining client find it here.
 		if ( !StartStation.IsValid() ) StartStation = SpaceGameManager.StationStartFor( Scene );
@@ -105,7 +130,8 @@ public class PlayerPilot : ShipPilot
 
 	protected override void OnUpdate()
 	{
-		if ( IsProxy ) return;
+		if ( IsProxy || Away ) return;
+		if ( !_ownerStarted ) { StartAsOwner(); return; }   // handed back to us after a reconnect
 
 		// Back to the helm after a swap mid-flight, once the old character is gone and the host has the new one aboard.
 		if ( _helmAfterSwap.IsValid() && _sinceSwap > 0.3f )
@@ -166,6 +192,7 @@ public class PlayerPilot : ShipPilot
 
 	public override ShipInput BuildInput( Ship ship )
 	{
+		if ( Away ) return ShipInput.None;
 		var input = new ShipInput
 		{
 			Throttle = InputActions.Axis( "Backward", "Forward" ),
@@ -402,8 +429,8 @@ public class PlayerPilot : ShipPilot
 		ship.ClaimedBy = who;
 		if ( Networking.IsActive && Rpc.Caller is Connection caller )
 		{
-			go.NetworkSpawn( caller );
-			go.Network.SetOwnerTransfer( OwnerTransfer.Fixed );   // only the host hands ships out
+			// Kept, parked, if the player leaves; only the host hands ships out. Set in the spawn: afterwards only the owner may.
+			go.NetworkSpawn( new NetworkSpawnOptions { Owner = caller, OrphanedMode = NetworkOrphaned.Host, OwnerTransfer = OwnerTransfer.Fixed, StartEnabled = true } );
 		}
 		if ( old.IsValid() ) { old.IsClaimed = false; old.ClaimedBy = default; }
 		ShipGranted( go, index, kind );

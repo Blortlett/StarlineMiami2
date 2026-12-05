@@ -359,6 +359,9 @@ public partial class PlayerInventory : ItemContainer
 		if ( Net.IsAuthority ) GiveStarterKit();   // the host fills everyone's pockets, its own and each joining player's
 	}
 
+	/// <summary>Ours after all: the host handed our player object back after a reconnect (see <see cref="PlayerPilot"/>).</summary>
+	internal void BecomeLocal() => Local = this;
+
 	protected override void OnUpdate()
 	{
 		// The HUD watches Version: a credits change from the host counts as a change.

@@ -244,6 +244,8 @@ public partial class Ship : Component
 		if ( Net.IsAuthority && IsProxy && !IsDead ) CheckMotion();
 		if ( IsProxy ) return;
 
+		if ( _parkTicks > 0 ) { _parkTicks--; Park(); }
+
 		var dt = Time.Delta;
 
 		if ( IsDead )
@@ -310,6 +312,27 @@ public partial class Ship : Component
 
 	public void ToggleFlightMode() => Mode = Mode == FlightMode.Strafe ? FlightMode.Drive : FlightMode.Strafe;
 	public void ToggleFlightAssist() => FlightAssist = !FlightAssist;
+
+	int _parkTicks;
+
+	/// <summary>Host: the player flying or owning this ship left. Once the ship is the host's to simulate, stop it dead
+	/// where it is (a jump in progress ends there too); it waits for them to come back.</summary>
+	internal void HostPark()
+	{
+		_parkTicks = 10;
+		_hostJumpTo = null;
+		if ( Pilot is PlayerPilot ) Pilot = null;
+	}
+
+	void Park()
+	{
+		JumpPhase = JumpPhase.None;
+		JumpTargetPath = null;
+		if ( Body.IsValid() ) Body.MotionEnabled = true;
+		SetMotion( Vector3.Zero, 0f );
+		NetVelocity = Vector3.Zero;
+		NetYawRate = 0f;
+	}
 
 	/// <summary>Teleport-free handover of motion, e.g. when swapping ships.</summary>
 	public void SetMotion( Vector3 velocity, float yawRateDegrees )

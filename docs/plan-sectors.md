@@ -1,6 +1,6 @@
 # Plan: sectors, jump drive and the pirate station
 
-**Status:** approved 2026-12-05. Builds on the station streaming done in phases 0-2 (see [Station streaming](#done-station-streaming-phases-0-2)). Milestones 1-6 done; milestone 7 (disconnect and reconnect) is next.
+**Status:** approved 2026-12-05. Builds on the station streaming done in phases 0-2 (see [Station streaming](#done-station-streaming-phases-0-2)). Milestones 1-7 done; milestone 8 (later) is on hold.
 
 ## Goal
 
@@ -43,7 +43,7 @@ Turn the one-station world into a small solar system: four planets, each with it
 4. ✅ **The pirate station grey-box** at Blight: two bays, a plain interior. Admin teleports scoped to the starter station; numpad 1 to the pirate station.
 5. ✅ **Jump drive.** Pick a sector, spool up, turn to face it, lock rotation, collisions off, accelerate, cruise, slow down at the arrival point. Fuel cost; star and dust streaks. The host's speed check allows a jump it has been told about.
 6. ✅ **System map UI.** The star, the planets and their stations, distance, time and fuel; a jump button.
-7. **Disconnect and reconnect.** Ships owned by Steam id (connection ids change on every connect); ships stay where they are; respawn aboard on reconnect.
+7. ✅ **Disconnect and reconnect.** Ships owned by Steam id (connection ids change on every connect); ships stay where they are; respawn aboard on reconnect.
 8. **Later.** Pirate-base missions spawning at either pirate planet, rooms and enemies inside, parties.
 
 ### How milestone 2 came out
@@ -87,6 +87,13 @@ Turn the one-station world into a small solar system: four planets, each with it
 - While the map is open the mouse belongs to it: the ship doesn't turn to the cursor or fire, and on foot it counts as a menu (no aiming or using).
 - **Icons:** `Tools/map_icons.py` bakes `Assets/ui/map/planet_{earth,mars,lava,toxic}.png` and `sun.png` from the planet textures (sphere-mapped, lit from the upper left, rim glow). Each `.sector` has `MapIcon` and `MapSize` (Map group).
 - Checked in play mode by screenshot (map open, destination set). Clicking a planet wasn't tested by the cli (no mouse); try it in game.
+
+### How milestone 7 came out
+
+- **Leaving:** the host holds the leaver's player object (credits, inventory, quests, ship orders) instead of the engine deleting it, and parks their ships where they are: stopped, any jump cancelled, pilot cleared, still claimed. Their character goes. A claimed ship is always sent to its owner, whatever sector they're in.
+- **Coming back:** `SpaceGameManager.Rejoin` matches the same Steam account (`PlayerKey`), moves ship claims and ship orders from the old connection id to the new one and gives the player object back (`AssignOwnership`). The pilot wakes up (`StartAsOwner`) aboard its home ship, or at the starter station if it has none. Taking the helm hands the ship's ownership over as usual. Kept until the server restarts.
+- **Gotcha:** the orphan mode must go in the spawn (`NetworkSpawnOptions.OrphanedMode = Host`). `Network.SetOrphanedMode` after spawning a client-owned object is refused (only the owner may change it), so the engine deleted everything on leave.
+- Tested with a local client (`PlayerKey` swapped so the new test account counts as the same player): took a ship, got credits, was killed, came back aboard the parked ship with the credits.
 
 ## Risks
 

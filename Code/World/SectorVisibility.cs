@@ -25,6 +25,7 @@ public sealed class SectorVisibility : Component, Component.INetworkVisible
 	public bool IsVisibleToConnection( Connection connection, in BBox worldBounds )
 	{
 		if ( connection is null || connection.IsHost ) return true;
+		if ( GetComponent<Ship>() is Ship ship && ship.IsClaimedBy( connection.Id ) ) return true;   // your own ship, wherever it is
 		// Called for every connection, often: look the sector up now and then (things move slowly next to a sector's size).
 		if ( _sinceLookup > 1f ) { _sinceLookup = 0; _sector = SectorStreamer.At( WorldPosition ); }
 		return _sector is null || SectorStreamer.Of( Scene )?.ConnectionWants( connection.Id, _sector ) != false;

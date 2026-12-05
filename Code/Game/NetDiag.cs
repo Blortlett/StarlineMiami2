@@ -42,7 +42,7 @@ public static class NetDiag
 		var rocks = field is null ? "-" : $"field#{field.GameObject.Id.ToString()[..8]} " + string.Join( " ", Enumerable.Range( 0, 8 ).Select( i => field.RockById( i ) )
 			.Where( r => r is not null ).Select( r => $"{r.RockId}:{(r.IsDepleted ? "x" : r.Remaining.ToString())}" ) );
 		var mine = PlayerPilot.Local?.Character;
-		var me = mine.IsValid() ? $"me {mine.GameObject.Parent?.Name}/{mine.Ship?.GameObject.Name} @{mine.WorldPosition.x:0},{mine.WorldPosition.y:0} cam @{scene.Camera?.WorldPosition.x:0},{scene.Camera?.WorldPosition.y:0}" : "me -";
+		var me = mine.IsValid() ? $"me {mine.GameObject.Parent?.Name}/{mine.Ship?.GameObject.Name} @{mine.WorldPosition.x:0},{mine.WorldPosition.y:0} cam @{scene.Camera?.WorldPosition.x:0},{scene.Camera?.WorldPosition.y:0} home {PlayerPilot.Local?.HomeShip?.DisplayName ?? "-"} credits {PlayerInventory.Local?.Credits}" : "me -";
 		var traffic = string.Join( ",", scene.GetAllComponents<Ship>().Where( x => !x.IsStatic && x.GameObject.Name.Contains( "(home" ) == false )
 			.GroupBy( x => SectorStreamer.At( x.WorldPosition )?.DisplayName ?? "space" ).Select( g => $"{g.Key} {g.Count()} (x sum {g.Sum( x => (int)x.WorldPosition.x )})" ) );
 		var pcs = string.Join( " ", scene.GetAllComponents<PlayerCharacter>().Select( c =>

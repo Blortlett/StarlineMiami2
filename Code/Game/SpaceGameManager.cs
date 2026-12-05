@@ -1,3 +1,5 @@
+using System;
+
 namespace SpaceBox;
 
 /// <summary>
@@ -49,19 +51,52 @@ public class SpaceGameManager : Component, Component.INetworkListener
 	void INetworkListener.OnActive( Connection connection )
 	{
 		if ( connection == Connection.Local ) RemoveOfflinePlayer();
-		SpawnPlayer( connection );
+		if ( !Rejoin( connection ) ) SpawnPlayer( connection );
 		foreach ( var field in Scene.GetAllComponents<AsteroidField>() ) field.SendStateTo( connection );   // mined-out rocks
 	}
 
-	/// <summary>Host: a player left. Their dock ship came back to the host (orphaned to it); it's up for grabs again.
-	/// Ships they spawned themselves are destroyed with their other objects.</summary>
+	// ───────────────────────────── Leaving and coming back ─────────────────────────────
+	// A player who leaves keeps everything until the server restarts: the host holds their player object (credits,
+	// inventory, quests, the ship order they're waiting on) and their ships stay where they were, stopped and still
+	// claimed. Their character goes (the engine removes it with their other objects). When the same Steam account joins
+	// again, the host gives the player object back and moves their claims to the new connection id (connection ids
+	// change on every connect); they wake up aboard their ship, or at the starter station if they have none.
+
+	/// <summary>Which player is which across connections: the Steam account. Tests may swap this (local test clients
+	/// of the editor get a new account each time).</summary>
+	public static Func<Connection, string> PlayerKey { get; set; } = c => c.SteamId.ToString();
+
+	readonly Dictionary<Guid, GameObject> _players = new();
+	readonly Dictionary<string, (GameObject Player, Guid OldId)> _away = new();
+
+	/// <summary>Host: player objects held for players who left, by <see cref="PlayerKey"/>.</summary>
+	public IEnumerable<string> AwayPlayers => _away.Keys;
+
+	/// <summary>Host: a player left. Hold their player object; park their ships.</summary>
 	void INetworkListener.OnDisconnected( Connection connection )
 	{
-		foreach ( var ship in Scene.GetAllComponents<Ship>().Where( s => s.IsClaimedBy( connection.Id ) ).ToList() )
+		if ( _players.Remove( connection.Id, out var player ) && player.IsValid() )
 		{
-			ship.IsClaimed = false;
-			ship.ClaimedBy = default;
+			if ( player.GetComponent<PlayerPilot>() is PlayerPilot pilot ) pilot.Away = true;
+			_away[PlayerKey( connection )] = (player, connection.Id);
 		}
+		foreach ( var ship in Scene.GetAllComponents<Ship>().Where( s => s.IsClaimedBy( connection.Id ) ) )
+			ship.HostPark();
+	}
+
+	/// <summary>Host: <paramref name="connection"/> is a player who left earlier: give them their player object back.</summary>
+	bool Rejoin( Connection connection )
+	{
+		if ( !_away.Remove( PlayerKey( connection ), out var held ) || !held.Player.IsValid() ) return false;
+		var (player, oldId) = held;
+		foreach ( var ship in Scene.GetAllComponents<Ship>().Where( s => s.IsClaimedBy( oldId ) ) ) ship.ClaimedBy = connection.Id;
+		foreach ( var order in Scene.GetAllComponents<ShipOrder>().Where( o => o.IsFor( oldId ) ) ) order.Buyer = connection.Id;
+		player.Name = $"Player ({connection.DisplayName})";
+		if ( player.GetComponent<PlayerPilot>() is PlayerPilot pilot ) pilot.Away = false;
+		player.Network.AssignOwnership( connection );
+		_players[connection.Id] = player;
+		Log.Info( $"{connection.DisplayName} is back" );
+		return true;
 	}
 
 	/// <summary>Host: hosting started after playing offline. The networked player made for us next takes over.</summary>
@@ -108,7 +143,11 @@ public class SpaceGameManager : Component, Component.INetworkListener
 		}
 
 		if ( owner is not null )
-			go.NetworkSpawn( owner );
+		{
+			// Held for them if they leave (see OnDisconnected). Set in the spawn: afterwards only the owner may change it.
+			go.NetworkSpawn( new NetworkSpawnOptions { Owner = owner, OrphanedMode = NetworkOrphaned.Host, StartEnabled = true } );
+			_players[owner.Id] = go;
+		}
 		return go;
 	}
 
