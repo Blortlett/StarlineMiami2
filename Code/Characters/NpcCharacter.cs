@@ -129,16 +129,18 @@ public partial class NpcCharacter : CharacterBase
 		if ( IsCaptain && !IsEva && Interior.IsValid() && Ship.IsValid() ) CaptainUpdate( Time.Delta );
 		else if ( IsHostile && !IsEva && Interior.IsValid() && Ship.IsValid() ) GangUpdate( Time.Delta );
 		else if ( IsCivilian && !IsEva && Interior.IsValid() && Ship.IsValid() ) CivilianUpdate( Time.Delta );
+		else if ( IsCrew && !IsEva && Interior.IsValid() && Ship.IsValid() ) CrewUpdate( Time.Delta );
 		if ( !IsEva && Interior.IsValid() ) LocalPosition = LocalPosition.WithZ( Interior.FloorHeight );
 		Animate();
 	}
 
 	// ───────────────────────────── Damage ─────────────────────────────
 
-	/// <summary>Gang members don't hurt each other (stray bursts in a crowded house).</summary>
+	/// <summary>Gang members don't hurt each other (stray bursts in a crowded house, bats swung in a scrum).</summary>
 	protected override bool CanBeDamaged( GameObject attacker )
 	{
 		if ( IsHostile && attacker?.GetComponent<NpcCharacter>() is NpcCharacter n && n.IsHostile ) return false;
+		if ( IsCrew && attacker?.GetComponent<NpcCharacter>() is NpcCharacter m && m.Crew == Crew ) return false;
 		return base.CanBeDamaged( attacker );
 	}
 
@@ -146,6 +148,7 @@ public partial class NpcCharacter : CharacterBase
 	{
 		if ( IsHostile ) GangHurt( attacker );
 		else if ( IsCivilian ) CivilianHurt( attacker );
+		else if ( IsCrew ) CrewHurt( attacker );
 	}
 
 	// ───────────────────────────── Death ─────────────────────────────
@@ -191,7 +194,7 @@ public partial class NpcCharacter : CharacterBase
 
 	protected override bool TakeRound( ItemDefinition ammo )
 	{
-		if ( IsCaptain || IsHostile ) return true;   // captains and gangs never run dry; their Rounds are what they drop
+		if ( IsCaptain || IsHostile || IsCrew ) return true;   // captains and gangs never run dry; their Rounds are what they drop
 		if ( Rounds <= 0 ) return false;
 		Rounds--;
 		return true;

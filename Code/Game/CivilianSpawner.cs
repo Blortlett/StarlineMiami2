@@ -8,7 +8,9 @@ namespace SpaceBox;
 ///  - each hall's road gets <see cref="StreetPerHall"/> people spread evenly along it, some standing outside front doors
 ///    (<see cref="LoiterShare"/>), the rest walking up and down;
 ///  - in <see cref="HomelessHalls"/> (the slums), every wrecked house ("ruin") gets <see cref="HomelessMin"/>-<see cref="HomelessMax"/>
-///    homeless people (<see cref="NpcCharacter.CivRole.Homeless"/>). Nobody else ever lives in a ruin, in any hall.
+///    homeless people (<see cref="NpcCharacter.CivRole.Homeless"/>). Nobody else ever lives in a ruin, in any hall;
+///  - in <see cref="GangHalls"/>, each cross alley gets its own gang of <see cref="CrewMin"/>-<see cref="CrewMax"/>
+///    (<see cref="AlleyCrew"/>): one with a pistol, the rest with bats. The alleys are the gaps in the house rows.
 /// The halls' roads aren't stored anywhere, so they're worked out from the houses' front doors (<see cref="StationHouse"/>
 /// tags from Tools/setup_station.py). The dead are replaced after <see cref="RefillDelay"/>, out of sight of players.
 /// A station with a <see cref="SectionStreamer"/> only has people in a hall while a player is near it
@@ -38,6 +40,13 @@ public class CivilianSpawner : Component
 	[Property] public int HomelessMin { get; set; } = 2;
 	[Property] public int HomelessMax { get; set; } = 3;
 
+	/// <summary>Halls whose cross alleys each have a gang hanging about (<see cref="AlleyCrew"/>).</summary>
+	[Property] public List<string> GangHalls { get; set; } = new() { "Ring SE" };
+
+	/// <summary>Gang members per alley: a random count from Min to Max. One has a pistol, the rest bats.</summary>
+	[Property] public int CrewMin { get; set; } = 4;
+	[Property] public int CrewMax { get; set; } = 5;
+
 	/// <summary>Of the street people, the share standing outside a house rather than walking.</summary>
 	[Property, Range( 0f, 1f )] public float LoiterShare { get; set; } = 0.4f;
 
@@ -66,6 +75,9 @@ public class CivilianSpawner : Component
 		public NpcCharacter Npc;
 		public TimeSince SinceGone;
 		public bool Gone;
+		public AlleyCrew Crew;           // alley gang member: its gang, spot and weapon
+		public Vector2 Spot;
+		public ItemDefinition Weapon;
 	}
 
 	readonly List<Slot> _slots = new();
@@ -194,6 +206,28 @@ public class CivilianSpawner : Component
 				for ( int i = 0; i < n; i++ ) { Add( hall.Name, NpcCharacter.CivRole.Homeless, street, h, interior ); people++; }
 			}
 
+		// Gangs: one per cross alley.
+		if ( GangHalls.Contains( hall.Name ) )
+		{
+			var alleys = AlleysOf( houses, street );
+			if ( alleys.Count == 0 ) Log.Warning( $"CivilianSpawner: no alleys found in {hall.Name}" );
+			for ( int k = 0; k < alleys.Count; k++ )
+			{
+				var crew = new AlleyCrew { Name = $"{hall.Name} Alley {k + 1}", Center = alleys[k] };
+				int n = Random.Shared.Next( CrewMin, Math.Max( CrewMin, CrewMax ) + 1 );
+				for ( int i = 0; i < n; i++ )
+				{
+					// A loose ring round the middle of the alley, facing in.
+					float a = (i + Random.Shared.Float( -0.2f, 0.2f )) * MathF.Tau / n;
+					var spot = crew.Center + new Vector2( MathF.Cos( a ), MathF.Sin( a ) ) * Random.Shared.Float( 70f, 110f );
+					var slot = new Slot { Hall = hall.Name, Role = NpcCharacter.CivRole.None, Street = street, Interior = interior, Crew = crew, Spot = spot, Weapon = i == 0 ? Items.Pistol : Items.BaseballBat };
+					_slots.Add( slot );
+					_toSpawn.Enqueue( (slot, float.NaN) );
+					people++;
+				}
+			}
+		}
+
 		// On the street: evenly spaced along it (with a little jitter), loiterers at the nearest house.
 		int loiter = (int)MathF.Round( StreetPerHall * LoiterShare );
 		var fronts = houses.Where( h => FrontDoor( h ) is not null ).ToList();
@@ -224,6 +258,15 @@ public class CivilianSpawner : Component
 
 	void Spawn( Slot s, float angle = float.NaN )
 	{
+		if ( s.Crew is not null )
+		{
+			s.Crew.Members.RemoveAll( m => !m.IsValid() || m.IsDead );
+			var gm = NpcCharacter.Spawn( s.Interior, new Vector3( s.Spot.x, s.Spot.y, 0 ) );
+			gm.MakeAlleyGang( s.Crew, s.Spot, s.Weapon, s.Street );
+			s.Npc = gm;
+			s.Gone = false;
+			return;
+		}
 		Vector2 p; float yaw;
 		switch ( s.Role )
 		{
@@ -270,13 +313,44 @@ public class CivilianSpawner : Component
 			if ( s.Role == NpcCharacter.CivRole.Home && (!s.House.IsValid() || s.House.Occupied || HouseLocks.Of( Scene )?.IsOwned( s.House ) == true) ) continue;   // a gang's in, or a player lives there now
 
 			// Somewhere nobody's watching.
-			var spot = s.Role == NpcCharacter.CivRole.Walker
+			var spot = s.Crew is not null ? s.Spot : s.Role == NpcCharacter.CivRole.Walker
 				? s.Street.Point( Random.Shared.Float( s.Street.Lo, s.Street.Hi ), s.Street.Center )
 				: s.House.Center2;
 			var world = s.Interior.Ship.WorldTransform.PointToWorld( new Vector3( spot.x, spot.y, 0 ) );
 			if ( AnyPlayerWithin( world, RefillMinDistance ) ) continue;
 			Spawn( s, s.Role == NpcCharacter.CivRole.Walker ? s.Street.AngleOf( spot ) : float.NaN );
 		}
+	}
+
+	/// <summary>
+	/// The middle of each cross alley in a hall (ship-local): the gaps in each row of houses along the road. Houses in a
+	/// block share party walls, so the only real gaps between neighbours are the alleys (setup_station.py: ALLEY wide).
+	/// </summary>
+	public static List<Vector2> AlleysOf( List<StationHouse> houses, CivStreet street )
+	{
+		var mid = street.Mid.RadianToDegree();
+		float Rel( float deg ) { float a = (deg - mid) % 360f; if ( a > 180f ) a -= 360f; if ( a < -180f ) a += 360f; return a; }
+		var result = new List<Vector2>();
+		var spans = houses.Where( h => h.RoomBoxes.Count > 0 )
+			.Select( h => (A0: h.RoomBoxes.Min( b => Rel( b.x ) ), A1: h.RoomBoxes.Max( b => Rel( b.y ) ), R0: h.RoomBoxes.Min( b => b.z ), R1: h.RoomBoxes.Max( b => b.w )) )
+			.ToList();
+		foreach ( var row in spans.GroupBy( sp => (sp.R0 + sp.R1) * 0.5f < street.Center ) )
+		{
+			var ordered = row.OrderBy( sp => sp.A0 ).ToList();
+			float r = (row.Min( sp => sp.R0 ) + row.Max( sp => sp.R1 )) * 0.5f;
+			float minGap = 300f / r * 180f / MathF.PI;      // well over a party wall's thickness, under an alley's width
+			float reach = ordered[0].A1;
+			for ( int i = 1; i < ordered.Count; i++ )
+			{
+				if ( ordered[i].A0 - reach > minGap )
+				{
+					float a = ((reach + ordered[i].A0) * 0.5f + mid).DegreeToRadian();
+					result.Add( new Vector2( MathF.Cos( a ), MathF.Sin( a ) ) * r );
+				}
+				reach = MathF.Max( reach, ordered[i].A1 );
+			}
+		}
+		return result;
 	}
 
 	/// <summary>A wrecked house (setup_station.py's "ruin" state, slums and warzone): nobody ordinary lives there.</summary>

@@ -65,7 +65,7 @@ public class Wanted : Component
 		var ship = victim.GetComponent<Ship>();
 		var npc = victim.GetComponent<NpcCharacter>();
 		if ( ship.IsValid() && (ship == pilot?.HomeShip || ship.IsStatic) ) return false;
-		if ( npc.IsValid() && (npc.IsHostile || npc.IsAggressive) ) return false;    // gang members (and a homeless with a bat out) are fair game
+		if ( npc.IsValid() && (npc.IsHostile || npc.IsAggressive || npc.IsCrewFighting) ) return false;    // gang members (and a homeless or alley gang already fighting) are fair game
 
 		bool police = ship.IsValid() && ship.GetComponent<PatrolJob>( true ) is not null;
 		if ( !police )
