@@ -10,16 +10,20 @@ namespace SpaceBox;
 /// Crimes (reported by the host when the player's damage lands, see <see cref="ReportDamage"/>), and the level each
 /// one raises you to:
 ///  - killing a civilian on foot inside <see cref="PoliceStation.PoliceRange"/> of a station: 1 star;
-///  - killing a police officer on foot, anywhere: 2 stars;
-///  - damaging a ship flown by a non-police NPC inside police range: 1 star; damaging a police ship, anywhere: 2 stars.
+///  - killing a police officer on foot, anywhere: 2 stars; at 2 stars, <see cref="CopKillsForThree"/> more: 3 stars;
+///  - damaging a ship flown by a non-police NPC inside police range: 1 star; damaging a police ship, anywhere: 2 stars;
+///  - destroying any ship: 3 stars at once.
 /// Homeless and gang members (house gangs and alley crews) are fair game: hurting or killing them is never a crime.
 /// A crime never lowers the level (a civilian killed at 2 stars leaves you at 2), and for now nothing goes past
-/// <see cref="CapStars"/>. Every crime restarts the <see cref="Duration"/> timer. While wanted, police in range chase
-/// and shoot you (<see cref="PatrolJob"/>, <see cref="PoliceBrain"/>).
+/// <see cref="CapStars"/>.
 ///
-/// It clears when the timer runs out, or when your home ship is destroyed and you start over in a new one
-/// (<see cref="PlayerPilot.Die"/>) - only then have you lost the ship and its loot. Being knocked out aboard an NPC
-/// ship doesn't clear it. Paying the fine comes later.
+/// The timer (<see cref="DurationFor"/>: 45 s at 1 star, 90 s at 2, 5 min at 3) restarts with every crime, even one
+/// that doesn't raise the level, and whenever a police officer on foot can see you (<see cref="Spotted"/>). While
+/// wanted, police chase and shoot you (<see cref="PatrolJob"/>, PoliceBrain.cs); at 2 stars and up, extra officers
+/// come for you on a station (<see cref="CivilianSpawner"/>).
+///
+/// It clears when the timer runs out, or when you die (<see cref="PlayerPilot.Die"/> and knock-outs). Paying the fine
+/// comes later.
 /// </summary>
 [Title( "Wanted" ), Category( "SpaceBox/NPC" ), Icon( "gavel" )]
 public class Wanted : Component
@@ -27,14 +31,31 @@ public class Wanted : Component
 	/// <summary>Stars the HUD draws (lit up to <see cref="Stars"/>).</summary>
 	public const int MaxStars = 5;
 
-	/// <summary>The highest level any crime reaches right now (police killers are 2 stars; more comes later).</summary>
-	public const int CapStars = 2;
+	/// <summary>The highest level any crime reaches right now (more comes later).</summary>
+	public const int CapStars = 3;
 
-	/// <summary>Seconds a crime keeps you wanted.</summary>
-	[Property] public float Duration { get; set; } = 180f;
+	/// <summary>Police killed while at 2 stars that make it 3.</summary>
+	public const int CopKillsForThree = 3;
+
+	/// <summary>Seconds each level lasts from the last crime or sighting.</summary>
+	[Property, Group( "Timers" )] public float OneStarTime { get; set; } = 45f;
+	[Property, Group( "Timers" )] public float TwoStarTime { get; set; } = 90f;
+	[Property, Group( "Timers" )] public float ThreeStarTime { get; set; } = 300f;
+
+	/// <summary>Seconds the timer runs at <paramref name="stars"/>.</summary>
+	public float DurationFor( int stars ) => stars switch { <= 0 => 0f, 1 => OneStarTime, 2 => TwoStarTime, _ => ThreeStarTime };
+
+	/// <summary>Seconds the current level lasts.</summary>
+	public float Duration => DurationFor( Stars );
 
 	/// <summary>Wanted level, 0 (clean) to <see cref="MaxStars"/>. Settable for tests.</summary>
 	[Sync] public int Stars { get; set; }
+
+	/// <summary>Police killed since reaching 2 stars (<see cref="CopKillsForThree"/> of them make it 3).</summary>
+	public int CopKillsAtTwo { get; private set; }
+
+	/// <summary>Seconds since the level last went to 0 (or since the start). The spawner sends extra police home on it.</summary>
+	public RealTimeSince SinceClean { get; private set; }
 
 	public bool IsWanted => Stars > 0;
 
@@ -54,29 +75,47 @@ public class Wanted : Component
 		if ( IsProxy || Stars <= 0 ) return;
 		WantedFor = MathF.Max( 0f, WantedFor - Time.Delta );
 		if ( WantedFor > 0f ) return;
-		Stars = 0;
+		Clear();
 		if ( Pilot == PlayerPilot.Local ) Toast.Show( "No longer wanted" );
 	}
 
-	/// <summary>Clean slate (home ship destroyed).</summary>
+	/// <summary>Clean slate (timer ran out, or the player died).</summary>
 	public void Clear()
 	{
+		if ( Stars > 0 ) SinceClean = 0f;
 		WantedFor = 0f;
 		Stars = 0;
+		CopKillsAtTwo = 0;
+	}
+
+	/// <summary>A police officer on foot can see the player: the timer starts over (the level stays).</summary>
+	public void Spotted()
+	{
+		if ( Stars > 0 ) WantedFor = Duration;
 	}
 
 	/// <summary>
 	/// Raise the wanted level to at least <paramref name="stars"/> (never lowers it, never past <see cref="CapStars"/>)
-	/// and restart the timer.
+	/// and restart the timer for the (new) level.
 	/// </summary>
-	public void Raise( int stars )
+	public void Raise( int stars, string why = null )
 	{
 		int was = Stars;
 		Stars = Math.Clamp( Math.Max( Stars, stars ), 0, CapStars );
+		if ( Stars != was ) CopKillsAtTwo = 0;
 		WantedFor = Duration;
 		Crimes++;
 		if ( Stars > was && Pilot == PlayerPilot.Local )
-			Toast.Warn( Stars >= 2 ? $"WANTED {Stars} STARS - you attacked the police" : "WANTED - the police saw that" );
+			Toast.Warn( $"WANTED {new string( '*', Stars )} - {why ?? "the police saw that"}" );
+	}
+
+	/// <summary>A police officer was killed: 2 stars, and at 2 stars every <see cref="CopKillsForThree"/>th makes it 3.</summary>
+	void CopKilled()
+	{
+		if ( Stars == 2 && ++CopKillsAtTwo >= CopKillsForThree ) { Raise( 3, "cop killer" ); return; }
+		int kills = CopKillsAtTwo;
+		Raise( 2, "you killed a police officer" );
+		if ( Stars == 2 ) CopKillsAtTwo = kills;   // Raise resets it only when the level changes; keep the count
 	}
 
 	/// <summary>
@@ -97,10 +136,11 @@ public class Wanted : Component
 			return InPoliceRange( victim ) ? 1 : 0;                          // civilians (and anyone else) near a station
 		}
 
-		// Ships: damaging one is enough.
+		// Ships: destroying any of them is 3 stars; damaging an NPC's is enough for less.
 		if ( victim.GetComponent<Ship>() is Ship ship )
 		{
 			if ( ship == Pilot?.HomeShip || ship.IsStatic ) return 0;
+			if ( killed ) return 3;
 			if ( ship.GetComponent<PatrolJob>( true ) is not null ) return 2;
 			if ( ship.GetComponent<AIPilot>( true ) is null ) return 0;          // only NPC ships (flown, boarded or derelict)
 			return InPoliceRange( victim ) ? 1 : 0;
@@ -122,7 +162,8 @@ public class Wanted : Component
 	{
 		int stars = StarsFor( victim, killed );
 		if ( stars <= 0 ) return false;
-		Raise( stars );
+		if ( killed && victim.GetComponent<NpcCharacter>() is NpcCharacter { IsPolice: true } ) CopKilled();
+		else Raise( stars, stars >= 3 ? "you destroyed a ship" : stars == 2 ? "you attacked the police" : null );
 		return true;
 	}
 

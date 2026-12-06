@@ -232,4 +232,43 @@ public class StationHouse : Component
 
 	/// <summary>Every house in a station (or any ship).</summary>
 	public static IEnumerable<StationHouse> In( Ship ship ) => ship.IsValid() ? ship.GetComponentsInChildren<StationHouse>( true ) : Enumerable.Empty<StationHouse>();
+
+	/// <summary>Is the ship-local point inside one of this house's rooms (<see cref="RoomBoxes"/>; the rough
+	/// <see cref="Contains"/> box for a house without them)?</summary>
+	public bool InRooms( Vector2 p )
+	{
+		if ( RoomBoxes.Count == 0 ) return Contains( p );
+		float r = p.Length;
+		float a = MathF.Atan2( p.y, p.x ).RadianToDegree();
+		foreach ( var b in RoomBoxes )
+		{
+			if ( r < b.z || r > b.w ) continue;
+			float from = Wrap( a - b.x ), span = Wrap( b.y - b.x );
+			if ( from <= span ) return true;
+		}
+		return false;
+		static float Wrap( float deg ) { deg %= 360f; return deg < 0f ? deg + 360f : deg; }
+	}
+
+	static readonly Dictionary<Ship, (List<StationHouse> Houses, RealTimeSince Age)> _byShip = new();
+
+	/// <summary>The house a ship-local point in <paramref name="ship"/> is inside, or null (on the street, in an alley,
+	/// or not a station). Police can't see or track players in a house (PoliceBrain.cs).</summary>
+	public static StationHouse At( Ship ship, Vector2 p )
+	{
+		if ( !ship.IsValid() ) return null;
+		if ( !_byShip.TryGetValue( ship, out var e ) || e.Age > 30f )
+		{
+			foreach ( var dead in _byShip.Keys.Where( s => !s.IsValid() ).ToList() ) _byShip.Remove( dead );
+			e = (In( ship ).ToList(), 0f);
+			_byShip[ship] = e;
+		}
+		foreach ( var h in e.Houses )
+			if ( h.IsValid() && h.InRooms( p ) ) return h;
+		return null;
+	}
+
+	/// <summary>Is <paramref name="c"/> on foot inside a house (hidden from the police)?</summary>
+	public static bool IsIndoors( CharacterBase c ) =>
+		c.IsValid() && !c.IsEva && c.Ship.IsValid() && At( c.Ship, new Vector2( c.LocalPosition.x, c.LocalPosition.y ) ) is not null;
 }

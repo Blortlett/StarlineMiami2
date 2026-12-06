@@ -514,8 +514,8 @@ public partial class Ship : Component
 		if ( IsDead || amount <= 0f ) return;
 		if ( !DamageCheck.Allow( attacker, GameObject, amount ) ) return;
 		Damaged?.Invoke( this, amount, attacker );
-		Wanted.ReportDamage( GameObject, attacker );
 		TakeDamage( amount );
+		Wanted.ReportDamage( GameObject, attacker, killed: IsDead );   // destroying a ship is 3 stars
 	}
 
 	/// <summary>Shields soak first, armor reduces what gets through to the hull. Host only - use <see cref="ApplyDamage"/>.</summary>

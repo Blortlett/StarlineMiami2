@@ -12,7 +12,10 @@ namespace SpaceBox;
 ///  - in <see cref="GangHalls"/>, each cross alley gets its own gang of <see cref="CrewMin"/>-<see cref="CrewMax"/>
 ///    (<see cref="AlleyCrew"/>): one with a pistol, the rest with bats. The alleys are the gaps in the house rows;
 ///  - in <see cref="PoliceHalls"/>, police on foot (PoliceBrain.cs): one officer per block stretch of the road (hall end to
-///    alley, alley to alley, alley to hall end) and a pair walking the whole hall.
+///    alley, alley to alley, alley to hall end) and a pair walking the whole hall;
+///  - police reinforcements: while a player on foot in any hall is wanted at <see cref="ReinforceStars"/>+, an officer
+///    already after them arrives in that hall every <see cref="ReinforceInterval"/>, out of view (they leave
+///    <see cref="ReinforceDespawn"/> after the player is clean again).
 /// The halls' roads aren't stored anywhere, so they're worked out from the houses' front doors (<see cref="StationHouse"/>
 /// tags from Tools/setup_station.py). The dead are replaced after <see cref="RefillDelay"/>, out of sight of players.
 /// A station with a <see cref="SectionStreamer"/> only has people in a hall while a player is near it
@@ -67,6 +70,31 @@ public class CivilianSpawner : Component
 
 	/// <summary>Replacements only appear at least this far from every player.</summary>
 	[Property] public float RefillMinDistance { get; set; } = 2500f;
+
+	// ── Police reinforcements: while a player on foot in a hall has ReinforceStars or more, an extra officer arrives in
+	// that hall every ReinforceInterval, out of every player's view, already after them. They go ReinforceDespawn after the
+	// player's wanted level clears (timer or death).
+
+	[Property, Group( "Police Reinforcements" )] public int ReinforceStars { get; set; } = 2;
+	[Property, Group( "Police Reinforcements" )] public float ReinforceInterval { get; set; } = 12f;
+	[Property, Group( "Police Reinforcements" )] public float ReinforceDespawn { get; set; } = 60f;
+	/// <summary>Most reinforcements alive at once per wanted player.</summary>
+	[Property, Group( "Police Reinforcements" )] public int ReinforceMax { get; set; } = 8;
+	/// <summary>Reinforcements appear at least this far from every player (out of view).</summary>
+	[Property, Group( "Police Reinforcements" )] public float ReinforceMinDistance { get; set; } = 2200f;
+
+	class Backup
+	{
+		public readonly List<NpcCharacter> Cops = new();
+		public TimeSince SinceSpawn;
+	}
+
+	readonly Dictionary<PlayerPilot, Backup> _backup = new();
+	TimeUntil _nextReinforce;
+
+	/// <summary>Reinforcements alive for a player (for tests).</summary>
+	public static IReadOnlyList<NpcCharacter> ReinforcementsFor( PlayerPilot p ) =>
+		_active.IsValid() && p.IsValid() && _active._backup.TryGetValue( p, out var b ) ? b.Cops.Where( c => c.IsValid() ).ToList() : new List<NpcCharacter>();
 
 	static CivilianSpawner _active;
 
@@ -137,6 +165,7 @@ public class CivilianSpawner : Component
 			var (slot, angle) = _toSpawn.Dequeue();
 			if ( _slots.Contains( slot ) && slot.Interior.IsValid() ) Spawn( slot, angle );
 		}
+		if ( _nextReinforce <= 0f ) { _nextReinforce = 0.5f; Reinforce(); }
 		if ( _nextCheck > 0f ) return;
 		_nextCheck = 2f;
 
@@ -369,6 +398,84 @@ public class CivilianSpawner : Component
 			if ( AnyPlayerWithin( world, RefillMinDistance ) ) continue;
 			Spawn( s, s.Role == NpcCharacter.CivRole.Walker || s.Police ? s.Street.AngleOf( spot ) : float.NaN );
 		}
+	}
+
+	// ───────────────────────────── Police reinforcements ─────────────────────────────
+
+	void Reinforce()
+	{
+		foreach ( var dead in _backup.Keys.Where( p => !p.IsValid() ).ToList() )
+		{
+			foreach ( var c in _backup[dead].Cops ) if ( c.IsValid() ) c.GameObject.Destroy();
+			_backup.Remove( dead );
+		}
+
+		foreach ( var pilot in Scene.GetAllComponents<PlayerPilot>() )
+		{
+			var wanted = pilot.GetComponent<Wanted>();
+			if ( wanted is null ) continue;
+			_backup.TryGetValue( pilot, out var b );
+			b?.Cops.RemoveAll( c => !c.IsValid() );
+
+			if ( wanted.Stars < ReinforceStars )
+			{
+				// Clean for a minute: send them home.
+				if ( b is not null && !wanted.IsWanted && wanted.SinceClean > ReinforceDespawn )
+				{
+					foreach ( var c in b.Cops ) c.GameObject.Destroy();
+					_backup.Remove( pilot );
+				}
+				continue;
+			}
+
+			if ( b is null ) { b = new Backup { SinceSpawn = 0f }; _backup[pilot] = b; }
+			var ch = pilot.Character;
+			if ( b.SinceSpawn < ReinforceInterval || b.Cops.Count( c => !c.IsDead ) >= ReinforceMax ) continue;
+			if ( !ch.IsValid() || ch.IsEva || !ch.IsOnFoot || ch.Health <= 0f ) continue;
+			if ( HallOf( ch ) is not HallInfo hall ) continue;   // not in a station's housing hall
+			if ( SpawnReinforcement( hall, ch ) is NpcCharacter cop ) { b.Cops.Add( cop ); b.SinceSpawn = 0f; }
+		}
+	}
+
+	/// <summary>The housing hall (district) a player on foot is in: the hall of the house they're in, else the hall whose
+	/// road they're on or beside (alleys reach back from it). Null elsewhere on the station, or off it.</summary>
+	HallInfo HallOf( PlayerCharacter ch )
+	{
+		var p = new Vector2( ch.LocalPosition.x, ch.LocalPosition.y );
+		var halls = _halls.Where( h => h.Interior.IsValid() && h.Interior.Ship == ch.Ship ).ToList();
+		if ( halls.Count == 0 ) return null;
+		if ( StationHouse.At( ch.Ship, p ) is StationHouse house ) return halls.FirstOrDefault( h => h.Name == house.Hall );
+		return halls.Where( h => { float a = h.Street.AngleOf( p ); return a >= h.Street.Lo - 0.05f && a <= h.Street.Hi + 0.05f && MathF.Abs( p.Length - h.Street.Center ) < h.Street.HalfWidth + 1500f; } )
+			.OrderBy( h => MathF.Abs( p.Length - h.Street.Center ) ).FirstOrDefault();
+	}
+
+	/// <summary>One officer on <paramref name="hall"/>'s road, as near <paramref name="target"/> along it as possible while
+	/// out of every player's view, already after them. Null if there's no such spot right now.</summary>
+	NpcCharacter SpawnReinforcement( HallInfo hall, PlayerCharacter target )
+	{
+		var street = hall.Street;
+		var ship = hall.Interior.Ship;
+		float targetAngle = street.AngleOf( new Vector2( target.LocalPosition.x, target.LocalPosition.y ) );
+		Vector2? best = null; float bestGap = float.MaxValue;
+		const int samples = 24;
+		for ( int i = 0; i < samples; i++ )
+		{
+			float a = street.Lo + (street.Hi - street.Lo) * (i + 0.5f) / samples;
+			var at = street.Point( a, street.Center + Random.Shared.Float( -100f, 100f ) );
+			if ( AnyPlayerWithin( ship.WorldTransform.PointToWorld( new Vector3( at.x, at.y, 0 ) ), ReinforceMinDistance ) ) continue;
+			float gap = MathF.Abs( a - targetAngle );
+			if ( gap < bestGap ) { bestGap = gap; best = at; }
+		}
+		if ( best is not Vector2 spot ) return null;
+
+		var cop = NpcCharacter.Spawn( hall.Interior, new Vector3( spot.x, spot.y, 0 ) );
+		var toward = new Vector2( target.LocalPosition.x, target.LocalPosition.y ) - spot;
+		cop.LocalRotation = Rotation.FromYaw( MathF.Atan2( toward.y, toward.x ).RadianToDegree() );
+		cop.MakePolice( street, street.Lo, street.Hi );
+		cop.GameObject.Name = "Police Officer (Backup)";
+		cop.PoliceReinforce( target );
+		Log.Info( $"CivilianSpawner: police backup in {hall.Name} for {target.GameObject.Name}" );
+		return cop;
 	}
 
 	/// <summary>

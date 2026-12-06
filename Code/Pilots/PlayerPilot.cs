@@ -552,6 +552,7 @@ public class PlayerPilot : ShipPilot
 		var ch = Character;
 
 		if ( Inventory is not null ) Inventory.IsOpen = false;
+		GetComponent<Wanted>()?.Clear();   // knocked out counts as dying: the wanted level goes
 		ch.MoveAboard( HomeShip );   // the host already moved our gear and healed us
 		ship.GetComponent<Boardable>()?.CaptainStandDown();
 		Toast.Warn( "Knocked out - your gear is in their hold" );
@@ -570,7 +571,7 @@ public class PlayerPilot : ShipPilot
 	/// (<see cref="CargoLoss"/>). You respawn with the starter kit after <see cref="RespawnDelay"/>: aboard your home ship
 	/// if you still have one, otherwise at the starter station (or, without one, in a fresh starter ship).
 	/// <paramref name="shipLost"/> (the home ship was destroyed): the ship is gone for good, its fitted modules scatter
-	/// with your cargo, and <see cref="Wanted"/> clears - that's the clean slate. Killed on foot (aboard, at a station, on
+	/// with your cargo. Any death clears <see cref="Wanted"/>. Killed on foot (aboard, at a station, on
 	/// a spacewalk), the ship survives and waits for you.
 	/// Later: ship insurance to buy the lost ship back.
 	/// </summary>
@@ -585,6 +586,7 @@ public class PlayerPilot : ShipPilot
 		// The host already emptied our pockets (and the lost ship's modules, fuel and hold) when it killed us:
 		// PlayerInventory.HostCharacterKilled / HostShipLost. Here we only play the death out.
 
+		GetComponent<Wanted>()?.Clear();   // any death wipes the wanted level
 		if ( Ship.IsValid() ) Release();
 		ch?.GameObject.Destroy();
 		Character = null;
@@ -592,8 +594,6 @@ public class PlayerPilot : ShipPilot
 
 		if ( shipLost )
 		{
-			// Losing the home ship (and the loot) is what wipes the slate: you start over clean. A knock-out doesn't.
-			GetComponent<Wanted>()?.Clear();
 			if ( ship.IsValid() && !ship.IsDead ) Effects.Explosion( Scene, ship.WorldPosition, ship.Radius * 2.5f );
 			ship?.GameObject.Destroy();
 			HomeShip = null;
