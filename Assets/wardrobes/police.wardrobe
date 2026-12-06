@@ -1,0 +1,74 @@
+{
+ "SkinToneMin": 0,
+ "SkinToneMax": 1,
+ "Slots": [
+  {
+   "Name": "Body",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/body/human01.clothing",
+    "models/citizen_clothes/body/human02.clothing",
+    "models/citizen_clothes/body/human03.clothing",
+    "models/citizen_clothes/body/human04.clothing",
+    "models/citizen_clothes/body/human05.clothing",
+    "models/citizen_clothes/body/human06.clothing",
+    "models/citizen_clothes/body/human07.clothing",
+    "models/citizen_clothes/body/human08.clothing",
+    "models/citizen_clothes/body/human09.clothing",
+    "models/citizen_clothes/body/human10.clothing",
+    "models/citizen_clothes/body/human11.clothing"
+   ]
+  },
+  {
+   "Name": "Hair",
+   "Chance": 0.5,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hair/hair_shortscruffy/hair_shortscruffy_brown.clothing",
+    "models/citizen_clothes/hair/hair_slickedback/hair_slickedback.clothing"
+   ]
+  },
+  {
+   "Name": "Hat",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hat/Police_Hat/police_hat.clothing"
+   ]
+  },
+  {
+   "Name": "Top",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/shirt/Flannel_Shirt/Variations/Blue_Shirt/blue_shirt.clothing"
+   ]
+  },
+  {
+   "Name": "Vest",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/vest/Tactical_Vest/Models/tactical_vest.clothing"
+   ]
+  },
+  {
+   "Name": "Legs",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/trousers/SmartTrousers/trousers.smart.clothing",
+    "models/citizen_clothes/trousers/Jeans/jeans_black.clothing"
+   ]
+  },
+  {
+   "Name": "Shoes",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/shoes/Boots/black_boots.clothing"
+   ]
+  }
+ ]
+}

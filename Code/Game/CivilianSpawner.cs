@@ -10,7 +10,9 @@ namespace SpaceBox;
 ///  - in <see cref="HomelessHalls"/> (the slums), every wrecked house ("ruin") gets <see cref="HomelessMin"/>-<see cref="HomelessMax"/>
 ///    homeless people (<see cref="NpcCharacter.CivRole.Homeless"/>). Nobody else ever lives in a ruin, in any hall;
 ///  - in <see cref="GangHalls"/>, each cross alley gets its own gang of <see cref="CrewMin"/>-<see cref="CrewMax"/>
-///    (<see cref="AlleyCrew"/>): one with a pistol, the rest with bats. The alleys are the gaps in the house rows.
+///    (<see cref="AlleyCrew"/>): one with a pistol, the rest with bats. The alleys are the gaps in the house rows;
+///  - in <see cref="PoliceHalls"/>, police on foot (PoliceBrain.cs): one officer per block stretch of the road (hall end to
+///    alley, alley to alley, alley to hall end) and a pair walking the whole hall.
 /// The halls' roads aren't stored anywhere, so they're worked out from the houses' front doors (<see cref="StationHouse"/>
 /// tags from Tools/setup_station.py). The dead are replaced after <see cref="RefillDelay"/>, out of sight of players.
 /// A station with a <see cref="SectionStreamer"/> only has people in a hall while a player is near it
@@ -47,6 +49,9 @@ public class CivilianSpawner : Component
 	[Property] public int CrewMin { get; set; } = 4;
 	[Property] public int CrewMax { get; set; } = 5;
 
+	/// <summary>Halls with police on foot: an officer per block stretch of road, and a pair walking the whole hall.</summary>
+	[Property] public List<string> PoliceHalls { get; set; } = new() { "Ring SE" };
+
 	/// <summary>Of the street people, the share standing outside a house rather than walking.</summary>
 	[Property, Range( 0f, 1f )] public float LoiterShare { get; set; } = 0.4f;
 
@@ -78,6 +83,9 @@ public class CivilianSpawner : Component
 		public AlleyCrew Crew;           // alley gang member: its gang, spot and weapon
 		public Vector2 Spot;
 		public ItemDefinition Weapon;
+		public bool Police;              // police officer: its beat (angles relative to the road's Mid) and, for the pair, the other's slot
+		public float BeatLo, BeatHi;
+		public Slot Pair;
 	}
 
 	readonly List<Slot> _slots = new();
@@ -228,6 +236,23 @@ public class CivilianSpawner : Component
 			}
 		}
 
+		// Police: one officer per block stretch (between the alleys), and a pair along the whole hall.
+		if ( PoliceHalls.Contains( hall.Name ) )
+		{
+			var cuts = new List<float>();
+			foreach ( var a in AlleysOf( houses, street ).Select( street.AngleOf ).OrderBy( a => a ) )
+				if ( cuts.Count == 0 || a - cuts[^1] > 0.01f ) cuts.Add( a );      // the rows' alleys line up across the road
+			if ( cuts.Count == 0 ) cuts.AddRange( new[] { street.Lo + (street.Hi - street.Lo) / 3f, street.Lo + 2f * (street.Hi - street.Lo) / 3f } );
+			var edges = new List<float> { street.Lo };
+			edges.AddRange( cuts );
+			edges.Add( street.Hi );
+			for ( int i = 0; i + 1 < edges.Count; i++ ) { AddPolice( hall.Name, street, interior, edges[i], edges[i + 1], null ); people++; }
+			var lead = AddPolice( hall.Name, street, interior, street.Lo, street.Hi, null );
+			var second = AddPolice( hall.Name, street, interior, street.Lo, street.Hi, lead );
+			lead.Pair = second;
+			people += 2;
+		}
+
 		// On the street: evenly spaced along it (with a little jitter), loiterers at the nearest house.
 		int loiter = (int)MathF.Round( StreetPerHall * LoiterShare );
 		var fronts = houses.Where( h => FrontDoor( h ) is not null ).ToList();
@@ -256,8 +281,30 @@ public class CivilianSpawner : Component
 		_toSpawn.Enqueue( (slot, angle) );
 	}
 
+	Slot AddPolice( string hall, CivStreet street, ShipInterior interior, float lo, float hi, Slot pair )
+	{
+		var slot = new Slot { Hall = hall, Role = NpcCharacter.CivRole.None, Street = street, Interior = interior, Police = true, BeatLo = lo, BeatHi = hi, Pair = pair };
+		_slots.Add( slot );
+		_toSpawn.Enqueue( (slot, float.NaN) );
+		return slot;
+	}
+
 	void Spawn( Slot s, float angle = float.NaN )
 	{
+		if ( s.Police )
+		{
+			// The pair's second joins its partner if that one's about; otherwise anywhere on the beat.
+			var partner = s.Pair?.Npc is NpcCharacter n && n.IsValid() && !n.IsDead ? n : null;
+			var at = partner is not null
+				? new Vector2( partner.LocalPosition.x, partner.LocalPosition.y ) + new Vector2( Random.Shared.Float( -60f, 60f ), Random.Shared.Float( -60f, 60f ) )
+				: s.Street.Point( float.IsNaN( angle ) ? Random.Shared.Float( s.BeatLo, s.BeatHi ) : angle, s.Street.Center + Random.Shared.Float( -150f, 150f ) );
+			var cop = NpcCharacter.Spawn( s.Interior, new Vector3( at.x, at.y, 0 ) );
+			cop.LocalRotation = Rotation.FromYaw( Random.Shared.Float( 0f, 360f ) );
+			cop.MakePolice( s.Street, s.BeatLo, s.BeatHi, partner );
+			s.Npc = cop;
+			s.Gone = false;
+			return;
+		}
 		if ( s.Crew is not null )
 		{
 			s.Crew.Members.RemoveAll( m => !m.IsValid() || m.IsDead );
@@ -313,12 +360,14 @@ public class CivilianSpawner : Component
 			if ( s.Role == NpcCharacter.CivRole.Home && (!s.House.IsValid() || s.House.Occupied || HouseLocks.Of( Scene )?.IsOwned( s.House ) == true) ) continue;   // a gang's in, or a player lives there now
 
 			// Somewhere nobody's watching.
-			var spot = s.Crew is not null ? s.Spot : s.Role == NpcCharacter.CivRole.Walker
+			var spot = s.Crew is not null ? s.Spot
+				: s.Police ? s.Street.Point( Random.Shared.Float( s.BeatLo, s.BeatHi ), s.Street.Center )
+				: s.Role == NpcCharacter.CivRole.Walker
 				? s.Street.Point( Random.Shared.Float( s.Street.Lo, s.Street.Hi ), s.Street.Center )
 				: s.House.Center2;
 			var world = s.Interior.Ship.WorldTransform.PointToWorld( new Vector3( spot.x, spot.y, 0 ) );
 			if ( AnyPlayerWithin( world, RefillMinDistance ) ) continue;
-			Spawn( s, s.Role == NpcCharacter.CivRole.Walker ? s.Street.AngleOf( spot ) : float.NaN );
+			Spawn( s, s.Role == NpcCharacter.CivRole.Walker || s.Police ? s.Street.AngleOf( spot ) : float.NaN );
 		}
 	}
 

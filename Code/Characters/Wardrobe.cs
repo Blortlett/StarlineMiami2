@@ -77,6 +77,8 @@ public static class Outfits
 	public const string Warzone = "wardrobes/civ_warzone.wardrobe";
 	public const string Worker = "wardrobes/civ_worker.wardrobe";
 	public const string Gang = "wardrobes/gang.wardrobe";
+	/// <summary>Station police on foot: police hat, blue shirt, black tactical vest.</summary>
+	public const string Police = "wardrobes/police.wardrobe";
 	public const string Spacer = "wardrobes/spacer.wardrobe";
 	public const string Trader = "wardrobes/staff_trader.wardrobe";
 	public const string Broker = "wardrobes/staff_broker.wardrobe";
