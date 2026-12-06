@@ -59,7 +59,7 @@ me.LocalPosition = new Vector3( spot.x, spot.y, me.LocalPosition.z );
 await GameTask.DelayRealtimeSeconds( 1f );
 lines.Add( $"clean, {(spot - lp).Length:0} from {lead.GameObject.Name}: chasing {cops.Count( c => c.IsPoliceChasing )}" );
 if ( cops.Any( c => c.IsPoliceChasing ) ) fails.Add( "chased a clean player up close" );
-wanted.WantedFor = 120f;
+wanted.Stars = 1; wanted.WantedFor = 120f;
 float hurt = 0f;
 for ( int i = 0; i < 20; i++ )
 {

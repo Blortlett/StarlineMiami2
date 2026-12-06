@@ -3,15 +3,19 @@ using System;
 namespace SpaceBox;
 
 /// <summary>
-/// The player's standing with the police: a single Wanted flag with a timer. Lives on the <see cref="PlayerPilot"/>'s
-/// object (added by it on start).
+/// The player's standing with the police: a wanted level in stars (0 = clean, up to <see cref="MaxStars"/>) with a
+/// timer. Lives on the <see cref="PlayerPilot"/>'s object (added by it on start). Shown as stars in the top right of
+/// the HUD.
 ///
-/// Crimes (reported by the host when the player's damage lands, see <see cref="ReportDamage"/>):
-///  - damaging a ship flown by a non-police NPC, or an <see cref="NpcCharacter"/>, inside <see cref="PoliceStation.PoliceRange"/>
-///    of a station (out of range nobody sees it);
-///  - damaging police, anywhere.
-/// Each crime (re)starts the <see cref="Duration"/> timer. While Wanted, police in range chase and shoot you
-/// (<see cref="PatrolJob"/>).
+/// Crimes (reported by the host when the player's damage lands, see <see cref="ReportDamage"/>), and the level each
+/// one raises you to:
+///  - killing a civilian on foot inside <see cref="PoliceStation.PoliceRange"/> of a station: 1 star;
+///  - killing a police officer on foot, anywhere: 2 stars;
+///  - damaging a ship flown by a non-police NPC inside police range: 1 star; damaging a police ship, anywhere: 2 stars.
+/// Homeless and gang members (house gangs and alley crews) are fair game: hurting or killing them is never a crime.
+/// A crime never lowers the level (a civilian killed at 2 stars leaves you at 2), and for now nothing goes past
+/// <see cref="CapStars"/>. Every crime restarts the <see cref="Duration"/> timer. While wanted, police in range chase
+/// and shoot you (<see cref="PatrolJob"/>, <see cref="PoliceBrain"/>).
 ///
 /// It clears when the timer runs out, or when your home ship is destroyed and you start over in a new one
 /// (<see cref="PlayerPilot.Die"/>) - only then have you lost the ship and its loot. Being knocked out aboard an NPC
@@ -20,12 +24,21 @@ namespace SpaceBox;
 [Title( "Wanted" ), Category( "SpaceBox/NPC" ), Icon( "gavel" )]
 public class Wanted : Component
 {
-	/// <summary>Seconds a crime keeps you Wanted.</summary>
+	/// <summary>Stars the HUD draws (lit up to <see cref="Stars"/>).</summary>
+	public const int MaxStars = 5;
+
+	/// <summary>The highest level any crime reaches right now (police killers are 2 stars; more comes later).</summary>
+	public const int CapStars = 2;
+
+	/// <summary>Seconds a crime keeps you wanted.</summary>
 	[Property] public float Duration { get; set; } = 180f;
 
-	[Sync] public bool IsWanted { get; private set; }
+	/// <summary>Wanted level, 0 (clean) to <see cref="MaxStars"/>. Settable for tests.</summary>
+	[Sync] public int Stars { get; set; }
 
-	/// <summary>Seconds of Wanted left (0 when clean). Settable for tests and, later, fines.</summary>
+	public bool IsWanted => Stars > 0;
+
+	/// <summary>Seconds of wanted left (0 when clean). Settable for tests and, later, fines.</summary>
 	[Sync] public float WantedFor { get; set; }
 
 	/// <summary>Crimes reported since the start (for tests).</summary>
@@ -38,52 +51,78 @@ public class Wanted : Component
 
 	protected override void OnUpdate()
 	{
-		if ( IsProxy ) return;
-		if ( WantedFor > 0f ) WantedFor = MathF.Max( 0f, WantedFor - Time.Delta );
-		bool now = WantedFor > 0f;
-		if ( IsWanted && !now && Pilot == PlayerPilot.Local ) Toast.Show( "No longer wanted" );
-		IsWanted = now;
+		if ( IsProxy || Stars <= 0 ) return;
+		WantedFor = MathF.Max( 0f, WantedFor - Time.Delta );
+		if ( WantedFor > 0f ) return;
+		Stars = 0;
+		if ( Pilot == PlayerPilot.Local ) Toast.Show( "No longer wanted" );
 	}
 
 	/// <summary>Clean slate (home ship destroyed).</summary>
 	public void Clear()
 	{
 		WantedFor = 0f;
-		IsWanted = false;
+		Stars = 0;
 	}
 
 	/// <summary>
-	/// The player's damage landed on <paramref name="victim"/> (a ship or a character). Decides whether that's a crime
-	/// the police saw and, if so, makes you Wanted for <see cref="Duration"/>. Host side; one method so it can become a
-	/// host RPC. Returns true if it was a crime.
+	/// Raise the wanted level to at least <paramref name="stars"/> (never lowers it, never past <see cref="CapStars"/>)
+	/// and restart the timer.
 	/// </summary>
-	public bool ReportCrime( GameObject victim )
+	public void Raise( int stars )
 	{
-		if ( !victim.IsValid() ) return false;
-		var pilot = Pilot;
+		int was = Stars;
+		Stars = Math.Clamp( Math.Max( Stars, stars ), 0, CapStars );
+		WantedFor = Duration;
+		Crimes++;
+		if ( Stars > was && Pilot == PlayerPilot.Local )
+			Toast.Warn( Stars >= 2 ? $"WANTED {Stars} STARS - you attacked the police" : "WANTED - the police saw that" );
+	}
 
-		var ship = victim.GetComponent<Ship>();
-		var npc = victim.GetComponent<NpcCharacter>();
-		if ( ship.IsValid() && (ship == pilot?.HomeShip || ship.IsStatic) ) return false;
-		if ( npc.IsValid() && (npc.IsHostile || npc.IsAggressive || npc.IsCrewFighting) ) return false;    // gang members (and a homeless or alley gang already fighting) are fair game
+	/// <summary>
+	/// The player's damage landed on <paramref name="victim"/> (a ship or a character); <paramref name="killed"/> if it
+	/// was the killing blow. Decides whether that's a crime and how many stars it's worth (0 = not a crime). Pure rule,
+	/// no side effects.
+	/// </summary>
+	public int StarsFor( GameObject victim, bool killed )
+	{
+		if ( !victim.IsValid() ) return 0;
 
-		bool police = ship.IsValid() && ship.GetComponent<PatrolJob>( true ) is not null;
-		if ( !police )
+		// On foot: only killings count, and only of civilians and police.
+		if ( victim.GetComponent<NpcCharacter>() is NpcCharacter npc )
 		{
-			// Only NPCs count: a ship with an AI pilot (still flown, boarded or derelict), or an NPC on foot.
-			bool npcVictim = npc.IsValid() || (ship.IsValid() && ship.GetComponent<AIPilot>( true ) is not null);
-			if ( !npcVictim ) return false;
-
-			var station = PoliceStation.Nearest( Scene, victim.WorldPosition );
-			if ( !station.IsValid() || !station.InRange( victim.WorldPosition ) ) return false;
+			if ( !killed ) return 0;
+			if ( npc.IsHomeless || npc.IsHostile || npc.IsCrew ) return 0;   // the homeless and gangs are fair game
+			if ( npc.IsPolice ) return 2;
+			return InPoliceRange( victim ) ? 1 : 0;                          // civilians (and anyone else) near a station
 		}
 
-		bool was = IsWanted;
-		WantedFor = Duration;
-		IsWanted = true;
-		Crimes++;
-		if ( !was && pilot == PlayerPilot.Local )
-			Toast.Warn( police ? "WANTED - you attacked the police" : "WANTED - the police saw that" );
+		// Ships: damaging one is enough.
+		if ( victim.GetComponent<Ship>() is Ship ship )
+		{
+			if ( ship == Pilot?.HomeShip || ship.IsStatic ) return 0;
+			if ( ship.GetComponent<PatrolJob>( true ) is not null ) return 2;
+			if ( ship.GetComponent<AIPilot>( true ) is null ) return 0;          // only NPC ships (flown, boarded or derelict)
+			return InPoliceRange( victim ) ? 1 : 0;
+		}
+		return 0;
+	}
+
+	bool InPoliceRange( GameObject victim )
+	{
+		var station = PoliceStation.Nearest( Scene, victim.WorldPosition );
+		return station.IsValid() && station.InRange( victim.WorldPosition );
+	}
+
+	/// <summary>
+	/// Host side: judge the player's damage on <paramref name="victim"/> and raise the wanted level if it was a crime.
+	/// One method so it can become a host RPC. Returns true if it was a crime.
+	/// </summary>
+	public bool ReportCrime( GameObject victim, bool killed = false )
+	{
+		int stars = StarsFor( victim, killed );
+		if ( stars <= 0 ) return false;
+		Raise( stars );
 		return true;
 	}
 
@@ -91,12 +130,12 @@ public class Wanted : Component
 	/// Called wherever damage lands (<see cref="Ship.ApplyDamage"/>, <see cref="CharacterBase.ApplyDamage"/>): if a player
 	/// did it, let their <see cref="Wanted"/> judge it.
 	/// </summary>
-	public static void ReportDamage( GameObject victim, GameObject attacker )
+	public static void ReportDamage( GameObject victim, GameObject attacker, bool killed = false )
 	{
 		if ( !victim.IsValid() || !attacker.IsValid() || attacker == victim ) return;
 		var pilot = PlayerOf( attacker );
 		if ( !pilot.IsValid() ) return;
-		pilot.GetComponent<Wanted>()?.ReportCrime( victim );
+		pilot.GetComponent<Wanted>()?.ReportCrime( victim, killed );
 	}
 
 	/// <summary>The player behind an attacker: a player's character, the ship a player is flying, or a player's home ship.</summary>

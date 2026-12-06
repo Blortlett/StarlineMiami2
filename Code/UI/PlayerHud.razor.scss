@@ -64,7 +64,6 @@ PlayerHud {
 		label { position: relative; font-size: 11px; font-weight: 700; padding-left: 6px; text-shadow: 0 1px 2px black; }
 	}
 	.credits { font-weight: 700; color: #ffd54a; font-size: 15px; text-shadow: 0 1px 3px black; }
-	.wanted { font-weight: 800; color: #ff3b30; font-size: 16px; letter-spacing: 2px; text-shadow: 0 1px 3px black; }
 }
 
 .toasts {
@@ -363,6 +362,26 @@ ItemIcon {
 	color: rgba(255, 255, 255, 0.35);
 	.qb-empty-icon { font-size: 44px; }
 }
+
+/* ── Wanted stars (top right, above the quest tracker). Unlit stars are dim outlines of the five. */
+.wanted-stars {
+	position: absolute;
+	right: 24px; top: 18px;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 0px;
+	.stars { flex-direction: row; gap: 2px; }
+	.star {
+		font-family: "Material Icons";
+		font-size: 34px;
+		color: rgba(255, 255, 255, 0.18);
+		text-shadow: 0 1px 4px black;
+		&.lit { color: #ffd54a; }
+	}
+	.clock { font-size: 12px; font-weight: 700; color: #ff6b5e; letter-spacing: 1px; text-shadow: 0 1px 3px black; margin-right: 4px; }
+}
+
+.quest-tracker.below-stars { top: 80px; }
 
 /* ── Quest tracker (top right; the controls hint owns the top left) and the target marker. */
 .quest-tracker {

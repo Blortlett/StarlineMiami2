@@ -13,7 +13,6 @@
 			<div class="bar shield"><div class="fill" style="width: @(Pct( Ship.Shield, Ship.MaxShield ))%"></div><label>SHIELD @Ship.Shield.CeilToInt() / @Ship.MaxShield.CeilToInt()</label></div>
 			<div class="bar hull"><div class="fill" style="width: @(Pct( Ship.Hull, Ship.MaxHull ))%"></div><label>HULL @Ship.Hull.CeilToInt() / @Ship.MaxHull.CeilToInt()</label></div>
 			<div class="stat">ARMOR <b>@Ship.Armor</b></div>
-			@if ( Wanted.Local is Wanted w && w.IsWanted ) { <div class="wanted">WANTED @PlayerHud.WantedClock( w.WantedFor )</div> }
 
 			<div class="bar speed @(Ship.IsBoosting ? "boost" : "")"><div class="fill" style="width: @(Pct( Ship.Speed, Ship.MaxSpeed * Ship.BoostSpeedMultiplier ))%"></div><label>@Ship.Speed.FloorToInt() u/s</label></div>
 		</div>
@@ -180,7 +179,6 @@
 		foreach ( var g in WeaponGroups() )
 			hash = HashCode.Combine( hash, (int)(g.Ready * 20f), g.Lock );
 
-		hash = HashCode.Combine( hash, Wanted.Local?.IsWanted, Wanted.Local?.WantedFor.CeilToInt() );
 		return HashCode.Combine( hash, Ship?.IsDead, Ship?.RespawnIn.CeilToInt(), OnFoot, Prompt, Ship?.CruiseControl, Ship?.OutOfFuel, HashCode.Combine( PlayerInventory.Local?.IsOpen, JumpLine ) );
 	}
 }

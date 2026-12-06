@@ -10,7 +10,7 @@ namespace SpaceBox;
 ///  - aggravated (<see cref="CivRole.Aggro"/>) it pulls out its baseball bat and chases you, swinging when in reach, until it
 ///    gets <see cref="HomelessLeash"/> from its house (or loses you), then puts the bat away and walks back home;
 ///  - it never flees, and dies dropping <see cref="HomelessCash"/> credits of cash (not its bat).
-/// Hurting one that's after you isn't a crime (<see cref="Wanted.ReportCrime"/>); hurting a calm one is.
+/// Hurting or killing one is never a crime (<see cref="Wanted.StarsFor"/>).
 /// </summary>
 public partial class NpcCharacter
 {

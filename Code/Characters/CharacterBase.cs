@@ -90,10 +90,10 @@ public abstract class CharacterBase : Component
 	/// <summary>One step of walking inside the ship. <paramref name="wishLocal"/> is ship-local XY, length 0..1.
 	/// No momentum: snaps toward the wish velocity, faster when stopping; walls stop you dead.
 	/// <paramref name="sprint"/>: go at <see cref="SprintSpeed"/>, but only while moving within <see cref="SprintCone"/>
-	/// of where the character faces (its local yaw); otherwise it's a walk.</summary>
+	/// of where the character faces (its local yaw); otherwise it's a walk. Only players sprint: for NPCs it's ignored.</summary>
 	protected void WalkLocal( Vector2 wishLocal, float dt, bool sprint = false )
 	{
-		IsSprinting = sprint && wishLocal.LengthSquared > 0.01f && FacingWithin( wishLocal, SprintCone );
+		IsSprinting = sprint && this is PlayerCharacter && wishLocal.LengthSquared > 0.01f && FacingWithin( wishLocal, SprintCone );
 		var wish = wishLocal * (IsSprinting ? SprintSpeed : MaxSpeed);
 
 		float rate = wish.LengthSquared > 1f ? Acceleration : Deceleration;
@@ -308,7 +308,7 @@ public abstract class CharacterBase : Component
 		if ( !DamageCheck.Allow( attacker, GameObject, amount ) ) return;
 		Health = MathF.Max( 0f, Health - amount );
 		SinceDamaged = 0f;
-		Wanted.ReportDamage( GameObject, attacker );   // hurting an NPC near the station is a crime
+		Wanted.ReportDamage( GameObject, attacker, killed: Health <= 0f );   // killing a civilian or a cop is a crime
 		if ( Health <= 0f ) OnHostKilled( attacker );
 		DamageLanded( amount, attacker, Health <= 0f );
 	}

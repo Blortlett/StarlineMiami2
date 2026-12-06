@@ -132,7 +132,6 @@
 		{
 			<div class="vitals">
 				<div class="bar health"><div class="fill" style="width: @(Character.Health / Character.MaxHealth * 100f)%"></div><label>HEALTH @Character.Health.CeilToInt()</label></div>
-				@if ( Wanted.Local is Wanted w && w.IsWanted ) { <div class="wanted">WANTED @WantedClock( w.WantedFor )</div> }
 				@if ( Inv.Credits > 0 ) { <div class="credits">@Inv.Credits CR</div> }
 				@if ( Character.IsEva ) { <div class="chip eva">SPACEWALK</div> }
 				@if ( Character.IsEva && Character.TetherStrain > 0.2f ) { <div class="chip warn">TETHER LIMIT</div> }
@@ -415,9 +414,22 @@
 			<ComputerScreen Computer=@pc />
 		}
 
+		@if ( Wanted.Local is Wanted wantedNow && wantedNow.IsWanted && PlayerPilot.Local?.IsDead != true )
+		{
+			<div class="wanted-stars">
+				<div class="stars">
+					@for ( int i = 0; i < Wanted.MaxStars; i++ )
+					{
+						<i class="star @(i < wantedNow.Stars ? "lit" : "")">star</i>
+					}
+				</div>
+				<div class="clock">@WantedClock( wantedNow.WantedFor )</div>
+			</div>
+		}
+
 		@if ( Quests?.Tracked is PersonalQuest tq && !QuestLogOpen )
 		{
-			<div class="quest-tracker">
+			<div class="quest-tracker @(Wanted.Local?.IsWanted == true ? "below-stars" : "")">
 				<div class="qt-kicker">TRACKING · @tq.Giver</div>
 				<div class="qt-title">@tq.Title</div>
 				@if ( tq.Step < tq.Objectives.Length ) { <div class="qt-line">▸ @tq.Objectives[tq.Step]</div> }
@@ -663,7 +675,7 @@
 		if ( Character?.AimedMineable is not null ) hash = HashCode.Combine( hash, Mouse.Position );
 		hash = HashCode.Combine( hash, Character?.Build?.IsActive, Character?.Build?.Selected, Character?.Build?.Blocked, Character?.OpenBench, Character?.OpenTrader );
 		hash = HashCode.Combine( hash, Cargo, Cargo?.Version, FightingCaptain, FightingCaptain?.Health.CeilToInt() );
-		hash = HashCode.Combine( hash, Wanted.Local?.IsWanted, Wanted.Local?.WantedFor.CeilToInt() );
+		hash = HashCode.Combine( hash, Wanted.Local?.Stars, Wanted.Local?.WantedFor.CeilToInt() );
 		hash = HashCode.Combine( hash, Character?.LoadedRounds( Character?.HeldWeapon ), Character?.IsReloading );
 		hash = HashCode.Combine( hash, Character?.OpenQuestBoard, Quests?.Version, Quests?.Remaining, MarkerPos?.x.FloorToInt(), MarkerPos?.y.FloorToInt(), MarkerDistance );
 		hash = HashCode.Combine( hash, QuestLogOpen, SelectedKey, Quests?.TrackedKey, Character?.OpenShipyard, SelectedShip, ShipyardTrader.OwnedShip( PlayerPilot.Local ) );
