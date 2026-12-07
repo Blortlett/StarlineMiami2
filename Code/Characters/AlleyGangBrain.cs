@@ -29,7 +29,7 @@ public sealed class AlleyCrew
 /// |-------|--------------|
 /// | Hang  | Stands at its spot in the alley facing the group, now and then turning or shuffling a step. Asleep with no
 ///           player near (like civilians). |
-/// | Fight | The crew was attacked: bat members sprint at the player and swing; the pistol member strafes and fires bursts
+/// | Fight | The crew was attacked: bat members take a spot round the player and swing (<see cref="MeleeApproach"/>); the pistol member strafes and fires bursts
 ///           (the captain's <c>Fight</c>). Once it or the player is past <see cref="CrewLeash"/> from the alley, it hasn't
 ///           seen them for <see cref="GiveUpTime"/>, or they're dead or gone → retraces its steps back to its spot and
 ///           hangs out again. |
@@ -165,20 +165,11 @@ public partial class NpcCharacter
 
 		if ( Weapon is not null && Weapon.IsHandWeapon ) { Fight( t, dt ); return; }   // the pistol: strafe and shoot
 
-		// Bats: run at them and swing.
-		var to = them - me;
-		float dist = to.Length;
-		var dir = dist > 0.1f ? to / dist : Vector2.Zero;
-		float reach = (Weapon?.Range ?? 60f) + Radius + t.Radius - 6f;
-		if ( los )
-		{
-			Face( dir, dt, 14f );
-			if ( dist > reach * 0.6f ) { WalkLocal( dir, dt, true ); if ( (me - _lastPos).Length > 12f ) { _lastPos = me; _sinceMoved = 0f; } }
-			else Stand( dt );
-			if ( dist <= reach && Weapon is not null ) FireHandWeapon( t.WorldPosition );
-			return;
-		}
+		// Bats: take a spot round them and swing (or wait for one).
+		if ( los ) { MeleeApproach( t, dt ); return; }
 		// No line of sight: head their way, sliding along whatever's in between (the captain's trick).
+		var to = them - me;
+		var dir = to.LengthSquared > 0.01f ? to.Normal : Vector2.Zero;
 		var side = new Vector2( -dir.y, dir.x );
 		Face( dir, dt, 10f );
 		Walk( dir * 0.8f + side * _slideSign * 0.8f, dt );
@@ -189,6 +180,7 @@ public partial class NpcCharacter
 	void CrewCalmDown()
 	{
 		_crewTarget = null;
+		MeleeDisengage();
 		_crewReturning = true;
 		_civRoute = Enumerable.Reverse( _crumbs ).ToList();
 		_civRoute.Add( _crewSpot );

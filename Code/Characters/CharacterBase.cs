@@ -63,7 +63,19 @@ public abstract class CharacterBase : Component
 	protected override void OnDisabled()
 	{
 		All.Remove( this );
+		MeleeSlots.ReleaseAll( this );
+		_meleeSlots?.Clear();
 	}
+
+	// ───────────────────────────── Melee slots ─────────────────────────────
+
+	MeleeSlots _meleeSlots;
+
+	/// <summary>The spots melee attackers reserve around this character (host only; see <see cref="SpaceBox.MeleeSlots"/>).</summary>
+	public MeleeSlots MeleeSlots => _meleeSlots ??= new MeleeSlots( this );
+
+	/// <summary>How many neighbouring melee spots this character takes as an attacker (a big brute: 2+).</summary>
+	public virtual int MeleeSlotWidth => 1;
 
 	/// <summary>The default s&box citizen as a child "Body", animated by the citizen helper.</summary>
 	protected void CreateBody()
@@ -309,7 +321,11 @@ public abstract class CharacterBase : Component
 		Health = MathF.Max( 0f, Health - amount );
 		SinceDamaged = 0f;
 		Wanted.ReportDamage( GameObject, attacker, killed: Health <= 0f );   // killing a civilian or a cop is a crime
-		if ( Health <= 0f ) OnHostKilled( attacker );
+		if ( Health <= 0f )
+		{
+			MeleeSlots.ReleaseAll( this );   // as an attacker; its own spots clear themselves (target dead)
+			OnHostKilled( attacker );
+		}
 		DamageLanded( amount, attacker, Health <= 0f );
 	}
 

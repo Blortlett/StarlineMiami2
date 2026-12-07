@@ -80,6 +80,7 @@ public partial class NpcCharacter
 	void GoHome()
 	{
 		Civ = CivRole.Home;
+		MeleeDisengage();
 		_aggroTarget = null;
 		Weapon = null;
 		if ( !HomeHouse.IsValid() ) { Civ = CivRole.Walker; return; }
@@ -111,20 +112,12 @@ public partial class NpcCharacter
 		var me = Me2;
 		if ( _crumbs.Count == 0 || (me - _crumbs[^1]).LengthSquared > 60f * 60f ) { if ( _crumbs.Count < 400 ) _crumbs.Add( me ); }
 		var them = new Vector2( t.LocalPosition.x, t.LocalPosition.y );
-		var to = them - me;
-		float dist = to.Length;
 		bool los = !Interior.ClipSegment( me, them ).Hit;
-		var bat = Weapon;
-		float reach = (bat?.Range ?? 60f) + Radius + t.Radius - 6f;
 
 		if ( los )
 		{
 			_civRoute = null;
-			var dir = dist > 0.1f ? to / dist : Vector2.Zero;
-			Face( dir, dt, 14f );
-			// Close in, then keep swinging (FireHandWeapon spaces the swings by the bat's FireInterval).
-			if ( dist > reach * 0.6f ) WalkLocal( dir, dt, true ); else Stand( dt );
-			if ( dist <= reach && bat is not null ) FireHandWeapon( t.WorldPosition );
+			MeleeApproach( t, dt );   // a spot round them, swinging (FireHandWeapon spaces swings by the bat's FireInterval)
 			return;
 		}
 
