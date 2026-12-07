@@ -105,6 +105,10 @@ public partial class NpcCharacter
 
 	public CivRole Civ { get; private set; } = CivRole.None;
 
+	/// <summary>Credits of cash an ordinary civilian (not homeless) drops when killed: a random amount from Min to Max.</summary>
+	[Property, Group( "Civilian" )] public int CivilianCashMin { get; set; } = 20;
+	[Property, Group( "Civilian" )] public int CivilianCashMax { get; set; } = 52;
+
 	/// <summary>The hall road it lives on.</summary>
 	public CivStreet Street { get; private set; }
 

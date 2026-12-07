@@ -37,6 +37,12 @@ public class CivilianSpawner : Component
 
 	[Property] public int StreetPerHall { get; set; } = 12;
 
+	/// <summary>Street people in these halls are <see cref="StreetPerHall"/> times <see cref="BusyStreetScale"/> (the slums are crowded).</summary>
+	[Property] public List<string> BusyHalls { get; set; } = new() { "Ring SE" };
+	[Property] public float BusyStreetScale { get; set; } = 2f;
+
+	int StreetCount( string hall ) => BusyHalls.Contains( hall ) ? (int)MathF.Round( StreetPerHall * BusyStreetScale ) : StreetPerHall;
+
 	/// <summary>Halls whose wrecked houses are all squatted by the homeless. Only the slums: the warzone halls are mostly
 	/// ruins, so doing it there would be far too many people.</summary>
 	[Property] public List<string> HomelessHalls { get; set; } = new() { "Ring SE" };
@@ -283,13 +289,14 @@ public class CivilianSpawner : Component
 		}
 
 		// On the street: evenly spaced along it (with a little jitter), loiterers at the nearest house.
-		int loiter = (int)MathF.Round( StreetPerHall * LoiterShare );
+		int streetCount = StreetCount( hall.Name );
+		int loiter = (int)MathF.Round( streetCount * LoiterShare );
 		var fronts = houses.Where( h => FrontDoor( h ) is not null ).ToList();
-		for ( int i = 0; i < StreetPerHall; i++ )
+		for ( int i = 0; i < streetCount; i++ )
 		{
 			// Loiterers spread evenly among the walkers: i is one when the running share ticks over.
-			bool isLoiter = fronts.Count > 0 && (i + 1) * loiter / StreetPerHall > i * loiter / StreetPerHall;
-			float t = (i + 0.5f) / StreetPerHall;
+			bool isLoiter = fronts.Count > 0 && (i + 1) * loiter / streetCount > i * loiter / streetCount;
+			float t = (i + 0.5f) / streetCount;
 			float a = street.Lo + (street.Hi - street.Lo) * t;
 			if ( isLoiter )
 			{
@@ -363,7 +370,7 @@ public class CivilianSpawner : Component
 			default:
 			{
 				if ( float.IsNaN( angle ) ) angle = Random.Shared.Float( s.Street.Lo, s.Street.Hi );
-				angle += Random.Shared.Float( -0.3f, 0.3f ) * (s.Street.Hi - s.Street.Lo) / Math.Max( 1, StreetPerHall );
+				angle += Random.Shared.Float( -0.3f, 0.3f ) * (s.Street.Hi - s.Street.Lo) / Math.Max( 1, StreetCount( s.Hall ) );
 				p = s.Street.Point( angle, s.Street.Center + Random.Shared.Float( -200f, 200f ) );
 				yaw = Random.Shared.Float( 0f, 360f );
 				break;

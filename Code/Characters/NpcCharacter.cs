@@ -176,6 +176,13 @@ public partial class NpcCharacter : CharacterBase
 		{
 			if ( HomelessCash > 0 && Items.Cash is not null ) drops.Add( new ItemStack( Items.Cash, HomelessCash ) );   // just cash, not the bat
 		}
+		else if ( IsCivilian )
+		{
+			// Ordinary civilians: a bit of pocket cash.
+			int cash = Random.Shared.Next( CivilianCashMin, Math.Max( CivilianCashMin, CivilianCashMax ) + 1 );
+			if ( cash > 0 && Items.Cash is not null ) drops.Add( new ItemStack( Items.Cash, cash ) );
+			if ( Weapon is not null ) drops.Add( new ItemStack( Weapon, 1 ) );
+		}
 		else if ( Weapon is not null ) drops.Add( new ItemStack( Weapon, 1 ) );
 		if ( Weapon?.AmmoItem is not null && Rounds > 0 ) drops.Add( new ItemStack( Weapon.AmmoItem, Rounds ) );
 		Rounds = 0;
