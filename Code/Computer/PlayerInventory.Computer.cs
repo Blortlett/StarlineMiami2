@@ -122,6 +122,7 @@ public partial class PlayerInventory
 		var acct = profile.Find( user );
 		bool ok = acct is not null && (acct.IsGuest || auto || (net?.Knows( key, profile.Ip ) ?? false) || acct.Password == password);
 		if ( ok && acct.IsOwner ) pc.ClaimForPlayer( key, Net.CallerName );
+		if ( ok && acct.IsOwner && !auto ) MailServer.Fire( net?.PilotOf( who ), "hack_login" );
 		if ( ok ) pc.SetLogin( who, acct.User );
 
 		string icons = ok ? string.Join( ",", pc.DesktopApps( acct.User ) ) : "";

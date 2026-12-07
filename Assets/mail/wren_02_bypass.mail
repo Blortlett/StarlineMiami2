@@ -1,0 +1,25 @@
+{
+  "Kind": "Chain",
+  "Title": "Tools of the Trade",
+  "StartAfter": "wren_01_money",
+  "Messages": [
+    {
+      "From": "wren@nullroute.net",
+      "Subject": "Doors",
+      "Body": "Every house in the ring has the same cheap lock controller. Cheap for them, I mean. For us it's an invitation.\n\nYou'll need a [[cyan]]security bypass[[/]]. A little box that tells a door it's very tired and should lie down. There's a trader who sells them if you ask nicely and pay well.\n\nGo buy one. Don't use it yet.\n\n- W",
+      "Objective": "Buy a security bypass",
+      "Done": "event bypass_bought",
+      "Reward": 0,
+      "Delay": 30.0
+    },
+    {
+      "From": "wren@nullroute.net",
+      "Subject": "Good",
+      "Body": "Got it? Good. Keep it somewhere your mum won't find it.\n\n- W",
+      "Objective": "",
+      "Done": "",
+      "Reward": 0,
+      "Delay": 4.0
+    }
+  ]
+}

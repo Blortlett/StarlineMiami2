@@ -1,0 +1,53 @@
+{
+  "Kind": "Filler",
+  "Messages": [
+    {
+      "From": "deals@megasavings.biz",
+      "Subject": "{first}, your oxygen is 40% overpriced",
+      "Body": "Dear valued breather,\n\nAre you still paying FULL PRICE for air? Thousands of residents have switched to [[cyan]]AirLite[[/]], the recycled atmosphere that's [[bold]]only slightly used[[/]].\n\nSwitch today and get your first lungful free!*\n\n[[dim]]*Lungful defined as 0.2 litres. AirLite is not responsible for headaches, visions, or a persistent taste of feet.[[/]]",
+      "Weight": 1.0
+    },
+    {
+      "From": "noreply@gravgym.fit",
+      "Subject": "Your gym membership is still active",
+      "Body": "Hi {first},\n\nWe noticed you haven't visited GravGym in [[red]]412 days[[/]].\n\nThat's okay! We'll keep charging you anyway. That's our promise to you.\n\nStay strong (or don't),\nThe GravGym Team",
+      "Weight": 1.0
+    },
+    {
+      "From": "offers@hullwarehouse.com",
+      "Subject": "FINAL CLEARANCE: Slightly Holed Hull Plates",
+      "Body": "Everything must go! Hull plates from 9 CR each.\n\n - Plates with small holes: 9 CR\n - Plates with medium holes: 6 CR\n - Holes (no plate): 2 CR\n\nSale ends when the warehouse finishes depressurising.",
+      "Weight": 1.0
+    },
+    {
+      "From": "prize@lucky-orbit.win",
+      "Subject": "CONGRATULATIONS {name}!!! YOU WON!!!",
+      "Body": "You have been selected as our [[yellow]]1,000,000th visitor[[/]]!!!\n\nTo claim your FREE MOON simply reply with your account password, your mother's maiden name and the name of your first ship.\n\nThis is definitely not a trick.\n\nLuckyOrbit Prize Department (real)",
+      "Weight": 1.5
+    },
+    {
+      "From": "news@ringdaily.net",
+      "Subject": "Ring Daily: Local man insists the vents are 'talking to him'",
+      "Body": "TOP STORIES\n\n[[cyan]]Vent voices[[/]] - Ring SE resident reports the ventilation is 'giving him stock tips'. Maintenance confirms vents are just vents. Resident has since made 400 CR.\n\n[[cyan]]Noodle shortage[[/]] - Third week without noodles. Citizens advised to remain calm and eat the other noodles.\n\n[[cyan]]Weather[[/]] - Indoors. 21 degrees. Same as always.",
+      "Weight": 1.0
+    },
+    {
+      "From": "support@quickloanz.cash",
+      "Subject": "Pre-approved: 50,000 CR. No questions.",
+      "Body": "{first},\n\nYou are PRE-APPROVED for a 50,000 CR loan with an interest rate of only [[red]]900%[[/]].\n\nNo credit checks. No paperwork. Just a man named Big Teodor who will visit you monthly.\n\nApply now!",
+      "Weight": 1.0
+    },
+    {
+      "From": "hello@purrfectpets.pet",
+      "Subject": "Your cat has been dispatched",
+      "Body": "Thank you for your order!\n\nYour [[magenta]]Vacuum-Rated Cat (Grey)[[/]] is on its way.\n\nPlease note: vacuum-rated cats are still cats and will ignore you in any atmosphere.\n\nTracking: somewhere between here and the docks.",
+      "Weight": 1.0
+    },
+    {
+      "From": "team@synthsmile.dental",
+      "Subject": "Teeth: are you using them?",
+      "Body": "Studies show 9 out of 10 residents have teeth.\n\nAt SynthSmile we can make that 11 out of 10.\n\nBook your free consultation today. Mention this email for a complimentary extra tooth.",
+      "Weight": 1.0
+    }
+  ]
+}

@@ -20,16 +20,20 @@ public static class ComputerApps
 	public static readonly Info Missions = new( "missions", "Missions", "assignment", 940, 600 );
 
 	/// <summary>A house computer's door locks, on a holographic floor plan of the house (<see cref="HomeSecurityApp"/>).</summary>
+	/// <summary>Email (<see cref="MailApp"/>): every computer has it. Shows your own qmail inbox, or the resident's when
+	/// you're logged in as them.</summary>
+	public static readonly Info Mail = new( "mail", "Mail", "mail", 980, 620 );
+
 	public static readonly Info HomeSecurity = new( "homesec", "Home Security", "shield", 900, 600 );
 
 	/// <summary>The dev skeleton key, installed only on the player's own machine: a terminal program (<c>hacktool &lt;ip&gt;</c>)
 	/// that reveals a same-subnet machine's password.</summary>
 	public static readonly Info Hacktool = new( "hacktool", "HackTool", "vpn_key", 0, 0 ) { Shell = true };
 
-	public static readonly Info[] All = { Terminal, Chat, Starmap, Missions, HomeSecurity, Hacktool };
+	public static readonly Info[] All = { Terminal, Chat, Mail, Starmap, Missions, HomeSecurity, Hacktool };
 
 	/// <summary>Programs with one window: opening them again brings that window forward.</summary>
-	public static bool SingleWindow( Info app ) => app == Chat || app == Starmap || app == Missions || app == HomeSecurity;
+	public static bool SingleWindow( Info app ) => app == Chat || app == Mail || app == Starmap || app == Missions || app == HomeSecurity;
 
 	public static Info Get( string id ) => All.FirstOrDefault( a => a.Id == id );
 }
@@ -86,7 +90,14 @@ public sealed class ComputerDesktop
 
 	int _nextId = 1, _topZ = 1;
 
-	public ComputerDesktop( Computer computer ) => Computer = computer;
+	public ComputerDesktop( Computer computer )
+	{
+		Computer = computer;
+		Mail = new MailView( this );
+	}
+
+	/// <summary>The Mail program's inbox view.</summary>
+	public MailView Mail { get; }
 
 	// ───────────────────────────── Login state (this machine's view) ─────────────────────────────
 
@@ -171,6 +182,7 @@ public sealed class ComputerDesktop
 		Authed = false;
 		AuthUser = "";
 		Windows.Clear();
+		Mail.Reset();
 		_requested = false;
 		LoginFailed = false;
 		Version++;

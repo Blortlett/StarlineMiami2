@@ -131,8 +131,8 @@ public abstract class Computer : Interactable
 [Title( "Station Computer" ), Category( "SpaceBox/Building" ), Icon( "computer" )]
 public class StationComputer : Computer
 {
-	static readonly ComputerApps.Info[] _apps = { ComputerApps.Terminal, ComputerApps.Chat, ComputerApps.Missions };
-	static readonly ComputerApps.Info[] _homeApps = { ComputerApps.Terminal, ComputerApps.Chat, ComputerApps.Missions, ComputerApps.HomeSecurity };
+	static readonly ComputerApps.Info[] _apps = { ComputerApps.Terminal, ComputerApps.Mail, ComputerApps.Chat, ComputerApps.Missions };
+	static readonly ComputerApps.Info[] _homeApps = { ComputerApps.Terminal, ComputerApps.Mail, ComputerApps.Chat, ComputerApps.Missions, ComputerApps.HomeSecurity };
 
 	/// <summary>A house's computer also has Home Security (its door locks).</summary>
 	public override IReadOnlyList<ComputerApps.Info> Apps => House.IsValid() ? _homeApps : _apps;
@@ -172,7 +172,7 @@ public class StationComputer : Computer
 [Title( "Ship Computer" ), Category( "SpaceBox/Building" ), Icon( "dns" )]
 public class ShipComputer : Computer
 {
-	static readonly ComputerApps.Info[] _apps = { ComputerApps.Terminal, ComputerApps.Chat, ComputerApps.Starmap, ComputerApps.Missions };
+	static readonly ComputerApps.Info[] _apps = { ComputerApps.Terminal, ComputerApps.Mail, ComputerApps.Chat, ComputerApps.Starmap, ComputerApps.Missions };
 	public override IReadOnlyList<ComputerApps.Info> Apps => _apps;
 
 	public ShipComputer() => ComputerName = "";

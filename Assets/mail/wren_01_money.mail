@@ -1,0 +1,25 @@
+{
+  "Kind": "Chain",
+  "Title": "Someone Is Watching",
+  "AutoStart": true,
+  "Messages": [
+    {
+      "From": "wren@nullroute.net",
+      "Subject": "I've been watching you",
+      "Body": "Hi {first}. You don't know me.\n\nI keep an eye on new accounts on the station net, and yours just lit up. Fresh off the shuttle, no money, no friends. I remember that feeling.\n\nI can make you useful. But I don't work with broke people, they get desperate and desperate people get caught.\n\nGo earn [[yellow]]1,000 CR[[/]]. Honest work, dishonest work, I don't care. The [[cyan]]mission broker[[/]] in the hub always has jobs, or use the [[cyan]]Missions[[/]] program on any computer.\n\nI'll know when you've done it.\n\n- W",
+      "Objective": "Earn 1,000 CR",
+      "Done": "earn 1000",
+      "Reward": 0,
+      "Delay": 20.0
+    },
+    {
+      "From": "wren@nullroute.net",
+      "Subject": "Not bad",
+      "Body": "Look at you, a working professional.\n\nHere's a little something for not getting killed. Next lesson soon.\n\n- W",
+      "Objective": "",
+      "Done": "",
+      "Reward": 250,
+      "Delay": 4.0
+    }
+  ]
+}

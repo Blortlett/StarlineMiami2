@@ -431,6 +431,7 @@ public static class Shell
 		profile.Record( sourceIp, acct.User, true );
 		if ( traced ) net.Trace( ctx.Who, target );
 		ctx.Session.Hops.Add( new ShellHop { Computer = target, User = acct.User } );
+		if ( !acct.IsGuest && !owns ) MailServer.Fire( net.PilotOf( ctx.Who ), "hack_login" );
 		o.Append( $"[[green]]connected to {target.HostName} ({ip}) as {acct.User}[[/]]\n" );
 		if ( traced ) o.Append( "[[yellow]]no proxy: this connection was traced to you.[[/]]\n" );
 	}
@@ -472,6 +473,8 @@ public static class Shell
 
 		if ( !isOwner ) { o.Append( Err( "door", "Permission denied (owner only)" ) ); return; }
 		locks.SetDoorLock( house, idx, locked );
+		if ( !locked && !Owns( ctx, ctx.Here, StationNet.Of( ctx.Scene )?.PlayerKeyOf( ctx.Who ) ) )
+			MailServer.Fire( StationNet.Of( ctx.Scene )?.PilotOf( ctx.Who ), "hack_door" );
 		o.Append( $"[[green]]door {n} ({house.DoorName( idx )}) {(locked ? "locked" : "unlocked")}.[[/]]\n" );
 	}
 

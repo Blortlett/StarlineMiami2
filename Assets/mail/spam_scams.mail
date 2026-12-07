@@ -1,0 +1,29 @@
+{
+  "Kind": "Filler",
+  "Messages": [
+    {
+      "From": "prince.ozymandu@royal-asteroid.gov",
+      "Subject": "Urgent business proposal from royalty",
+      "Body": "Greetings {name},\n\nI am Prince Ozymandu of the Royal Asteroid 77-B. Due to an unfortunate collision my fortune of [[yellow]]40 million credits[[/]] is stuck in a frozen account.\n\nI require only 200 CR to unfreeze it, after which I will share half with you.\n\nI am a real prince. My asteroid is very real and very royal.\n\nRegally,\nOzymandu",
+      "Weight": 1.0
+    },
+    {
+      "From": "security@stati0n-bank.com",
+      "Subject": "Your account has been l0cked",
+      "Body": "Dear customer,\n\nWe have detected susp1cious activity on your account.\n\nPlease verify your identity by logging in at the link below within 24 hours or your account will be permanently deleted forever.\n\n[[blue]]http://totally-the-bank.biz/login[[/]]\n\nRegards,\nStation Bank Security (not a scam)",
+      "Weight": 1.3
+    },
+    {
+      "From": "admin@station-it.helpdesk",
+      "Subject": "Mailbox full - action required",
+      "Body": "Your mailbox has reached 99.9% capacity.\n\nTo continue receiving mail please reply with your username and password so we can make more room.\n\nThis is a routine IT procedure. IT would never ask for your password, except for now.\n\n- IT",
+      "Weight": 1.0
+    },
+    {
+      "From": "unknown@burner.void",
+      "Subject": "I know what you did",
+      "Body": "I know what you did last cycle.\n\nI'm not going to tell you what it was. You know what it was.\n\nPay 500 CR or I tell everyone about the thing.\n\n[[dim]]p.s. what did you do? asking for my records[[/]]",
+      "Weight": 1.0
+    }
+  ]
+}

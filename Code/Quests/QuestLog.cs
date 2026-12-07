@@ -186,6 +186,7 @@ public class QuestLog : Component
 		ActiveQuests.Clear();
 		if ( Current is QuestListing q ) ActiveQuests.Add( BoardQuest( q ) );
 		foreach ( var order in ShipOrder.All( Scene, Network.OwnerId ) ) ActiveQuests.Add( ShipQuest( order ) );
+		foreach ( var mail in MailClient.Quests ) ActiveQuests.Add( MailQuest( mail ) );
 		int sig = ActiveQuests.Aggregate( 17, ( h, a ) => HashCode.Combine( h, a.Key, a.Step, string.Join( "|", a.Status ) ) );
 		if ( sig != _sig ) { _sig = sig; Version++; }
 
@@ -221,6 +222,43 @@ public class QuestLog : Component
 			Pips = q.Kind == QuestKind.LocalGang && Total > 0 ? (Remaining, Total) : null,
 			Target = () => House is StationHouse h && h.IsValid() && h.Ship.IsValid() ? h.Ship.WorldTransform.PointToWorld( h.Center ) : null,
 			Arrived = me => House is StationHouse h && h.IsValid() && me.Ship == h.Ship && !me.IsEva && h.Contains( new Vector2( me.LocalPosition.x, me.LocalPosition.y ) ),
+		};
+	}
+
+	/// <summary>A story chain handed out by email (<see cref="MailServer"/>): its objectives so far, the latest one live.</summary>
+	static PersonalQuest MailQuest( MailClient.QuestView q )
+	{
+		if ( q.Id == MailServer.InboxQuest )
+			return new PersonalQuest
+			{
+				Key = "mail:inbox",
+				Giver = "EMAIL",
+				Title = q.Title,
+				Summary = $"New mail from {q.From}.",
+				Description = $"Someone has sent you an email ({q.From}). Open Mail on any computer to read it.",
+				Objectives = q.Objectives,
+				Step = 0,
+				Location = "Any computer",
+				Status = new[] { $"From {q.From}" },
+				Target = () => null,
+				Arrived = _ => false,
+			};
+
+		var current = q.Step < q.Objectives.Length ? q.Objectives[q.Step] : "Check your mail";
+		return new PersonalQuest
+		{
+			Key = $"mail:{q.Id}",
+			Giver = "EMAIL",
+			Title = q.Title,
+			Summary = current,
+			Description = $"Instructions from {q.From}. Read your Mail on any computer for the details.",
+			Objectives = q.Step >= q.Objectives.Length ? q.Objectives.Append( "Check your mail" ).ToArray() : q.Objectives,
+			Step = q.Step,
+			Location = "Email",
+			Reward = q.Reward > 0 ? $"{q.Reward:N0} CR" : null,
+			Status = new[] { $"From {q.From}" },
+			Target = () => null,
+			Arrived = _ => false,
 		};
 	}
 

@@ -1,0 +1,25 @@
+{
+  "Kind": "Chain",
+  "Title": "House Call",
+  "StartAfter": "wren_02_bypass",
+  "Messages": [
+    {
+      "From": "wren@nullroute.net",
+      "Subject": "A house call",
+      "Body": "Time to use your new toy.\n\nPick a house in the ring - not yours, obviously. Bypass the [[cyan]]front door[[/]], walk in like you live there, and go through their [[cyan]]loot crate[[/]]. People keep the good stuff in the front room. Nobody knows why.\n\nBe quick. Neighbours talk, and security listens.\n\n- W",
+      "Objective": "Break into a house and rob its crate",
+      "Done": "event loot_house",
+      "Reward": 600,
+      "Delay": 30.0
+    },
+    {
+      "From": "wren@nullroute.net",
+      "Subject": "Smooth",
+      "Body": "Smooth. I've sent you a cut for the trouble.\n\nBut breaking doors is loud and old-fashioned. Next time you won't even touch the door.\n\n- W",
+      "Objective": "",
+      "Done": "",
+      "Reward": 0,
+      "Delay": 4.0
+    }
+  ]
+}

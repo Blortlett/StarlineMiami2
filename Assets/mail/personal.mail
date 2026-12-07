@@ -1,0 +1,47 @@
+{
+  "Kind": "Filler",
+  "Messages": [
+    {
+      "From": "mum@habnet.co",
+      "Subject": "are you eating",
+      "Body": "{first} it's your mother. are you eating. you looked thin on the call.\n\nyour cousin got promoted to Senior Airlock Technician. just saying.\n\ncall me.\n\nlove mum\n\n[[dim]]sent from my wristpad[[/]]",
+      "Weight": 1.2
+    },
+    {
+      "From": "landlord@ringhousing.org",
+      "Subject": "Re: the noise",
+      "Body": "Hi {first},\n\nWe have received another complaint about noise coming from your unit at 3am.\n\nThe neighbour describes it as 'a man shouting at a toaster'.\n\nPlease keep shouting at appliances to reasonable hours.\n\nRing Housing Management",
+      "Weight": 1.0
+    },
+    {
+      "From": "dave.k@stationmail.net",
+      "Subject": "borrowed your drill",
+      "Body": "hey, borrowed your drill while you were out. door was unlocked lol\n\nalso borrowed your couch. and the fridge. will bring them back friday\n\n- dave",
+      "Weight": 1.0
+    },
+    {
+      "From": "boss@dockworks.co",
+      "Subject": "Shift change",
+      "Body": "{first},\n\nYour shift has been moved to the 4am-4am slot. Yes, that's a full cycle. Bring snacks.\n\nAlso stop leaving your coffee on the cargo loader. It went to Ring NE.\n\n- Management",
+      "Weight": 1.0
+    },
+    {
+      "From": "bookclub@ringlink.org",
+      "Subject": "This month's book",
+      "Body": "Hi all!\n\nThis month we're reading [[cyan]]'Fifty Shades of Grey Bulkhead'[[/]]. It's about interior design.\n\nMeeting is Thursday. Bring a dish that isn't noodles. We've talked about this, Gerald.\n\n- Book Club",
+      "Weight": 1.0
+    },
+    {
+      "From": "ex@voidpost.io",
+      "Subject": "we need to talk",
+      "Body": "I found your hoodie. I'm keeping it.\n\nAlso I changed the password on the streaming account. It's not 'password123' anymore.\n\nIt's 'password1234'.\n\nbye",
+      "Weight": 1.0
+    },
+    {
+      "From": "system@stationos.local",
+      "Subject": "Weekly security reminder",
+      "Body": "Reminder: change your password regularly!\n\nYour current password was set [[red]]1,204 days ago[[/]].\n\nTip: writing your password on a sticky note on your monitor is NOT secure.\n\n[[dim]]- StationOS automated notice[[/]]",
+      "Weight": 1.0
+    }
+  ]
+}

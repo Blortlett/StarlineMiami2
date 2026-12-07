@@ -1,0 +1,43 @@
+{
+  "Kind": "Chain",
+  "Title": "No Hands",
+  "StartAfter": "wren_03_breakin",
+  "Messages": [
+    {
+      "From": "wren@nullroute.net",
+      "Subject": "No hands",
+      "Body": "Every house computer runs the doors. Get into the owner's account and the house opens itself for you.\n\nOpen a [[cyan]]Terminal[[/]]. [[green]]scan[[/]] shows the machines on your subnet. Get the owner's password, then [[green]]ssh[[/]] in as them.\n\nOne tip, for free: connect straight from your own machine and the logs point right back at you. Bounce through someone else's box first.\n\n- W",
+      "Objective": "Log into a resident's computer as its owner",
+      "Done": "event hack_login",
+      "Reward": 0,
+      "Delay": 30.0
+    },
+    {
+      "From": "wren@nullroute.net",
+      "Subject": "You're in",
+      "Body": "You're in. Now, from their terminal, type [[green]]door[[/]] and let yourself in.\n\n- W",
+      "Objective": "Unlock their front door from the terminal",
+      "Done": "event hack_door",
+      "Reward": 0,
+      "Delay": 3.0
+    },
+    {
+      "From": "wren@nullroute.net",
+      "Subject": "Door's open",
+      "Body": "Door's open. Walk in and help yourself to their crate.\n\n- W",
+      "Objective": "Rob the house",
+      "Done": "event loot_house",
+      "Reward": 1200,
+      "Delay": 3.0
+    },
+    {
+      "From": "wren@nullroute.net",
+      "Subject": "Welcome",
+      "Body": "Clean work. No broken locks, no witnesses.\n\nYou passed my little test. Keep your inbox open - I'll have real work for you soon.\n\n- W",
+      "Objective": "",
+      "Done": "read",
+      "Reward": 0,
+      "Delay": 5.0
+    }
+  ]
+}

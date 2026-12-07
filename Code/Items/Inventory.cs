@@ -355,7 +355,7 @@ public partial class PlayerInventory : ItemContainer
 
 	protected override void OnStart()
 	{
-		if ( !IsProxy ) Local = this;
+		if ( !IsProxy ) { Local = this; MailClient.Reset(); }
 		if ( Net.IsAuthority ) GiveStarterKit();   // the host fills everyone's pockets, its own and each joining player's
 	}
 

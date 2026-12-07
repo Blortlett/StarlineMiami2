@@ -95,7 +95,10 @@ public partial class PlayerInventory
 	{
 		if ( !Net.CallerOwns( this ) ) return;
 		var box = boxObject?.GetComponent<Lootbox>();
-		if ( box.IsValid() && box.CanOpen( Body ) && Near( Body, box ) ) box.HostOpen();
+		if ( !box.IsValid() || !box.CanOpen( Body ) || !Near( Body, box ) ) return;
+		box.HostOpen();
+		// Going through someone's loot crate counts as robbing the place (owner storage crates excluded).
+		if ( box is not HouseCrate { IsStorage: true } ) MailServer.Fire( GetComponent<PlayerPilot>(), "loot_house" );
 	}
 
 	/// <summary>Host: cash taken out of a container goes straight into your credits, never a slot (like a cash pickup).

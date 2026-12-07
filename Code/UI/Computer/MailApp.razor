@@ -1,0 +1,129 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits Panel
+
+@* Mail: the logged-in account's inbox. Your own qmail account, or the resident's when you're logged in as them.
+   Left: the address and the inbox (newest first, unread dot, quest marker). Right: the open email. Receive-only. *@
+
+<root>
+	<div class="mail-side">
+		<div class="mail-address">
+			<i>alternate_email</i>
+			<label>@(M.Address.Length > 0 ? M.Address : "connecting...")</label>
+		</div>
+		<div class="mail-list">
+			@if ( M.Loaded && M.Items.Count == 0 )
+			{
+				<div class="mail-none">Inbox empty.</div>
+			}
+			@foreach ( var m in M.Items )
+			{
+				<div class="mail-item @(m.Id == M.SelectedId ? "selected" : "") @(m.Read ? "" : "unread")" onclick=@(() => M.Open( m ))>
+					<div class="mi-head">
+						<div class="mi-lines">
+							<div class="mi-row"><label class="mi-key">From:</label><label class="mi-val">@TermMarkup.NoToken( m.From )</label></div>
+							<div class="mi-row"><label class="mi-key">Subject:</label><label class="mi-val">@TermMarkup.NoToken( m.Subject )</label></div>
+						</div>
+						<div class="mi-flags">
+							<div class="mi-top">
+								<label class="mi-time">@When( m.When )</label>
+								<div class="mi-dot @(m.Read ? "read" : "")"></div>
+							</div>
+							@if ( m.Quest )
+							{
+								<i class="mi-quest">my_location</i>
+							}
+						</div>
+					</div>
+					<label class="mi-preview">@Preview( m.Body )</label>
+				</div>
+			}
+		</div>
+	</div>
+
+	<div class="mail-main">
+		@if ( M.Selected is MailItem sel )
+		{
+			<div class="mail-meta">
+				<div class="mail-field"><label class="mf-key">From</label><label class="mf-val">@TermMarkup.NoToken( sel.From )</label></div>
+				<div class="mail-field"><label class="mf-key">Subject</label><label class="mf-val">@TermMarkup.NoToken( sel.Subject )</label></div>
+				<label class="mail-date">@sel.When.ToString( "dddd d MMMM, HH:mm" )</label>
+			</div>
+			<div class="mail-body" @ref="BodyPanel">
+				@foreach ( var line in sel.Body.Replace( "\r", "" ).Split( '\n' ) )
+				{
+					<div class="mb-line">
+						@if ( string.IsNullOrWhiteSpace( line ) )
+						{
+							<label class="mb-gap"> </label>
+						}
+						@foreach ( var word in Words( line ) )
+						{
+							<div class="mb-word">
+								@foreach ( var run in word )
+								{
+									<label class="@run.Classes">@run.Text</label>
+								}
+							</div>
+						}
+					</div>
+				}
+			</div>
+		}
+		else
+		{
+			<div class="mail-empty">
+				<i>mail</i>
+				<label>@(M.Unread > 0 ? $"{M.Unread} unread" : "No email selected")</label>
+			</div>
+		}
+	</div>
+</root>
+
+@code
+{
+	public ComputerDesktop Desktop { get; set; }
+
+	MailView M => Desktop.Mail;
+	Panel BodyPanel;
+	int _shownId;
+
+	protected override void OnAfterTreeRender( bool firstTime )
+	{
+		if ( firstTime ) M.Refresh( force: true );
+		if ( _shownId != M.SelectedId ) { _shownId = M.SelectedId; if ( BodyPanel is not null ) BodyPanel.ScrollOffset = Vector2.Zero; }
+	}
+
+	public override void Tick() => M.Refresh();
+
+	/// <summary>A line split into words for wrapping, each word the coloured pieces it's made of (so "[[cyan]]door[[/]],"
+	/// stays one word and a coloured phrase keeps its spaces).</summary>
+	static List<List<TermMarkup.Run>> Words( string line )
+	{
+		var words = new List<List<TermMarkup.Run>>();
+		var cur = new List<TermMarkup.Run>();
+		foreach ( var run in TermMarkup.Parse( line ) )
+		{
+			var parts = run.Text.Replace( "​", "" ).Split( ' ' );
+			for ( int i = 0; i < parts.Length; i++ )
+			{
+				if ( i > 0 && cur.Count > 0 ) { words.Add( cur ); cur = new(); }
+				if ( parts[i].Length > 0 ) cur.Add( new TermMarkup.Run( TermMarkup.NoToken( parts[i] ), run.Classes ) );
+			}
+		}
+		if ( cur.Count > 0 ) words.Add( cur );
+		return words;
+	}
+
+	static string When( DateTime t ) => t.Date == DateTime.Now.Date ? t.ToString( "HH:mm" ) : t.ToString( "d MMM" );
+
+	/// <summary>The first bit of the body, tags stripped, on one line.</summary>
+	static string Preview( string body )
+	{
+		var plain = string.Concat( TermMarkup.Parse( (body ?? "").Replace( '\n', ' ' ).Replace( "\r", "" ) ).Select( r => r.Text ) ).Replace( "​", "" );
+		return TermMarkup.NoToken( plain.Length > 140 ? plain[..140] + "..." : plain );
+	}
+
+	protected override int BuildHash() => HashCode.Combine( M.Version, M.SelectedId );
+}
