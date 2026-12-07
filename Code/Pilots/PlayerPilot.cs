@@ -200,7 +200,8 @@ public class PlayerPilot : ShipPilot
 
 		if ( !Ship.IsValid() ) { AimPoint = null; return; }
 
-		if ( InputActions.Pressed( "FlightMode", "c" ) ) Ship.ToggleFlightMode();
+		// Player flight is always strafe (fighting) mode for now: C no longer toggles drive mode.
+		if ( Ship.Mode != FlightMode.Strafe ) Ship.Mode = FlightMode.Strafe;
 		if ( InputActions.Pressed( "FlightAssist", "space" ) ) Ship.ToggleFlightAssist();
 		if ( !typing ) JumpKeys();
 

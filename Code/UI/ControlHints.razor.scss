@@ -1,0 +1,34 @@
+/* Right edge, lower third (bottom-anchored so the list grows upward), clear of the corner badges. */
+ControlHints {
+	position: absolute;
+	right: 24px;
+	bottom: 17%;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 5px;
+	pointer-events: none;
+	font-family: Poppins;
+
+	.row {
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 3px;
+	}
+
+	.key {
+		height: 20px;
+		background-size: 100% 100%;
+		background-repeat: no-repeat;
+		flex-shrink: 0;
+	}
+
+	.label {
+		margin-right: 6px;
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: 1px;
+		color: white;
+		text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+	}
+}

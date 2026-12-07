@@ -1,0 +1,51 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits Panel
+
+@* The minimal key reminders on the right edge of the screen, in the lower third: one right-aligned row per
+   control, the label then its keycap icon(s). Keycaps are
+   Assets/ui/keys/<name>.png, sliced from the keycap sheet by Tools/slice_keys.py (add a key there to use it here). *@
+
+<root>
+	@foreach ( var h in Hints )
+	{
+		<div class="row">
+			<div class="label">@h.Label</div>
+			@foreach ( var k in h.Keys )
+			{
+				<div class="key" style="width: @(KeyWidth( k ))px; background-image: url( ui/keys/@(k).png );"></div>
+			}
+		</div>
+	}
+</root>
+
+@code
+{
+	/// <summary>One reminder: the label and the key icon names, e.g. new( "THRUST", "w", "s" ).</summary>
+	public record Hint( string Label, params string[] Keys );
+
+	public IReadOnlyList<Hint> Hints { get; set; } = Array.Empty<Hint>();
+
+	const float KeyHeight = 20f;
+	static readonly Dictionary<string, float> Aspect = new();
+
+	/// <summary>Caps are trimmed to their outline, so wide keys (TAB, SHIFT) keep their shape at the same height as letters.</summary>
+	static float KeyWidth( string key )
+	{
+		if ( !Aspect.TryGetValue( key, out var a ) )
+		{
+			var tex = Texture.Load( $"ui/keys/{key}.png", false );
+			a = tex is null || tex.Height == 0 ? 1f : (float)tex.Width / tex.Height;
+			Aspect[key] = a;
+		}
+		return MathF.Round( KeyHeight * a );
+	}
+
+	protected override int BuildHash()
+	{
+		var hash = 0;
+		foreach ( var h in Hints ) hash = HashCode.Combine( hash, h.Label, string.Join( ",", h.Keys ) );
+		return hash;
+	}
+}

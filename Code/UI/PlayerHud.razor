@@ -138,6 +138,11 @@
 			</div>
 		}
 
+		@if ( OnFoot && Character is not null )
+		{
+			<ControlHints Hints=@FootHints />
+		}
+
 		@if ( OnFoot && FightingCaptain is NpcCharacter cap )
 		{
 			<div class="captain">
@@ -503,6 +508,11 @@
 	PlayerCharacter Character => PlayerCharacter.Local is PlayerCharacter c && c.IsValid() ? c : null;
 	bool OnFoot => PlayerPilot.Local?.IsOnFoot ?? false;
 
+	/// <summary>On-foot key reminders (right side, see ControlHints): just the inventory, plus the station map where M works.</summary>
+	List<ControlHints.Hint> FootHints => Character?.OnStation == true
+		? new() { new( "INVENTORY", "tab" ), new( "MAP", "m" ) }
+		: new() { new( "INVENTORY", "tab" ) };
+
 	/// <summary>The ship whose equipment shows in the inventory: your current ship, while you're aboard it.</summary>
 	ShipLoadout ShipSlots => PlayerPilot.Local is PlayerPilot p && !p.IsDead && p.IsAboardShip && p.CurrentShip is Ship s && s.IsValid() ? s.GetComponent<ShipLoadout>() : null;
 
@@ -756,7 +766,7 @@
 
 	protected override int BuildHash()
 	{
-		var hash = HashCode.Combine( Inv?.Version, Inv?.IsOpen, Inv?.ActiveHotbar, OnFoot, Toast.Version, Held, Over );
+		var hash = HashCode.Combine( Inv?.Version, Inv?.IsOpen, Character?.OnStation, Inv?.ActiveHotbar, OnFoot, Toast.Version, Held, Over );
 		hash = HashCode.Combine( hash, PlayerPilot.Local?.IsDead, PlayerPilot.Local?.RespawnIn.CeilToInt() );
 		hash = HashCode.Combine( hash, ShipSlots?.Version, ShipSlots?.FuelCount, ShipSlots, Character?.Health.CeilToInt(), Inv?.Credits );
 		hash = HashCode.Combine( hash, Character?.IsEva, (int)((Character?.TetherStrain ?? 0) * 5), Character?.AimedMineable, Character?.AimedMineable?.Remaining );

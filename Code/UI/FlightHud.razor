@@ -6,6 +6,8 @@
 <root>
 	@if ( Ship is not null )
 	{
+		<ControlHints Hints=@ShipHints />
+
 		<div class="ship">
 			<div class="name">@Ship.DisplayName</div>
 			<div class="desc">@Ship.Description</div>
@@ -55,8 +57,6 @@
 			{
 				<div class="mode nofuel">OUT OF FUEL</div>
 			}
-			<div class="mode @(Ship.Mode == FlightMode.Strafe ? "on" : "")">STRAFE</div>
-			<div class="mode @(Ship.Mode == FlightMode.Drive ? "on" : "")">DRIVE</div>
 			<div class="mode assist @(Ship.FlightAssist ? "on" : "off")">ASSIST @(Ship.FlightAssist ? "ON" : "OFF")</div>
 		</div>
 
@@ -71,42 +71,6 @@
 		<div class="prompt">@Prompt</div>
 	}
 
-	<div class="help">
-		<div class="ships">
-			@for ( int i = 0; i < ShipNames.Count; i++ )
-			{
-				var idx = i;
-				<div class="slot @(Pilot?.CurrentShipIndex == idx ? "on" : "")"><b>@(idx + 1)</b> @ShipNames[idx]</div>
-			}
-		</div>
-		<div class="keys">
-		@if ( OnFoot )
-		{
-			<span><b>WASD</b> walk</span>
-			<span><b>MOUSE</b> look</span>
-			<span><b>E</b> use</span>
-			<span><b>1-6</b> hotbar</span>
-			<span><b>TAB</b> inventory</span>
-			<span><b>B</b> build</span>
-		}
-		else
-		{
-			<span><b>W/S</b> thrust</span>
-			<span><b>@(Ship?.Mode == FlightMode.Drive ? "A/D" : "MOUSE")</b> @(Ship?.Mode == FlightMode.Drive ? "turn" : "aim")</span>
-			<span><b>@(Ship?.Mode == FlightMode.Drive ? "Q/E" : "A/D Q/E")</b> strafe</span>
-			<span><b>SHIFT</b> boost</span>
-			<span><b>C</b> mode</span>
-			<span><b>SPACE</b> assist</span>
-			<span><b>M</b> map</span>
-			<span><b>K</b> jump</span>
-			<span><b>TAB</b> inventory</span>
-			@if ( Pilot?.Character is not null )
-			{
-				<span><b>F</b> leave helm</span>
-			}
-		}
-		</div>
-	</div>
 </root>
 
 @code
@@ -119,7 +83,26 @@
 	/// <summary>Context prompt: what E does on foot.</summary>
 	string Prompt => OnFoot && PlayerCharacter.Local is PlayerCharacter c && c.IsValid() && c.Focus is Interactable f && f.IsValid() ? $"[E]  {f.GetPrompt( c )}" : null;
 
-	List<string> ShipNames => new();
+	/// <summary>The helm's key reminders (right side, see ControlHints). Flight is always strafe mode for now
+	/// (C is disabled), and the map is the ship computer's starmap, so neither has a key here.</summary>
+	List<ControlHints.Hint> ShipHints
+	{
+		get
+		{
+			var list = new List<ControlHints.Hint>
+			{
+				new( "THRUST", "w", "s" ),
+				new( "STRAFE", "a", "d" ),
+				new( "AIM", "mouse_move" ),
+				new( "BOOST", "shift" ),
+				new( "FLIGHT ASSIST", "space" ),
+				new( "JUMP", "k" ),
+				new( "INVENTORY", "tab" ),
+			};
+			if ( Pilot?.Character is not null ) list.Add( new( "LEAVE HELM", "f" ) );
+			return list;
+		}
+	}
 
 	/// <summary>The jump drive: where it's set to and what the trip costs, or how the jump is going.</summary>
 	string JumpLine
@@ -173,8 +156,8 @@
 	protected override int BuildHash()
 	{
 		var hash = HashCode.Combine(
-			Ship, Ship?.Speed.FloorToInt() / 10, Ship?.Mode, Ship?.FlightAssist, Ship?.IsBoosting,
-			Ship?.Shield.CeilToInt(), Ship?.Hull.CeilToInt(), Pilot?.CurrentShipIndex );
+			Ship, Ship?.Speed.FloorToInt() / 10, Pilot?.Character is not null, Ship?.FlightAssist, Ship?.IsBoosting,
+			Ship?.Shield.CeilToInt(), Ship?.Hull.CeilToInt() );
 
 		foreach ( var g in WeaponGroups() )
 			hash = HashCode.Combine( hash, (int)(g.Ready * 20f), g.Lock );

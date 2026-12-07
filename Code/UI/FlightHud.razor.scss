@@ -89,37 +89,6 @@ FlightHud {
 	}
 }
 
-.help {
-	position: absolute;
-	top: 24px;
-	left: 24px;
-	right: 24px;
-	flex-direction: column;
-	gap: 8px;
-
-	.ships, .keys {
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-
-	.slot {
-		padding: 4px 10px;
-		font-size: 12px;
-		background-color: rgba(8, 14, 24, 0.6);
-		color: rgba(255, 255, 255, 0.55);
-
-		b { color: #4fb3ff; margin-right: 6px; }
-		&.on { color: white; background-color: rgba(79, 179, 255, 0.45); b { color: white; } }
-	}
-
-	.keys span {
-		font-size: 12px;
-		opacity: 0.75;
-		margin-right: 10px;
-		b { color: white; margin-right: 4px; }
-	}
-}
-
 .weapons {
 	position: absolute;
 	left: 360px;
