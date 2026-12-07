@@ -1,0 +1,46 @@
+// The ring outside your front door (HomeBeacon.razor), drawn flat on the street: a glowing pink ring, a soft pink floor
+// glow, a ring pulsing outward and a house in the middle. Fades in and out.
+HomeBeacon {
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.beacon {
+	width: 100%;
+	height: 100%;
+	align-items: center;
+	justify-content: center;
+	opacity: 0;
+	transition: opacity 0.5s ease;
+	&.on { opacity: 1; }
+}
+
+.ring {
+	position: absolute;
+	width: 150px; height: 150px;
+	border-radius: 50%;
+	border: 10px solid #ff46c8;
+	box-shadow: 0 0 30px #ff46c8;
+}
+
+.core {
+	position: absolute;
+	width: 130px; height: 130px;
+	border-radius: 50%;
+	background-color: rgba(255, 70, 200, 0.28);
+}
+
+.pulse {
+	position: absolute;
+	border-radius: 50%;
+	border: 6px solid rgba(255, 70, 200, 0.5);
+}
+
+.icon {
+	position: absolute;
+	font-family: "Material Icons";
+	font-size: 70px;
+	color: #ffe3f6;
+	text-shadow: 0 0 12px #ff46c8;
+}

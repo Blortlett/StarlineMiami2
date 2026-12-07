@@ -453,6 +453,16 @@
 			</div>
 		}
 
+		@if ( HomeMarker is Marker hm )
+		{
+			@* The way home (HomeBeacon): a pink pin with a house in it floating just above the ring outside your front door, else on the screen edge. *@
+			<div class="home-marker @(hm.Clamped ? "edge" : "")" style="left: @(hm.Pos.x)px; top: @(hm.Clamped ? hm.Pos.y : hm.Pos.y - 52)px;">
+				@if ( hm.Clamped ) { <div class="hm-arrow" style="transform: rotate(@(hm.Angle)deg);"></div> }
+				<div class="hm-pin"><i>home</i></div>
+				@if ( !hm.Clamped ) { <div class="hm-tail"></div> }
+			</div>
+		}
+
 		@foreach ( var mk in new[] { QuestMarker, NavMarker } )
 		{
 			@if ( mk is Marker m )
@@ -626,6 +636,23 @@
 
 	Marker? QuestMarker;
 	Marker? NavMarker;
+	Marker? HomeMarker;
+	GameObject _homeBeacon;
+
+	/// <summary>The client-only pink ring outside your front door (it also decides when the home pointer shows).</summary>
+	void EnsureHomeBeacon()
+	{
+		if ( _homeBeacon.IsValid() ) return;
+		_homeBeacon = new GameObject( true, "Home Beacon" ) { NetworkMode = NetworkMode.Never, Flags = GameObjectFlags.NotSaved };
+		_homeBeacon.WorldScale = 4f;
+		var wp = _homeBeacon.AddComponent<Sandbox.WorldPanel>();
+		wp.PanelSize = new Vector2( 420, 420 );
+		wp.LookAtCamera = false;
+		wp.HorizontalAlign = Sandbox.WorldPanel.HAlignment.Center;
+		wp.VerticalAlign = Sandbox.WorldPanel.VAlignment.Center;
+		wp.InteractionRange = 0;
+		_homeBeacon.AddComponent<HomeBeacon>();
+	}
 
 	Marker? Place( Vector3 world, PlayerCharacter me, string kind )
 	{
@@ -655,7 +682,11 @@
 	{
 		QuestMarker = null;
 		NavMarker = null;
+		HomeMarker = null;
+		EnsureHomeBeacon();
 		if ( Character is not PlayerCharacter me || me.MapOpen ) return;
+
+		if ( HomeBeacon.PointerTarget is Vector3 homeAt ) HomeMarker = Place( homeAt, me, "home" );
 
 		if ( QuestTarget is Vector3 world && !QuestLogOpen && Quests.Tracked?.Arrived?.Invoke( me ) != true )
 			QuestMarker = Place( world, me, "quest" );
@@ -686,6 +717,12 @@
 		if ( Held is not null && (Inv?.IsOpen != true || (Held.Kind is SlotKind.Weapon or SlotKind.Fuel && ShipSlots is null) || (Held.Kind == SlotKind.Cargo && Cargo is null)) ) Held = null;
 	}
 
+	protected override void OnDestroy()
+	{
+		if ( _homeBeacon.IsValid() ) _homeBeacon.Destroy();
+		base.OnDestroy();
+	}
+
 	/// <summary>"2:41" for the WANTED timer.</summary>
 	public static string WantedClock( float seconds )
 	{
@@ -704,7 +741,7 @@
 		hash = HashCode.Combine( hash, Cargo, Cargo?.Version, FightingCaptain, FightingCaptain?.Health.CeilToInt() );
 		hash = HashCode.Combine( hash, Wanted.Local?.Stars, Wanted.Local?.WantedFor.CeilToInt() );
 		hash = HashCode.Combine( hash, Character?.LoadedRounds( Character?.HeldWeapon ), Character?.IsReloading );
-		hash = HashCode.Combine( hash, Character?.OpenQuestBoard, Quests?.Version, Quests?.Remaining, QuestMarker, NavMarker );
+		hash = HashCode.Combine( hash, Character?.OpenQuestBoard, Quests?.Version, Quests?.Remaining, QuestMarker, NavMarker, HomeMarker );
 		hash = HashCode.Combine( hash, QuestLogOpen, SelectedKey, Quests?.TrackedKey, Character?.OpenShipyard, SelectedShip, ShipyardTrader.OwnedShip( PlayerPilot.Local ) );
 		hash = HashCode.Combine( hash, Character?.OpenBlackjack, Character?.OpenComputer, Character?.MapOpen );
 		if ( DraggedItem is not null || (Inv?.IsOpen == true && Hovered is not null) ) hash = HashCode.Combine( hash, Mouse.Position );

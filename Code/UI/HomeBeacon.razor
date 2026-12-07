@@ -1,0 +1,68 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits PanelComponent
+
+@* The way home. A pink ring on the street outside your home's front door (a WorldPanel lying flat, facing the top-down
+   camera), and PlayerHud's house-icon pointer to the same spot (HomeBeacon.PointerTarget). Both hide while you're inside
+   your home, come back ShowDelay seconds after you step out, and the ring fades away as you walk up to the door.
+   Client-only: PlayerHud makes one on a NetworkMode.Never object; nobody else sees your home. *@
+
+<root>
+	<div class="beacon @(_shown ? "on" : "")">
+		<div class="pulse" style="width: @(PulseSize)px; height: @(PulseSize)px; border-color: rgba(255, 70, 200, @PulseAlpha);"></div>
+		<div class="ring"></div>
+		<div class="core"></div>
+		<i class="icon">home</i>
+	</div>
+</root>
+
+@code
+{
+	/// <summary>Seconds outside your home before the ring and pointer appear.</summary>
+	public const float ShowDelay = 3f;
+
+	/// <summary>Within this (units, flat) of the spot outside the door, both hide: you're there.</summary>
+	public const float NearRadius = 110f;
+
+	/// <summary>How far out of the front doorway the ring sits (units).</summary>
+	public const float DoorOffset = 75f;
+
+	/// <summary>Where the HUD's home pointer should point this frame (world), or null to hide it.</summary>
+	public static Vector3? PointerTarget { get; private set; }
+
+	bool _shown;
+	TimeSince _outside;     // since you were last inside your home (or off the station)
+
+	float PulseT => (Time.Now * 0.7f) % 1f;
+	float PulseSize => 120f + PulseT * 260f;
+	string PulseAlpha => (MathF.Pow( 1f - PulseT, 1.6f ) * 0.9f).ToString( "0.00", System.Globalization.CultureInfo.InvariantCulture );
+
+	protected override void OnUpdate()
+	{
+		PointerTarget = null;
+		bool show = false;
+
+		var me = PlayerCharacter.Local;
+		var home = PlayerPilot.Local?.HomeHouse;
+		var si = me.IsValid() ? me.Interior as ShipInterior : null;
+		if ( me.IsValid() && me.OnStation && home.IsValid() && si.IsValid() && home.Ship == si.Ship && home.StreetDoor >= 0 )
+		{
+			if ( HouseLocks.IsInside( home, me ) ) _outside = 0;
+			var spot = home.OutsidePoint( home.StreetDoor, DoorOffset );
+			var world = si.WorldTransform.PointToWorld( new Vector3( spot.x, spot.y, si.FloorHeight ) );
+			var here = new Vector2( me.LocalPosition.x, me.LocalPosition.y );
+
+			WorldPosition = world + si.WorldRotation.Up * 1.5f;      // just off the floor
+			WorldRotation = si.WorldRotation * Rotation.FromYaw( 180f ) * new Rotation( 0, -0.70710677f, 0, 0.70710677f );   // flat, facing up, house upright on screen
+
+			show = _outside >= ShowDelay && (here - spot).Length > NearRadius;
+			if ( show && !me.MapOpen ) PointerTarget = world;
+		}
+		else _outside = 0;
+
+		_shown = show;
+	}
+
+	protected override int BuildHash() => _shown ? HashCode.Combine( (int)(Time.Now * 60f) ) : 0;
+}

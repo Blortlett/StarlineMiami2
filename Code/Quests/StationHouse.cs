@@ -129,10 +129,23 @@ public class StationHouse : Component
 		}
 	}
 
-	/// <summary>Just outside the front door, on the street side (ship-local), e.g. where someone is put out.</summary>
-	public Vector2 OutsidePoint( float distance = 70f )
+	/// <summary>The door you'd call the front door: the first street door (on the road side), else any outside door, else -1.
+	/// The home pointer (<see cref="HomeBeacon"/>) leads here.</summary>
+	public int StreetDoor
 	{
-		int front = FrontDoor;
+		get
+		{
+			for ( int i = 0; i < Doors.Count; i++ ) if ( IsOutsideDoor( i ) && IsArcDoor( i ) ) return i;
+			return FrontDoor;
+		}
+	}
+
+	/// <summary>Just outside the front door, on the street side (ship-local), e.g. where someone is put out.</summary>
+	public Vector2 OutsidePoint( float distance = 70f ) => OutsidePoint( FrontDoor, distance );
+
+	/// <summary>Just outside doorway <paramref name="front"/>, on the outside (ship-local).</summary>
+	public Vector2 OutsidePoint( int front, float distance )
+	{
 		if ( front < 0 ) return Center2;
 		var d = DoorPoint( front );
 		var away = d - Center2;
