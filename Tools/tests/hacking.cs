@@ -91,4 +91,17 @@ SpaceBox.Shell.StripTags( homePc.RunCommand( who, 3, "logout" ).Output );   // n
 string back = SpaceBox.Shell.StripTags( homePc.RunCommand( who, 3, "whoami" ).Output ).Trim();
 r["logout returns to proxy"] = back == ownerA;
 
+// ── Door control: session 3 is ssh'd into npcA as its owner, so it can open npcA's doors from afar.
+var houseA = npcA.House;
+int di = houseA.FrontDoor >= 0 ? houseA.FrontDoor : Enumerable.Range( 0, houseA.Doors.Count ).First( houseA.IsOutsideDoor );
+r["npcA door locked at start"] = locks.IsDoorLocked( houseA, di );
+r["door list shows locks"] = SpaceBox.Shell.StripTags( homePc.RunCommand( who, 3, "door" ).Output ).Contains( "LOCKED" );
+string unlock = SpaceBox.Shell.StripTags( homePc.RunCommand( who, 3, $"door {di + 1} unlock" ).Output );
+await Settle( 0.3f );
+r["ssh owner unlocked door"] = unlock.Contains( "unlocked" ) && !locks.IsDoorLocked( houseA, di );
+// A guest shell on the same machine may not touch the locks.
+r["guest door denied"] = SpaceBox.Shell.StripTags( npcA.RunCommand( who, 1, $"door {di + 1} lock" ).Output ).Contains( "Permission denied" );
+// Re-lock it so we leave the house as we found it.
+homePc.RunCommand( who, 3, $"door {di + 1} lock" );
+
 return r;

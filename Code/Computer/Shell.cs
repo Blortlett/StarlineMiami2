@@ -70,6 +70,7 @@ public static class Shell
 		("mv", "mv <from> <to>", "move or rename"),
 		("scan", "scan", "list machines on this subnet"),
 		("ssh", "ssh [user@]<ip>", "log into another machine"),
+		("door", "door [n] [lock|unlock]", "list or control this home's doors"),
 		("ifconfig", "ifconfig", "print this machine's address"),
 		("clear", "clear", "clear the screen"),
 		("whoami", "whoami", "print your user name"),
@@ -211,6 +212,7 @@ public static class Shell
 
 			case "scan": Scan( ctx, outBuf ); break;
 			case "ssh": Ssh( ctx, rest, outBuf ); break;
+			case "door": Door( ctx, rest, outBuf ); break;
 			case "ifconfig":
 			case "ip":
 				outBuf.Append( $"[[cyan]]inet[[/]] {ctx.Here.Profile.Ip}  [[dim]]subnet {ctx.Here.Profile.Subnet}.0.0/16[[/]]\n" );
@@ -431,6 +433,46 @@ public static class Shell
 		ctx.Session.Hops.Add( new ShellHop { Computer = target, User = acct.User } );
 		o.Append( $"[[green]]connected to {target.HostName} ({ip}) as {acct.User}[[/]]\n" );
 		if ( traced ) o.Append( "[[yellow]]no proxy: this connection was traced to you.[[/]]\n" );
+	}
+
+	/// <summary>
+	/// Control the doors of the house this machine belongs to. The machine is only a client of the always-running lock
+	/// service (<see cref="HouseLocks"/>, which owns every house's locks whether or not anyone has touched its computer);
+	/// this sends it a command. Only the owner account may change a lock, so logging in as the resident — your own, or
+	/// one you've cracked and ssh'd into — is what lets you open their doors.
+	/// </summary>
+	static void Door( Ctx ctx, List<string> rest, StringBuilder o )
+	{
+		var house = (ctx.Here as StationComputer)?.House;
+		if ( !house.IsValid() ) { o.Append( Err( "door", "no home automation on this machine" ) ); return; }
+		var locks = HouseLocks.Of( ctx.Scene );
+		if ( locks is null ) { o.Append( Err( "door", "lock service offline" ) ); return; }
+
+		bool isOwner = ctx.User == ctx.Here.Profile.Owner()?.User || ctx.User == VirtualFs.Root_;
+		var outs = Enumerable.Range( 0, house.Doors.Count ).Where( house.IsOutsideDoor ).ToList();
+
+		if ( rest.Count == 0 )
+		{
+			o.Append( $"[[bold]]home automation[[/]] [[dim]]// {house.DisplayName}[[/]]\n" );
+			foreach ( var i in outs )
+				o.Append( $"  [[cyan]]door {i + 1,-2}[[/]] {house.DoorName( i ),-16} {(locks.IsDoorLocked( house, i ) ? "[[red]]LOCKED[[/]]" : "[[green]]OPEN[[/]]")}\n" );
+			o.Append( isOwner ? "[[dim]]use: door <n> unlock | lock[[/]]\n" : "[[dim]]you are not the owner: lock control denied.[[/]]\n" );
+			return;
+		}
+
+		if ( rest.Count < 2 || !int.TryParse( rest[0], out int n ) ) { o.Append( Err( "door", "usage: door <n> lock|unlock" ) ); return; }
+		int idx = n - 1;
+		if ( idx < 0 || idx >= house.Doors.Count || !house.IsOutsideDoor( idx ) ) { o.Append( Err( "door", $"no outside door {n}" ) ); return; }
+
+		string verb = rest[1].ToLowerInvariant();
+		bool locked;
+		if ( verb is "unlock" or "open" ) locked = false;
+		else if ( verb is "lock" or "close" ) locked = true;
+		else { o.Append( Err( "door", $"unknown action '{verb}' (lock|unlock)" ) ); return; }
+
+		if ( !isOwner ) { o.Append( Err( "door", "Permission denied (owner only)" ) ); return; }
+		locks.SetDoorLock( house, idx, locked );
+		o.Append( $"[[green]]door {n} ({house.DoorName( idx )}) {(locked ? "locked" : "unlocked")}.[[/]]\n" );
 	}
 
 	static bool Owns( Ctx ctx, Computer target, string playerKey )

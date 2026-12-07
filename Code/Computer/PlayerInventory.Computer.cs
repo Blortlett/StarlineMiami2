@@ -164,7 +164,10 @@ public partial class PlayerInventory
 		if ( !pc.IsValid() || !house.IsValid() || locks is null || !house.IsOutsideDoor( door ) ) return;
 		var body = Body;
 		if ( !Near( body, pc ) ) { Notify( "Walk up to the computer", true ); return; }
-		if ( !locks.IsOwnedBy( house, body ) ) { Notify( "Access denied: only the owner can change the locks", true ); return; }
+		// Authorised if you own the house, or you're logged into its computer as the owner account (your own, or one you
+		// cracked) - the same session check the terminal's `door` command uses.
+		bool asOwner = pc.AccountFor( Network.OwnerId ) is string a && a == pc.Profile.Owner()?.User;
+		if ( !asOwner && !locks.IsOwnedBy( house, body ) ) { Notify( "Access denied: only the owner can change the locks", true ); return; }
 		locks.SetDoorLock( house, door, locked );
 	}
 }
