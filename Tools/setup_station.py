@@ -856,14 +856,35 @@ MB = {
 }
 
 
+# Models that never block: flat litter, and things that only ever sit on top of something else.
+FLAT = {"foodpacket_01", "foodpacket_02", "foodpacket_03", "foodpacket_04", "foodtray_01", "screen_01", "rubble_pebbles_01",
+        "rubble_pebbles_02", "hose_01"}
+MOUND = 0.7     # a rubble pile's slopes are knee-high at the edges: only its middle blocks
+
+
+def aabb(x, y, w, h, yaw):
+    """Half extents of a w by h rectangle at (x, y) turned by yaw: (cx, cy, ex, ey)."""
+    c, s = abs(math.cos(math.radians(yaw))), abs(math.sin(math.radians(yaw)))
+    return x, y, (c * w + s * h) / 2, (s * w + c * h) / 2
+
+
 class Grp:
-    """A prop group in its own frame: +X points into the room (its back, -X, goes against a wall); fx by fy footprint."""
+    """A prop group in its own frame: +X points into the room (its back, -X, goes against a wall); fx by fy footprint.
+    Its collision is one invisible wall box: the tight bounds of the solid parts actually in it (not the nominal fx by
+    fy), so you walk right up to the art. Keep the parts of a group squared up and in a row so that box hugs them."""
 
     def __init__(self, fx, fy, block=True):
         self.fx, self.fy, self.block, self.parts = fx, fy, block, []
+        self.feet = []          # (cx, cy, ex, ey, z, solid) per part with a footprint
+        self.loose = False      # a tipped-over part: no tight bounds, fall back to fx by fy
 
-    def add(self, m, x=0.0, y=0.0, z=0.0, yaw=None, s=1.0, tint=None, pitch=0.0):
-        """Model m (an MB key) with its footprint centred at (x, y). yaw None = back to the group's back."""
+    def free(self, x, y, ex, ey, gap=1.0):
+        """True if a footprint at (x, y) with half extents ex, ey touches no floor-level part of the group."""
+        return all(abs(x - cx) >= ex + qx + gap or abs(y - cy) >= ey + qy + gap for cx, cy, qx, qy, z, _ in self.feet if z < 1)
+
+    def add(self, m, x=0.0, y=0.0, z=0.0, yaw=None, s=1.0, tint=None, pitch=0.0, solid=True):
+        """Model m (an MB key) with its footprint centred at (x, y). yaw None = back to the group's back. solid=False:
+        small loose bits you can walk through (kept off the other parts, but left out of the collision box)."""
         sx, sy, mx, my, mz, back = MB[m]
         if yaw is None: yaw = 180 - back
         ss = s if isinstance(s, tuple) else (s, s, s)
@@ -871,11 +892,24 @@ class Grp:
         c, sn = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
         self.parts.append(("m", FUR + (f"sm_env_{m}.vmdl" if m.startswith("rubble") else f"sm_prop_{m}.vmdl"), x + cx * c - cy * sn, y + cx * sn + cy * c, z - mz * ss[2],
                            yaw, pitch, ss, tint))
+        if pitch: self.loose = True
+        elif m not in FLAT:
+            k = MOUND if m.startswith("rubble") else 1.0
+            self.feet.append(aabb(x, y, sx * ss[0] * k, sy * ss[1] * k, yaw) + (z, solid))
         return self
 
     def box(self, x, y, sx, sy, sz, tint, z=0.0, yaw=0.0):
         self.parts.append(("m", BOX, x, y, z + sz / 2, yaw, 0, (sx / 50, sy / 50, sz / 50), tint))
+        if sz > 4: self.feet.append(aabb(x, y, sx, sy, yaw) + (z, True))
         return self
+
+    def bounds(self):
+        """(cx, cy, ex, ey) of the group's collision box, in its frame."""
+        feet = [f for f in self.feet if f[5]]
+        if self.loose or not feet: return 0.0, 0.0, self.fx / 2, self.fy / 2
+        x0 = min(cx - ex for cx, cy, ex, ey, z, _ in feet); x1 = max(cx + ex for cx, cy, ex, ey, z, _ in feet)
+        y0 = min(cy - ey for cx, cy, ex, ey, z, _ in feet); y1 = max(cy + ey for cx, cy, ex, ey, z, _ in feet)
+        return (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
 
     def rug(self, x, y, sx, sy, tint):
         self.parts.append(("f", None, x, y, -2.5, 0, 0, (sx, sy, 8), tint))
@@ -901,7 +935,10 @@ class Grp:
                                     "LightColor": tint, "Radius": ss, "Attenuation": 1.2, "Shadows": False}],
                                pos=f"{px:.2f},{py:.2f},{pz}"))
         if self.block:
-            return prop(name, x, y, yaw, (round(self.fx), round(self.fy)), kids)
+            bx, by, ex, ey = self.bounds()
+            if abs(bx) < 0.5 and abs(by) < 0.5:
+                return prop(name, x, y, yaw, (round(2 * ex), round(2 * ey)), kids)
+            kids.append(blocker(f"{name} Block", bx, by, 0, (round(2 * ex), round(2 * ey))))
         return go(name, children=kids, pos=f"{x:.1f},{y:.1f},{FLOOR}", rot=yaw_rot(yaw))
 
 
@@ -1000,7 +1037,11 @@ def long_crates(rng):   # a row of wide crates along the wall
 def oxygen(rng):        # a cluster of gas bottles
     gp = Grp(60, 60)
     for k in range(rng.randint(3, 6)):
-        gp.add(rng.choice(("oxygen_tank", "oxygen_tank_large")), x=rng.uniform(-20, 20), y=rng.uniform(-20, 20), s=1.6)
+        for _ in range(12):     # bottles stand touching, never inside each other
+            x, y = rng.uniform(-19, 19), rng.uniform(-19, 19)
+            if gp.free(x, y, 10.5, 10.5):
+                gp.add(rng.choice(("oxygen_tank", "oxygen_tank_large")), x=x, y=y, s=1.6)
+                break
     return gp
 
 
@@ -1207,22 +1248,106 @@ def dumpster(rng):
     return gp.box(0, 0, 66, 134, 4, DARK, z=52)
 
 
-def bins(rng):          # a couple of bins with rubbish bags dumped round them
-    gp = Grp(90, 90)
-    for k in range(rng.randint(1, 3)):
-        gp.add("barrel_01", x=rng.uniform(-25, 25), y=rng.uniform(-25, 25), s=2.3)
-    for k in range(rng.randint(1, 4)):
-        gp.box(rng.uniform(-30, 30), rng.uniform(-30, 30), rng.uniform(16, 24), rng.uniform(18, 28), rng.uniform(10, 16),
-               rng.choice(("0.05,0.06,0.06,1", "0.12,0.20,0.12,1", "0.18,0.18,0.20,1")), yaw=rng.uniform(0, 90))
+BIN = 14 * 2.3         # a bin (barrel_01 at 2.3) is this wide
+
+
+def bins(rng):          # one or two bins side by side along the wall (never stacked), maybe a rubbish bag at the end
+    n = 1 if rng.random() < 0.45 else 2
+    bag = rng.random() < 0.5
+    bl = rng.uniform(18, 26)
+    length = n * (BIN + 1) + (bl + 1 if bag else 0)
+    gp = Grp(BIN, length)
+    y, d = (-length / 2, 1) if rng.random() < 0.5 else (length / 2, -1)     # lay the row out from either end
+    for _ in range(n):
+        gp.add("barrel_01", y=y + d * BIN / 2, s=2.3)
+        y += d * (BIN + 1)
+    if bag:     # in the row, no deeper than a bin, so the collision stays a thin strip along the wall
+        gp.box(-BIN / 2 + 12, y + d * bl / 2, 24, bl, rng.uniform(10, 16),
+               rng.choice(("0.05,0.06,0.06,1", "0.12,0.20,0.12,1", "0.18,0.18,0.20,1")), yaw=rng.uniform(-6, 6))
     return gp
 
 
-def junk(rng):          # a pile of loose crates
-    gp = Grp(80, 80)
-    for k in range(rng.randint(2, 4)):
-        gp.add(rng.choice(("crate_01", "crate_02", "crate_wide_01")), x=rng.uniform(-15, 15), y=rng.uniform(-15, 15),
-               z=0 if k < 2 else 42, yaw=rng.uniform(0, 360), s=1.8)
+# crates at 1.8: (model, yaw in the group, depth out from the wall, length along it); crate_02 turned to lie along the wall
+JUNK = [("crate_01", 0, 26 * 1.8, 29 * 1.8), ("crate_wide_01", 0, 26 * 1.8, 49 * 1.8), ("crate_02", 90, 28 * 1.8, 55 * 1.8)]
+CRATE_H = 42            # crate_01 / crate_wide_01 height at 1.8: a crate stacked on top sits here
+
+
+def junk(rng):          # loose crates in a row along the wall, squared up; now and then one stacked on top
+    row = [rng.choice(JUNK) for _ in range(2 if rng.random() < 0.7 else 3)]
+    depth = max(d for _, _, d, _ in row)
+    length = sum(l for *_, l in row) + 2 * (len(row) - 1)
+    gp = Grp(depth, length)
+    y = -length / 2
+    tops = []
+    for m, yaw, d, l in row:
+        gp.add(m, x=-depth / 2 + d / 2, y=y + l / 2, yaw=yaw + rng.uniform(-3, 3), s=1.8)
+        if m != "crate_02": tops.append((-depth / 2 + d / 2, y + l / 2))
+        y += l + 2
+    if tops and rng.random() < 0.6:     # stacked crates can overlap the ones under them, that's fine
+        x, y = rng.choice(tops)
+        gp.add("crate_01", x=x, y=y + rng.uniform(-8, 8), z=CRATE_H, yaw=rng.uniform(-12, 12), s=1.8)
     return gp
+
+
+def alley_mouths(info):
+    """(e0, e1) angles of each cross alley."""
+    lo, block, alley = info["lo"], info["block"], info["alley"]
+    return [(lo + (k + 1) * block + k * alley, lo + (k + 1) * block + (k + 1) * alley) for k in range(2)]
+
+
+def pack_alley(name, e0, e1, r0, r1, items, clear, rng):
+    """Props against the two side walls of one alley row, each wall a line of them that never overlap."""
+    out, used = [], {1: [], -1: []}       # per wall: (r, length along it) of what's there
+    for i, gp in enumerate(items):
+        for _ in range(20):
+            edge, sgn = rng.choice(((e0, 1), (e1, -1)))       # sgn: into the alley from that wall
+            r = rng.uniform(r0 + 30 + gp.fy / 2, r1 - 30 - gp.fy / 2)
+            if any(abs(r - q) < (gp.fy + ql) / 2 + 8 for q, ql in used[sgn]): continue
+            a = edge + sgn * math.degrees((T / 2 + gp.fx / 2 + 2) / r)
+            x, y = polar(a, r, 0)
+            if clear(x, y, 130 + gp.fy / 2):
+                out.append(gp.build(f"{name} {i}", x, y, a + 90 * sgn))
+                used[sgn].append((r, gp.fy))
+                break
+    return out
+
+
+def kerb_line(hall, side, r, lo, hi, pick, mouths, lamp_angles, clear, rng, mouth_prop=None):
+    """Rubbish along one kerb, end to end with gaps, never overlapping; kept off doorways and lamps, and out of the
+    alley mouths (each mouth may get mouth_prop tucked against one of its corners, leaving the way in open)."""
+    out, a, n = [], lo + rng.uniform(0, 1), 0
+
+    def put(gp, ac, rr):
+        nonlocal n
+        x, y = polar(ac, rr, 0)
+        out.append(gp.build(f"{hall} Kerb {side}-{n}", x, y, ac + (0 if side == 0 else 180)))
+        n += 1
+
+    def at(gp): return r + (gp.fx / 2 if side == 0 else -gp.fx / 2)
+    while a < hi:
+        gp = pick(rng)
+        rr = at(gp)
+        half = math.degrees(gp.fy / 2 / rr)
+        ac = a + half
+        x, y = polar(ac, rr, 0)
+        pad = math.degrees(20 / rr)
+        if ac + half < hi and clear(x, y, 85 + gp.fy / 2) \
+                and not any(ac + half > m0 - pad and ac - half < m1 + pad for m0, m1 in mouths) \
+                and all(abs(ac - la) > half + math.degrees(35 / rr) for la in lamp_angles):
+            put(gp, ac, rr)
+            a = ac + half + math.degrees(rng.uniform(40, 240) / r)
+        else:
+            a += math.degrees(rng.uniform(20, 60) / r)
+    if mouth_prop:
+        for m0, m1 in mouths:
+            if rng.random() < 0.6:
+                gp = mouth_prop(rng)
+                rr = at(gp)
+                half = math.degrees(gp.fy / 2 / rr)
+                ac = m0 + half if rng.random() < 0.5 else m1 - half     # flush with the alley's corner
+                if all(abs(ac - la) > half + math.degrees(35 / rr) for la in lamp_angles) and clear(*polar(ac, rr, 0), 85 + gp.fy / 2):
+                    put(gp, ac, rr)
+    return out
 
 
 def street(hall, info, rng):
@@ -1288,19 +1413,7 @@ def street(hall, info, rng):
         e1 = e0 + alley
         for row, (r0, r1) in enumerate(((R_IN, ROAD_IN), (ROAD_OUT, R_OUT))):
             items = [dumpster(rng)] + [bins(rng) for _ in range(rng.randint(3, 5))] + [junk(rng) for _ in range(rng.randint(1, 3))]
-            for i, gp in enumerate(items):
-                for _ in range(20):
-                    edge, sgn = rng.choice(((e0, 1), (e1, -1)))       # sgn: into the alley from that wall
-                    r = rng.uniform(r0 + 30 + gp.fy / 2, r1 - 30 - gp.fy / 2)
-                    off = T / 2 + gp.fx / 2 + 2
-                    a = edge + sgn * math.degrees(off / r)
-                    x, y = polar(a, r, 0)
-                    near = [o for o in out if o["Name"].startswith(f"{hall} Alley {k}{row}")]
-                    if clear(x, y, 130 + gp.fy / 2) and all(
-                            math.hypot(x - float(o["Position"].split(",")[0]), y - float(o["Position"].split(",")[1])) > 95
-                            for o in near):
-                        out.append(gp.build(f"{hall} Alley {k}{row} {i}", x, y, a + 90 * sgn))
-                        break
+            out += pack_alley(f"{hall} Alley {k}{row}", e0, e1, r0, r1, items, clear, rng)
             x, y = polar(e0 + alley / 2, (r0 + r1) / 2, 0)
             out.append(go(f"{hall} Alley {k}{row} Light", [{"__type": "Sandbox.PointLight", "__guid": g(f"{hall}/alley/{k}{row}"),
                           "__enabled": True, "LightColor": rng.choice(NEON[1:]), "Radius": 520, "Attenuation": 1.6,
@@ -1338,20 +1451,28 @@ def tipped_fridge(rng): return Grp(85, 45).box(0, 0, 85, 45, 40, DIRTY)
 def tipped_wardrobe(rng): return Grp(90, 95).box(0, 0, 90, 95, 32, WOOD)
 def tipped_stool(rng): return Grp(26, 21, block=False).add("stool_01", z=9, pitch=90, yaw=rng.uniform(0, 360))
 def tipped_chair(rng): return Grp(41, 66).add("straightseat_02", s=(1, 0.41, 1), pitch=-90, x=6, z=0, tint=DIRTY)
-def spilled_crates(rng):
-    gp = Grp(80, 80)
-    gp.add("crate_02", x=rng.uniform(-10, 10), y=rng.uniform(-10, 10), yaw=rng.uniform(0, 360), s=1.4)
+def spilled_crates(rng):  # a crate knocked askew, its contents spilled beside it (small bits, you walk through them)
+    gp = Grp(80, 88)
+    gp.add("crate_02", x=-18, yaw=rng.choice((90, 270)) + rng.uniform(-15, 15), s=1.4)
     for _ in range(rng.randint(1, 3)):
-        gp.add(rng.choice(("crate_ammo_01", "crate_health_01", "crate_ammo_02", "detail_box_04")), x=rng.uniform(-25, 25),
-               y=rng.uniform(-25, 25), yaw=rng.uniform(0, 360))
+        m = rng.choice(("crate_ammo_01", "crate_health_01", "crate_ammo_02", "detail_box_04"))
+        sx, sy = MB[m][:2]
+        for _ in range(12):
+            x, y, yaw = rng.uniform(-30, 30), rng.uniform(-30, 30), rng.uniform(0, 360)
+            _, _, ex, ey = aabb(x, y, sx, sy, yaw)
+            if abs(x) + ex < 40 and abs(y) + ey < 44 and gp.free(x, y, ex, ey, 2):
+                gp.add(m, x=x, y=y, yaw=yaw, solid=False)
+                break
     return gp
 
 
 # wrecks
 def rubble(rng):
-    gp = Grp(90, 90, block=rng.random() < 0.5)
-    gp.add(rng.choice(("rubble_pile_01", "rubble_pile_02")), s=rng.uniform(1.5, 2.6), yaw=rng.uniform(0, 360))
-    if rng.random() < 0.5: gp.add("rubble_pebbles_02", x=rng.uniform(-20, 20), y=rng.uniform(-20, 20), s=1.2, yaw=rng.uniform(0, 360))
+    m, sc = rng.choice(("rubble_pile_01", "rubble_pile_02")), rng.uniform(1.5, 2.6)
+    d = max(MB[m][:2]) * sc * 0.85      # the pile's spread (it's round-ish, whatever way it's turned)
+    gp = Grp(d, d, block=rng.random() < 0.5)
+    gp.add(m, s=sc, yaw=rng.uniform(0, 360))
+    if rng.random() < 0.5: gp.add("rubble_pebbles_02", x=rng.uniform(-d / 5, d / 5), y=rng.uniform(-d / 5, d / 5), s=1.2, yaw=rng.uniform(0, 360))
     return gp
 def wreckage(rng):      # a fallen ceiling panel and a broken pipe
     gp = Grp(70, 70, block=False).add("detail_panel_broken_01", yaw=rng.uniform(0, 360), s=1.3)
@@ -1508,10 +1629,14 @@ def fire_barrel(rng):   # a burning drum: a barrel with an orange glow
 def burnt_dumpster(rng): return Grp(62, 130).box(0, 0, 62, 130, 48, "0.07,0.06,0.05,1").box(0, 0, 66, 134, 3, "0.03,0.03,0.03,1", z=48)
 def burnt_cart(rng): return single("cart_01", 1.3, tint="0.12,0.10,0.09,1")
 def barricade(rng):     # crates and bits of panel piled along the kerb
-    gp = Grp(60, 200)
-    for y in (-70, -20, 30, 75):
-        if rng.random() < 0.85: gp.add(rng.choice(("crate_wide_01", "crate_01")), y=y + rng.uniform(-8, 8), yaw=rng.uniform(-15, 15), s=1.9)
-    return gp.add("detail_panel_broken_01", x=rng.uniform(-5, 5), y=rng.uniform(-40, 40), z=46, yaw=rng.uniform(0, 360), s=1.2)
+    row = [rng.choice(JUNK[:2]) for _ in range(rng.randint(3, 4))]
+    length = sum(l for *_, l in row) + 2 * (len(row) - 1)
+    gp = Grp(26 * 1.8, length)
+    y = -length / 2
+    for m, yaw, d, l in row:
+        gp.add(m, y=y + l / 2, yaw=rng.uniform(-3, 3), s=1.8)
+        y += l + 2
+    return gp.add("detail_panel_broken_01", y=rng.uniform(-length / 4, length / 4), z=CRATE_H, yaw=rng.uniform(0, 360), s=1.2)
 
 
 def slum_street(hall, info, rng, war=False):
@@ -1530,7 +1655,7 @@ def slum_street(hall, info, rng, war=False):
             x, y = polar(a, rmid, 0)
             out.append(ibox(f"{hall} Dash {k}", "Floor", x, y, a + 90, rng.uniform(50, 120), 10, color="0.45,0.38,0.14,1", z=FLOOR - 4.5))
         a += math.degrees(320 / rmid); k += 1
-    lamps = []
+    lamps = {0: [], 1: []}      # lamp angles per kerb
     for side, r, face in ((0, ROAD_IN + 45, 0), (1, ROAD_OUT - 45, 180)):
         step = math.degrees(1100 / r)
         a, k = lo - ENTRY / 2 + side * step / 2, 0
@@ -1542,21 +1667,15 @@ def slum_street(hall, info, rng, war=False):
                             color=rng.choice(("1,0.6,0.3,1", "0.9,0.85,0.6,1", NEON[1])), radius=480)
                 if dead: post["Children"] = post["Children"][:1]       # no light
                 out.append(post)
-                lamps.append((x, y))
+                lamps[side].append(a)
             a += step; k += 1
-    # kerbside rubbish: bins, junk, dumpsters and burning drums along both kerbs, kept off the doorways
-    placed = list(lamps)
+    # kerbside rubbish: bins, junk, dumpsters and burning drums along both kerbs, kept off the doorways and out of the
+    # alley mouths (a lamp or one dumpster by the corner is all that goes there)
+    kinds = ((bins, junk, rubble, rubble, burnt_dumpster, burnt_cart, fire_barrel, barricade, spilled_crates) if war
+             else (bins, bins, bins, junk, dumpster, fire_barrel, spilled_crates))
     for side, r in ((0, ROAD_IN + 30), (1, ROAD_OUT - 30)):
-        a = lo + rng.uniform(0, 1)
-        while a < hi:
-            gp = rng.choice((bins, junk, rubble, rubble, burnt_dumpster, burnt_cart, fire_barrel, barricade, spilled_crates)
-                            if war else (bins, bins, bins, junk, dumpster, fire_barrel, spilled_crates))(rng)
-            rr = r + (gp.fx / 2 if side == 0 else -gp.fx / 2)
-            x, y = polar(a, rr, 0)
-            if clear(x, y, 85 + gp.fy / 2) and all(math.hypot(x - px, y - py) > 100 for px, py in placed):
-                out.append(gp.build(f"{hall} Kerb {side}-{len(placed)}", x, y, a + (0 if side == 0 else 180)))
-                placed.append((x, y))
-            a += math.degrees(rng.uniform(60, 260) / r)
+        out += kerb_line(hall, side, r, lo, hi, lambda q: q.choice(kinds)(q), alley_mouths(info), lamps[side], clear, rng,
+                         burnt_dumpster if war else dumpster)
     if war:     # burn marks and smouldering heaps across the road, bigger rubble scattered between them
         for k in range(int((hi - lo) * 0.9)):
             x, y = polar(rng.uniform(lo - ENTRY, hi + ENTRY), rng.uniform(ROAD_IN + 80, ROAD_OUT - 80), 0)
@@ -1577,24 +1696,12 @@ def slum_street(hall, info, rng, war=False):
         out.append(model(f"{hall} Road Litter {k}", FUR + (f"sm_env_{m}.vmdl" if big else f"sm_prop_{m}.vmdl"),
                          pos=f"{x:.1f},{y:.1f},{FLOOR + 0.5}", rot=quat(rng.uniform(0, 360)),
                          scale=rng.uniform(0.8, 1.4) if big else rng.uniform(1.8, 2.6)))
-    # alleys: packed with junk against both walls
-    for k in range(2):
-        e0 = lo + (k + 1) * block + k * alley
-        e1 = e0 + alley
+    # alleys: junk lined up along both side walls, the middle left clear to walk down
+    for k, (e0, e1) in enumerate(alley_mouths(info)):
         for row, (r0, r1) in enumerate(((R_IN, ROAD_IN), (ROAD_OUT, R_OUT))):
-            items = [dumpster(rng), dumpster(rng), fire_barrel(rng)] + [bins(rng) for _ in range(rng.randint(5, 7))] + \
-                    [junk(rng) for _ in range(rng.randint(2, 4))] + [rubble(rng) for _ in range(2)]
-            near = []
-            for i, gp in enumerate(items):
-                for _ in range(20):
-                    edge, sgn = rng.choice(((e0, 1), (e1, -1)))
-                    r = rng.uniform(r0 + 30 + gp.fy / 2, r1 - 30 - gp.fy / 2)
-                    a = edge + sgn * math.degrees((T / 2 + gp.fx / 2 + 2) / r)
-                    x, y = polar(a, r, 0)
-                    if clear(x, y, 130 + gp.fy / 2) and all(math.hypot(x - px, y - py) > 90 for px, py in near):
-                        out.append(gp.build(f"{hall} Alley {k}{row} {i}", x, y, a + 90 * sgn))
-                        near.append((x, y))
-                        break
+            items = [dumpster(rng)] + ([fire_barrel(rng)] if rng.random() < 0.5 else []) + \
+                    [bins(rng) for _ in range(rng.randint(2, 3))] + [junk(rng) for _ in range(rng.randint(1, 2))] + [rubble(rng)]
+            out += pack_alley(f"{hall} Alley {k}{row}", e0, e1, r0, r1, items, clear, rng)
     return out
 
 
