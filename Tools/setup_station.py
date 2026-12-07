@@ -522,7 +522,7 @@ def housing(name, mid, rng):
                             cur["side"].append((a0, d)); prev["side"].append((a0, d))
                         elif "ruin" in (state, prev["state"]) and rng.random() < (0.9 if war else 0.75):
                             d, hole = rng.uniform(r0 + 170, r1 - 170), rng.uniform(80, 160)
-                            if "lived" in (state, prev["state"]): w.radial(a0, r0, r1)     # lived-in houses lock: no way round the door
+                            if {state, prev["state"]} & {"lived", "looted"}: w.radial(a0, r0, r1)     # houses that lock: no way round the door
                             else:
                                 w.radial(a0, r0, r1, [(d, hole)])
                                 cur["side"].append((a0, d)); prev["side"].append((a0, d))
@@ -1567,6 +1567,7 @@ def storage_crate(): return single("crate_wide_01", 1.6)
 
 
 LOOTBOX = "prefabs/props/lootbox.prefab"
+LOOTBOX_TABLE = "loot/house_lootbox.loot"   # the small lootboxes' table (in their prefab); the big house crates use it too
 LOOTBOX_SIZE = (37, 41)     # its InteriorBox (crate_01 at 1.4)
 
 
@@ -1591,7 +1592,7 @@ def house_logic(hall, h, kind, at):
                 "Hall": hall, "HouseNumber": h["no"]}
     else:
         comp = {"__type": "SpaceBox.HouseCrate", "__guid": g(name + "/c"), "__enabled": True,
-                "Hall": hall, "House": h["no"], "Range": 110}
+                "Hall": hall, "House": h["no"], "Range": 110, "Prompt": "Search crate", "Table": LOOTBOX_TABLE, "Size": 16}
     return go(name, [comp], pos=f"{x:.1f},{y:.1f},{FLOOR}", rot=yaw_rot(yaw))
 
 
@@ -1720,8 +1721,8 @@ def slum_street(hall, info, rng, war=False):
 
 
 # ── Doors: a sliding door (models/doors, Code/Interior/Door.cs) in every normal-width doorway of a house (road, alley and
-# between rooms), in the slums first (DOOR_HALLS). Wrecks' blown-open fronts, holes and inside doorways get none. Some doors in looted houses and wrecks are
-# jammed part (or all the way) open. A door is visual only and streams with its section.
+# between rooms), in the slums first (DOOR_HALLS). Wrecks' blown-open fronts, holes and inside doorways get none. Doors in wrecks are
+# jammed part (or all the way) open; lived-in and looted houses' doors work (they lock: Code/Quests/HouseLocks.cs). A door is visual only and streams with its section.
 DOOR_HALLS = ("Ring SE",)
 DOORS_DIR = "models/doors/"
 DOOR_MID = 98.43        # the frame model spans 0..196.85 along its Y; the opening's middle is here
@@ -1755,7 +1756,7 @@ def house_exits(hall, h, rng):
             x, y = polar(p, q, 0)
             yaw = p + 90 if (q - r0) >= (r1 - q) else p - 90
         state = h.get("state")
-        jam = rng.uniform(0.5, 1.0) if state == "ruin" else rng.uniform(0.25, 0.7) if state == "looted" and rng.random() < 0.3 else 0
+        jam = rng.uniform(0.5, 1.0) if state == "ruin" else 0     # looted houses lock now: their doors shut
         out.append(house_door(f"{hall} H{h['no']} Door {k}", x, y, yaw, jam, hall, h["no"], outer))
     return out
 

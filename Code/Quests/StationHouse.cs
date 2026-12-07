@@ -32,7 +32,7 @@ public class StationHouse : Component
 	/// <summary>Direction of the wall each doorway is in (ship-local yaw, degrees), parallel to <see cref="Doors"/>.</summary>
 	[Property] public List<float> DoorAlong { get; set; } = new();
 
-	/// <summary>Slum houses: "lived", "looted" or "ruin" (empty elsewhere). Only lived-in houses lock (<see cref="HouseLocks"/>).</summary>
+	/// <summary>Slum houses: "lived", "looted" or "ruin" (empty elsewhere). Lived-in and looted houses lock (<see cref="HouseLocks"/>); wrecks have no doors.</summary>
 	[Property] public string State { get; set; }
 
 	/// <summary>Each room's exact span, parallel to <see cref="Rooms"/>: x/y = start/end angle round the station (degrees),
@@ -94,8 +94,11 @@ public class StationHouse : Component
 		return best;
 	}
 
-	/// <summary>Can this house lock its outside doors (a lived-in slum house)?</summary>
-	public bool Lockable => State == "lived";
+	/// <summary>Can this house lock its outside doors (a lived-in or looted slum house: every one with real front doors)?</summary>
+	public bool Lockable => State is "lived" or "looted";
+
+	/// <summary>A lived-in slum house: the kind a player can be given as a home (with a bed, computer and storage crate).</summary>
+	public bool IsLived => State == "lived";
 
 	/// <summary>Is doorway <paramref name="door"/> one onto the street or an alley?</summary>
 	public bool IsOutsideDoor( int door ) =>

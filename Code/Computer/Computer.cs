@@ -99,7 +99,7 @@ public class StationComputer : Computer
 
 	/// <summary>The lived-in house this is the computer of, or null (the hub's computer).</summary>
 	public StationHouse House => _house.IsValid() || string.IsNullOrEmpty( Hall ) ? _house
-		: _house = StationHouse.In( Ship ).FirstOrDefault( h => h.Hall == Hall && h.Number == HouseNumber && h.Lockable );
+		: _house = StationHouse.In( Ship ).FirstOrDefault( h => h.Hall == Hall && h.Number == HouseNumber && h.IsLived );
 
 	public override Ship MissionStation => Station;
 }

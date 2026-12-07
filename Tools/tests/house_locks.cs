@@ -84,7 +84,8 @@ if ( myCrate.IsValid() )
 	me.LocalPosition = myCrate.LocalPosition.WithZ( me.LocalPosition.z ) + myCrate.WorldRotation.Forward * 50f;
 	await Settle( 0.3f );
 	Check( myCrate.CanOpen( me ), "can't open my own crate" );
-	Check( otherCrate.IsValid() && !otherCrate.CanOpen( me ), "can open someone else's crate" );
+	Check( otherCrate.IsValid() && otherCrate.CargoFor( me ) != pilot.HomeCrate, "someone else's crate opens my home crate" );
+	Check( otherCrate.IsValid() && (otherCrate.IsStorage ? !otherCrate.CanOpen( me ) : otherCrate.IsLooting), "an owned crate opens for me / an unowned one isn't a lootbox" );
 	myCrate.Interact( me );
 	Check( me.OpenCargo == myCrate && myCrate.CargoFor( me ) == pilot.HomeCrate, "crate window didn't open on my home crate" );
 	var inv = pilot.Inventory;
@@ -99,6 +100,37 @@ if ( myCrate.IsValid() )
 	}
 	else lines.Add( "nothing in my pockets to store" );
 	me.CloseCargo();
+}
+
+// Every slum house with front doors (lived-in and looted; wrecks are blown open) is locked unless a raid is on - empty
+// ones too, and they let nobody in. Every outside doorway of one that isn't mine pushes me back: no jammed doors, no
+// holes from a neighbouring wreck.
+var lived = SpaceBox.StationHouse.In( me.Ship ).Where( h => h.Lockable ).ToList();
+int shut = 0, gaps = 0;
+foreach ( var h in lived.Where( h => !h.Occupied && !locks.IsOwnedBy( h, me ) ) )
+	for ( int i = 0; i < h.Doors.Count; i++ )
+	{
+		if ( !h.IsOutsideDoor( i ) ) continue;
+		var dp = h.DoorPoint( i );
+		if ( (interior.ResolveCircle( dp, 16f, me ) - dp).Length > 5f ) shut++;
+		else { gaps++; fails.Add( $"{h.DisplayName} ({h.State}) doorway {i} lets me through" ); }
+	}
+lines.Add( $"lockable houses {lived.Count} (looted {lived.Count( h => h.State == "looted" )}), outside doorways shut to me {shut}, open {gaps}" );
+var looted = SpaceBox.StationHouse.In( me.Ship ).Where( h => h.State == "looted" ).ToList();
+var jammed = scene.GetAllComponents<SpaceBox.Door>().Where( d => d.Jammed > 0f && looted.Any( h => h.Number == d.House && h.Hall == d.Hall ) ).ToList();
+Check( jammed.Count == 0, $"{jammed.Count} looted house doors jammed open" );
+var unlocked = lived.Where( h => !h.Occupied && !locks.IsLocked( h ) ).ToList();
+var empty = lived.FirstOrDefault( h => !h.Occupied && !locks.IsOwned( h ) && locks.InfoOf( h )?.Allow.Count == 0 );
+lines.Add( $"lived houses {lived.Count}, unlocked without a raid {unlocked.Count}, an empty one: {empty?.DisplayName ?? "none"}" );
+Check( unlocked.Count == 0, "a house with no raid is unlocked: " + string.Join( ", ", unlocked.Select( h => h.Number ) ) );
+if ( empty.IsValid() )
+{
+	Check( !locks.Allows( empty, me ), "an empty house lets me in" );
+	var d = empty.DoorPoint( empty.FrontDoor );
+	var o2 = empty.OutsidePoint( 30f );
+	me.LocalPosition = new Vector3( o2.x, o2.y, me.LocalPosition.z );
+	var p2 = interior.ResolveCircle( d, 16f, me );
+	Check( (p2 - d).Length > 5f, "walked through an empty house's locked door" );
 }
 
 lines.Add( fails.Count == 0 ? "PASS" : "FAIL: " + string.Join( "; ", fails ) );

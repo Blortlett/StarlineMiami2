@@ -48,14 +48,14 @@ public partial class PlayerInventory
 		if ( shipObject.IsValid() && shipObject.GetComponent<ShipCargo>() is ShipCargo own && own == Pilot?.HomeCrate )
 		{
 			var me = Body;
-			return Interactable.All.OfType<HouseCrate>().Any( c => c.CanOpen( me ) && Near( me, c ) ) ? own : null;
+			return Interactable.All.OfType<HouseCrate>().Any( c => c.CargoFor( me ) == own && c.CanOpen( me ) && Near( me, c ) ) ? own : null;
 		}
 		// A lootbox's contents: while you stand at that box.
 		if ( shipObject.IsValid() && shipObject.GetComponent<LootContents>() is LootContents loot )
 		{
 			var box = loot.Box;
 			var me = Body;
-			return box.IsValid() && box.CanOpen( me ) && Near( me, box ) ? loot.Cargo : null;
+			return box.IsValid() && box.CargoFor( me ) == loot.Cargo && box.CanOpen( me ) && Near( me, box ) ? loot.Cargo : null;
 		}
 		var ship = shipObject?.GetComponent<Ship>();
 		var hold = ship.IsValid() ? ship.GetComponentInChildren<CargoHold>() : null;

@@ -134,7 +134,7 @@ public class ShipCamera : Component
 		float dt = Time.Delta;
 		float blend = 1f - MathF.Exp( -ModeBlendSpeed * dt );
 
-		if ( Input.MouseWheel.y != 0f )
+		if ( Input.MouseWheel.y != 0f && character?.MapOpen != true )   // the station map uses the wheel for its own zoom
 		{
 			float k = 1f - Input.MouseWheel.y * ZoomStep;
 			if ( onFoot ) _footZoom = (_footZoom * k).Clamp( FootMinHeight / FootHeight, FootMaxHeight / FootHeight );

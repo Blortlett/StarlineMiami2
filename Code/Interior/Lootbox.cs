@@ -29,7 +29,7 @@ public class Lootbox : CargoHold
 
 	/// <summary>Its contents, once someone has opened it (null before).</summary>
 	public LootContents Contents => _contents.IsValid() ? _contents
-		: _contents = Scene.GetAllComponents<LootContents>().FirstOrDefault( c => c.BoxId == GameObject.Id );
+		: _contents = Scene.GetAllComponents<LootContents>().FirstOrDefault( c => c.IsValid() && !c.GameObject.IsDestroyed && c.BoxId == GameObject.Id );
 
 	public override ShipCargo CargoFor( PlayerCharacter character ) => Contents?.Cargo;
 
@@ -41,19 +41,32 @@ public class Lootbox : CargoHold
 
 	public override string GetPrompt( PlayerCharacter character ) => character?.OpenCargo == this ? "Close" : Prompt;
 
+	/// <summary>Is it a lootbox right now? (A <see cref="HouseCrate"/> stops being one once its house has an owner.)</summary>
+	public virtual bool IsLooting => true;
+
+	protected override string ClosedReason => "You can't open this";
+
 	public override void Interact( PlayerCharacter character )
 	{
 		if ( character.OpenCargo == this ) { character.CloseCargo(); return; }
-		if ( !CanOpen( character ) ) return;
+		if ( !CanOpen( character ) ) { Toast.Warn( ClosedReason ); return; }
 		// Not opened yet (on this machine's view): ask the host to fill it. The window shows it as soon as it arrives.
-		if ( !Contents.IsValid() ) character.Player?.Inventory?.RequestOpenLootbox( GameObject );
+		if ( IsLooting && !Contents.IsValid() ) character.Player?.Inventory?.RequestOpenLootbox( GameObject );
 		character.OpenCargoHold( this );
+	}
+
+	/// <summary>Host: throw away its contents (loot and all). Opening it again would roll afresh, if it's still a lootbox.</summary>
+	internal void HostWipe()
+	{
+		if ( !Net.IsAuthority ) return;
+		if ( Contents.IsValid() ) Contents.GameObject.Destroy();
+		_contents = null;
 	}
 
 	/// <summary>Host: the contents, made (and rolled from the loot table) the first time.</summary>
 	internal LootContents HostOpen()
 	{
-		if ( !Net.IsAuthority ) return null;
+		if ( !Net.IsAuthority || !IsLooting ) return null;
 		if ( Contents.IsValid() ) return Contents;
 
 		var go = new GameObject( true, $"Loot ({GameObject.Name})" );

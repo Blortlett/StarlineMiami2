@@ -3,12 +3,13 @@ using System;
 namespace SpaceBox;
 
 /// <summary>
-/// Who may go through the outside doors of the slum houses (<see cref="StationHouse.Lockable"/>: the lived-in ones).
+/// Who may go through the outside doors of the slum houses (<see cref="StationHouse.Lockable"/>: the lived-in and looted
+/// ones - every house with real front doors; wrecks are blown open).
 ///
-/// The host decides. A house is locked when someone lives there - a player it was given to (<see cref="Allocate"/>, the
-/// player's spawn until they have a ship) or civilians at home - and no gang raid is on in it
-/// (<see cref="StationHouse.Occupied"/>). Its whitelist is its owner and its resident civilians; more entries (friends)
-/// can be added later. The host works this out about once a second and sends each house's state to every machine when
+/// The host decides. Every lockable house is locked unless a gang raid is on in it (<see cref="StationHouse.Occupied"/>),
+/// empty ones too: their whitelist is then empty, so nobody gets in. The whitelist is the house's owner - a player it was
+/// given to (<see cref="Allocate"/>, the player's spawn until they have a ship) - and its civilians at home; more entries
+/// (friends) can be added later. The host works this out about once a second and sends each house's state to every machine when
 /// it changes (and all of it to a player who joins), so every machine can:
 /// <list type="bullet">
 /// <item>block walking: each locked house's outside doorways are a wall for anyone not on its whitelist
@@ -157,7 +158,7 @@ public sealed class HouseLocks : GameObjectSystem
 	/// (their own again if they have one). Prefers houses with nobody home and three rooms. Null if none is free.</summary>
 	public StationHouse Allocate( Ship station, string playerKey )
 	{
-		var houses = StationHouse.In( station ).Where( h => h.Lockable && h.Rooms.Count > 0 ).ToList();
+		var houses = StationHouse.In( station ).Where( h => h.IsLived && h.Rooms.Count > 0 ).ToList();
 		var mine = houses.FirstOrDefault( h => OwnerOf( h ) == playerKey );
 		if ( mine.IsValid() ) return mine;
 
@@ -168,6 +169,8 @@ public sealed class HouseLocks : GameObjectSystem
 			.ThenBy( _ => Random.Shared.Next() ).First();
 		Get( pick ).Owner = playerKey;
 		Refresh( pick, homes );
+		// Its big crate stops being a lootbox and becomes the new owner's (empty) storage crate: whatever loot was in it goes.
+		foreach ( var crate in Scene.GetAllComponents<HouseCrate>().Where( c => c.HouseRef == pick ) ) crate.HostWipe();
 		Log.Info( $"Houses: {pick.DisplayName} is {playerKey}'s home" );
 		return pick;
 	}
@@ -214,7 +217,7 @@ public sealed class HouseLocks : GameObjectSystem
 		if ( !string.IsNullOrEmpty( info.Owner ) ) allow.Add( "p:" + info.Owner );
 		if ( homes.TryGetValue( h, out var people ) )
 			foreach ( var n in people ) allow.Add( "n:" + n.GameObject.Id );
-		bool locked = h.Lockable && !h.Occupied && allow.Count > 0;
+		bool locked = h.Lockable && !h.Occupied;     // empty houses lock too (nobody on the whitelist)
 		var joined = string.Join( ";", allow.OrderBy( x => x ) );
 		var open = OpenText( info );
 		var sig = $"{info.Owner}|{locked}|{joined}|{open}";

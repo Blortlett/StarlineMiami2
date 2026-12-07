@@ -50,11 +50,17 @@ public class PlayerCharacter : CharacterBase
 	/// <summary>The computer (station or ship) whose screen is up (PlayerHud draws it), if any. Keys go to the computer while it is.</summary>
 	public Computer OpenComputer { get; set; }
 
-	/// <summary>A full-screen menu (quest board, shipyard, computer) is open: no aiming or using the held item.</summary>
-	public bool MenuOpen => OpenQuestBoard is not null || OpenShipyard is not null || OpenBlackjack is not null || OpenComputer is not null;
+	/// <summary>The local station map (M) is up (PlayerHud draws <see cref="StationMap"/>). WASD pans it instead of walking.</summary>
+	public bool MapOpen { get; set; }
 
-	/// <summary>The computer screen has the keyboard: no walking, hotbar or Use key.</summary>
-	public bool Typing => OpenComputer is not null;
+	/// <summary>On foot inside a station (an interior made of <see cref="StationSection"/>s): the only place the map works.</summary>
+	public bool OnStation => IsOnFoot && !IsEva && Interior.IsValid() && Interior.Sections.Count > 0 && Ship.IsValid() && !Ship.IsDead && Health > 0f;
+
+	/// <summary>A full-screen menu (quest board, shipyard, computer, map) is open: no aiming or using the held item.</summary>
+	public bool MenuOpen => OpenQuestBoard is not null || OpenShipyard is not null || OpenBlackjack is not null || OpenComputer is not null || MapOpen;
+
+	/// <summary>The computer screen or the map has the keyboard: no walking, hotbar or Use key.</summary>
+	public bool Typing => OpenComputer is not null || MapOpen;
 
 	/// <summary>Close every window and menu except <paramref name="except"/>.</summary>
 	public void CloseMenus( object except = null )
@@ -446,6 +452,7 @@ public class PlayerCharacter : CharacterBase
 		if ( Net.IsAuthority ) RegenHealth();   // the host heals every player's character
 		if ( Net.IsAuthority && IsProxy ) CheckMotion();
 		if ( IsProxy ) { ProxyUpdate(); return; }
+		UpdateMap();
 		if ( !Ship.IsValid() || !Interior.IsValid() ) return;
 
 		if ( Body.IsValid() ) Body.Enabled = IsOnFoot && (IsEva || !Ship.IsDead);
@@ -495,6 +502,25 @@ public class PlayerCharacter : CharacterBase
 
 		if ( Build?.IsActive != true && !MenuOpen ) UseHeldItem( dt );
 		Animate();
+	}
+
+	/// <summary>M toggles the station map (on foot aboard a station only; elsewhere M does nothing). It closes on Escape,
+	/// when you leave the station or die, or when another window opens.</summary>
+	void UpdateMap()
+	{
+		var inv = Player?.Inventory;
+		bool otherWindow = OpenComputer is not null || OpenQuestBoard is not null || OpenShipyard is not null || OpenBlackjack is not null || inv?.IsOpen == true;
+		if ( MapOpen && (!OnStation || otherWindow) ) { MapOpen = false; return; }
+		if ( MapOpen && Input.EscapePressed ) { Input.EscapePressed = false; MapOpen = false; return; }
+		if ( OpenComputer is not null || !InputActions.Pressed( "Map", "m" ) ) return;
+		if ( MapOpen ) MapOpen = false;
+		else if ( OnStation )
+		{
+			CloseMenus();
+			OpenCargo = null;
+			if ( inv is not null ) inv.IsOpen = false;
+			MapOpen = true;
+		}
 	}
 
 	Vector2 MoveInput => ScriptedMove ?? (Typing || ShipCamera.DebugActive ? Vector2.Zero : new Vector2( InputActions.Axis( "Left", "Right" ), InputActions.Axis( "Backward", "Forward" ) ));

@@ -1,0 +1,502 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits Panel
+
+@* Local station map (M, on foot aboard a station). The whole floor plan as a blue hologram (StationMapArt draws it into a
+   texture), with area names, your home, your tracked quest and a waypoint. Scroll zooms about the cursor, WASD or a left
+   drag pans, right click sets the waypoint (NavDestination; PlayerHud then shows an arrow to it). M or Escape closes. *@
+
+<root>
+	<div class="sm-frame">
+		<div class="sm-head">
+			<div class="sm-titles">
+				<label class="sm-kicker">@($"NAVCOM v2.1  //  {Interior?.Ship?.DisplayName ?? "no signal"}")</label>
+				<label class="sm-title">LOCAL MAP</label>
+			</div>
+			<div class="sm-where">
+				<div class="sm-led"></div>
+				<label>@_where.ToUpper()</label>
+			</div>
+			<div class="sm-close" onclick=@Close><i>close</i></div>
+		</div>
+
+		<div class="sm-body">
+			<div class="sm-view" @ref="ViewBox">
+				<div class="sm-art" @ref="Art"></div>
+				<StationMapView class="sm-input" @ref="View" />
+				@for ( int i = 0; i < 24; i++ )
+				{
+					<div class="grid-v" style="left: @(i * 4.3478f)%;"></div>
+					<div class="grid-h" style="top: @(i * 4.3478f)%;"></div>
+				}
+				<div class="sweep"></div>
+
+				@foreach ( var t in _tags )
+				{
+					<label class="tag @t.Kind" style="left: @Px( t.At.x ); top: @Px( t.At.y );">@t.Text</label>
+				}
+				@foreach ( var m in _marks )
+				{
+					<div class="mark @m.Kind" style="left: @Px( m.At.x ); top: @Px( m.At.y );">
+						@if ( m.Kind == "you" )
+						{
+							<div class="you-dot"></div>
+							<div class="you-arrow" style="transform: rotate(@(m.Angle.ToString( "0" ))deg);"><div class="you-chev"></div></div>
+						}
+						else if ( m.Kind == "home" )
+						{
+							<div class="icon"><i>home</i></div>
+						}
+						else if ( m.Kind == "dest" )
+						{
+							<div class="icon"><i>place</i></div>
+						}
+						else if ( m.Kind == "quest" )
+						{
+							<div class="diamond"></div>
+						}
+						else
+						{
+							<div class="dot"></div>
+						}
+						@if ( !string.IsNullOrEmpty( m.Text ) )
+						{
+							<label class="mark-tag">@m.Text</label>
+						}
+					</div>
+				}
+
+				<div class="sm-scale">
+					<div class="bar" style="width: @Px( _scaleBarPx );"></div>
+					<label>@_scaleText</label>
+				</div>
+			</div>
+
+			<div class="sm-side">
+				<div class="card">
+					<label class="card-kicker">WAYPOINT</label>
+					@if ( NavDestination.IsSet && NavDestination.Interior == Interior )
+					{
+						<label class="card-big">@Metres( DestDistance )</label>
+						<label class="card-note">@_destWhere</label>
+						<div class="btn-row">
+							<div class="btn" onclick=@(() => CenterOn( NavDestination.Point ))>SHOW</div>
+							<div class="btn warn" onclick=@(() => NavDestination.Clear())>CLEAR</div>
+						</div>
+					}
+					else
+					{
+						<label class="card-note">Right-click the map to set a waypoint. An arrow will lead you to it.</label>
+					}
+				</div>
+
+				<div class="card">
+					<label class="card-kicker">QUICK NAV</label>
+					<div class="btn" onclick=@(() => CenterOn( MyPoint ))>CENTER ON ME</div>
+					@if ( Home is StationHouse home )
+					{
+						<div class="btn" onclick=@(() => CenterOn( home.Center2 ))>SHOW HOME</div>
+						<div class="btn" onclick=@(() => SetWaypoint( home.Center2 ))>WAYPOINT HOME</div>
+					}
+					<div class="btn" onclick=@FitAll>WHOLE STATION</div>
+				</div>
+
+				<div class="controls">
+					<div class="ctl"><label class="key">SCROLL</label><label>Zoom</label></div>
+					<div class="ctl"><label class="key">WASD / DRAG</label><label>Pan</label></div>
+					<div class="ctl"><label class="key">RIGHT CLICK</label><label>Set waypoint</label></div>
+					<div class="ctl"><label class="key">M / ESC</label><label>Close</label></div>
+				</div>
+
+				<div class="legend">
+					<div class="lg"><div class="sw sw-wall"></div><label>Wall</label></div>
+					<div class="lg"><div class="sw sw-prop"></div><label>Furniture</label></div>
+					<div class="lg"><div class="sw sw-you"></div><label>You</label></div>
+					<div class="lg"><i class="lg-icon home">home</i><label>Your home</label></div>
+					<div class="lg"><i class="lg-icon dest">place</i><label>Waypoint</label></div>
+					<div class="lg"><div class="sw sw-quest"></div><label>Tracked quest</label></div>
+					<div class="lg"><div class="sw sw-other"></div><label>Other player</label></div>
+				</div>
+			</div>
+		</div>
+	</div>
+</root>
+
+@code
+{
+	PlayerCharacter Me => PlayerCharacter.Local is PlayerCharacter c && c.IsValid() ? c : null;
+	ShipInterior Interior => Me?.Interior;
+	StationHouse Home => PlayerPilot.Local?.HomeHouse is StationHouse h && h.IsValid() && h.Ship == Interior?.Ship ? h : null;
+
+	StationMapView View;
+	Panel ViewBox, Art;
+
+	// The view, kept between openings: map centre (ship-local XY) and zoom (screen pixels per unit).
+	static ShipInterior _viewOf;
+	static Vector2 _center;
+	static float _zoom = 0.06f;
+
+	const float MaxZoom = 0.35f;
+	float MinZoom = 0.01f;
+
+	Vector2 _vp;                 // viewport size, screen pixels
+	Vector2 _vpPos;              // viewport top-left, screen pixels
+	bool _dragging;
+	Vector2 _dragLast;
+	bool _opened;
+
+	Vector2 MyPoint => Me is PlayerCharacter c ? new Vector2( c.LocalPosition.x, c.LocalPosition.y ) : Vector2.Zero;
+
+	// ───────────────────────────── View maths ─────────────────────────────
+
+	Vector2 ToScreen( Vector2 l ) => StationMapArt.ToPixel( l, _center, _zoom, _vp );
+
+	Vector2 ToLocal( Vector2 s )
+	{
+		var d = (s - _vp * 0.5f) / _zoom;
+		return new Vector2( _center.x - d.y, _center.y - d.x );
+	}
+
+	string Px( float screenPx ) => $"{(screenPx * ScaleFromScreen):0.#}px";
+
+	void ClampView()
+	{
+		_zoom = _zoom.Clamp( MinZoom, MaxZoom );
+		if ( Interior is not ShipInterior si ) return;
+		var (min, max) = StationMapArt.Bounds( si );
+		_center = new Vector2( _center.x.Clamp( min.x, max.x ), _center.y.Clamp( min.y, max.y ) );
+	}
+
+	void CenterOn( Vector2 p ) { _center = p; ClampView(); }
+
+	void FitAll()
+	{
+		if ( Interior is not ShipInterior si ) return;
+		var (min, max) = StationMapArt.Bounds( si );
+		_center = (min + max) * 0.5f;
+		_zoom = MinZoom;
+	}
+
+	void ZoomAt( Vector2 screen, float factor )
+	{
+		var before = ToLocal( screen );
+		_zoom = (_zoom * factor).Clamp( MinZoom, MaxZoom );
+		_center += before - ToLocal( screen );
+		ClampView();
+	}
+
+	void SetWaypoint( Vector2 p )
+	{
+		if ( Interior is ShipInterior si ) NavDestination.Set( si, p );
+	}
+
+	void Close()
+	{
+		if ( Me is PlayerCharacter c ) c.MapOpen = false;
+	}
+
+	float DestDistance => (NavDestination.Point - MyPoint).Length;
+
+	static string Metres( float units )
+	{
+		float m = units * 0.0254f;
+		return m >= 1000f ? $"{m / 1000f:0.00} km" : $"{m:0} m";
+	}
+
+	bool MouseInView( out Vector2 local )
+	{
+		local = Mouse.Position - _vpPos;
+		return local.x >= 0 && local.y >= 0 && local.x <= _vp.x && local.y <= _vp.y;
+	}
+
+	// ───────────────────────────── Input ─────────────────────────────
+
+	void OnWheel( Vector2 value )
+	{
+		if ( value.y == 0f ) return;
+		ZoomAt( MouseInView( out var m ) ? m : _vp * 0.5f, MathF.Pow( 1.18f, -MathF.Sign( value.y ) ) );   // positive = scrolling down = zoom out
+	}
+
+	void OnDown( MousePanelEvent e )
+	{
+		if ( !MouseInView( out var m ) ) return;
+		if ( e.MouseButton == MouseButtons.Left ) { _dragging = true; _dragLast = Mouse.Position; }
+		else if ( e.MouseButton == MouseButtons.Right ) SetWaypoint( ToLocal( m ) );
+	}
+
+	void OnUp( MousePanelEvent e )
+	{
+		if ( e.MouseButton == MouseButtons.Left ) _dragging = false;
+	}
+
+	// ───────────────────────────── The drawn plan ─────────────────────────────
+
+	// One cached texture of the plan, drawn bigger than the viewport so panning just slides it. Zooming scales it until
+	// it's too blurry (or too small), then it's redrawn at the new zoom.
+	static Bitmap _bmp;
+	static Texture _tex;
+	static ShipInterior _tileOf;
+	static Vector2 _tileCenter;
+	static float _tileZoom;
+	RealTimeSince _sinceDraw;
+	RealTimeSince _sinceMoved;
+	(Vector2, float) _lastView;
+
+	void UpdateArt()
+	{
+		var si = Interior;
+		if ( !si.IsValid() || _vp.x < 64 || _vp.y < 64 || !Art.IsValid() ) return;
+
+		var tileSize = new Vector2( MathF.Min( MathF.Ceiling( _vp.x * 2f ), 4096 ), MathF.Min( MathF.Ceiling( _vp.y * 2f ), 4096 ) );
+		bool redraw = _tex is null || _bmp is null || _tileOf != si || _bmp.Size != tileSize;
+		if ( !redraw )
+		{
+			float ratio = _zoom / _tileZoom;
+			var tc = ToScreen( _tileCenter );
+			var half = tileSize * ratio * 0.5f;
+			bool covers = tc.x - half.x <= 0 && tc.y - half.y <= 0 && tc.x + half.x >= _vp.x && tc.y + half.y >= _vp.y;
+			bool blurry = ratio > 1.3f || ratio < 0.75f;
+			bool settled = MathF.Abs( ratio - 1f ) > 0.01f && _sinceMoved > 0.25f;
+			redraw = (!covers || blurry || settled) && _sinceDraw > 0.05f;
+		}
+
+		if ( redraw )
+		{
+			if ( _bmp is null || _bmp.Size != tileSize )
+			{
+				_bmp = new Bitmap( (int)tileSize.x, (int)tileSize.y );
+				_tex = null;
+			}
+			StationMapArt.Draw( _bmp, si, _center, _zoom );
+			if ( _tex is null ) _tex = _bmp.ToTexture( false );
+			else _tex.Update( _bmp );
+			_tileOf = si;
+			_tileCenter = _center;
+			_tileZoom = _zoom;
+			_sinceDraw = 0;
+		}
+
+		float r = _zoom / _tileZoom;
+		var c = ToScreen( _tileCenter );
+		var sz = tileSize * r;
+		Art.Style.BackgroundImage = _tex;
+		Art.Style.Left = Length.Pixels( (c.x - sz.x * 0.5f) * ScaleFromScreen );
+		Art.Style.Top = Length.Pixels( (c.y - sz.y * 0.5f) * ScaleFromScreen );
+		Art.Style.Width = Length.Pixels( sz.x * ScaleFromScreen );
+		Art.Style.Height = Length.Pixels( sz.y * ScaleFromScreen );
+	}
+
+	// ───────────────────────────── Labels and markers ─────────────────────────────
+
+	record struct Tag( Vector2 At, string Text, string Kind );
+	record struct Mark( Vector2 At, string Kind, string Text, float Angle );
+
+	readonly List<Tag> _tags = new();
+	readonly List<Mark> _marks = new();
+
+	/// <summary>Named places of a station, found once: halls, docks, spokes, the plaza and its rooms, and houses.</summary>
+	sealed record Place( Vector2 At, string Text, string Kind, float MinZoom, float MaxZoom );
+	static ShipInterior _placesOf;
+	static List<Place> _places;
+	static List<(StationSection Section, string Name)> _areas;
+
+	static void FindPlaces( ShipInterior si )
+	{
+		if ( _placesOf == si && _places is not null ) return;
+		_placesOf = si;
+		_places = new();
+		_areas = new();
+
+		foreach ( var s in si.Sections )
+		{
+			if ( !s.IsValid() ) continue;
+			var name = string.IsNullOrEmpty( s.Hall ) ? s.GameObject.Name.Replace( "Section ", "" ) : s.Hall;
+			if ( name == "Hub" ) name = "Hub Plaza";
+			_areas.Add( (s, name) );
+		}
+
+		// Ring halls: one label on the ring, at the middle of the hall's chunks.
+		foreach ( var g in si.Sections.Where( s => s.IsValid() && !string.IsNullOrEmpty( s.Hall ) ).GroupBy( s => s.Hall ) )
+		{
+			var mid = g.Aggregate( Vector2.Zero, ( a, s ) => a + s.Center ) / g.Count();
+			float r = g.Average( s => s.Center.Length );
+			_places.Add( new Place( mid.Normal * r, g.Key.ToUpper(), "hall", 0f, 0.09f ) );
+		}
+
+		foreach ( var s in si.Sections.Where( s => s.IsValid() && string.IsNullOrEmpty( s.Hall ) ) )
+		{
+			var name = s.GameObject.Name.Replace( "Section ", "" );
+			if ( name.StartsWith( "Spoke" ) )
+				_places.Add( new Place( s.Center, name.ToUpper(), "area", 0.02f, 9f ) );
+			else if ( name != "Hub" )
+				_places.Add( new Place( s.Center, name.ToUpper(), "area", 0f, 9f ) );
+		}
+
+		var ship = si.Ship;
+		void Room<T>( string text ) where T : Component
+		{
+			foreach ( var c in ship.GetComponentsInChildren<T>( true ) )
+			{
+				var p = si.ToShipLocal( c.GameObject ).Position;
+				_places.Add( new Place( new Vector2( p.x, p.y ), text, "room", 0.03f, 9f ) );
+			}
+		}
+		Room<Trader>( "TRADER" );
+		Room<QuestBoard>( "MISSIONS" );
+		Room<ShipyardTrader>( "SHIPYARD" );
+		Room<BlackjackDealer>( "CASINO" );
+		_places.Add( new Place( Vector2.Zero, "PLAZA", "area", 0f, 9f ) );
+
+		foreach ( var h in StationHouse.In( ship ) )
+			if ( h.IsValid() ) _places.Add( new Place( h.Center2, h.Number.ToString(), "house", 0.14f, 9f ) );
+	}
+
+	string _where = "";
+	string _destWhere = "";
+	RealTimeSince _sinceWhere = 10f;
+
+	/// <summary>The named area (house, ring hall, dock...) a ship-local point is in.</summary>
+	string AreaAt( Vector2 p )
+	{
+		var si = Interior;
+		if ( !si.IsValid() ) return "";
+		if ( StationHouse.At( si.Ship, p ) is StationHouse h ) return h.DisplayName;
+		foreach ( var (s, name) in _areas ) if ( s.IsValid() && s.DistanceTo( p ) <= 0f ) return name;
+		return "Outside";
+	}
+
+	void UpdateMarks()
+	{
+		_tags.Clear();
+		_marks.Clear();
+		var si = Interior;
+		if ( !si.IsValid() ) return;
+		FindPlaces( si );
+
+		bool OnView( Vector2 s, float margin = 40f ) => s.x > -margin && s.y > -margin && s.x < _vp.x + margin && s.y < _vp.y + margin;
+
+		foreach ( var p in _places )
+		{
+			if ( _zoom < p.MinZoom || _zoom > p.MaxZoom ) continue;
+			var s = ToScreen( p.At );
+			if ( OnView( s ) ) _tags.Add( new Tag( s, p.Text, p.Kind ) );
+		}
+
+		// Quest target (amber diamond).
+		if ( QuestLog.Local?.Tracked?.Target?.Invoke() is Vector3 qw )
+		{
+			var ql = si.WorldTransform.PointToLocal( qw );
+			var s = ToScreen( new Vector2( ql.x, ql.y ) );
+			if ( OnView( s ) ) _marks.Add( new Mark( s, "quest", QuestLog.Local.Tracked.Title?.ToUpper(), 0 ) );
+		}
+
+		if ( Home is StationHouse home )
+		{
+			var s = ToScreen( home.Center2 );
+			if ( OnView( s ) ) _marks.Add( new Mark( s, "home", "HOME", 0 ) );
+		}
+
+		// Other players aboard.
+		foreach ( var c in CharacterBase.All.OfType<PlayerCharacter>() )
+		{
+			if ( !c.IsValid() || c == Me || c.Interior != si || !c.IsOnFoot || c.Health <= 0f ) continue;
+			var s = ToScreen( new Vector2( c.LocalPosition.x, c.LocalPosition.y ) );
+			if ( OnView( s ) ) _marks.Add( new Mark( s, "other", c.Network.Owner?.DisplayName, 0 ) );
+		}
+
+		if ( NavDestination.IsSet && NavDestination.Interior == si )
+		{
+			var s = ToScreen( NavDestination.Point );
+			if ( OnView( s ) ) _marks.Add( new Mark( s, "dest", Metres( DestDistance ), 0 ) );
+		}
+
+		if ( Me is PlayerCharacter me )
+		{
+			var s = ToScreen( MyPoint );
+			var f = me.LocalRotation.Forward;
+			float angle = MathF.Atan2( -f.x, -f.y ).RadianToDegree();   // screen direction of facing = (-f.y, -f.x)
+			_marks.Add( new Mark( s, "you", null, angle ) );
+		}
+
+		if ( _sinceWhere > 0.3f )
+		{
+			_sinceWhere = 0;
+			_where = AreaAt( MyPoint );
+			_destWhere = NavDestination.IsSet && NavDestination.Interior == si ? AreaAt( NavDestination.Point ) : "";
+		}
+	}
+
+	float _scaleBarPx;
+	string _scaleText = "";
+
+	/// <summary>A round-number distance bar, about 90-200 px long.</summary>
+	void UpdateScale()
+	{
+		float metresPerPx = 0.0254f / _zoom;
+		float target = metresPerPx * 140f;
+		float step = MathF.Pow( 10f, MathF.Floor( MathF.Log10( target ) ) );
+		float nice = target / step < 2f ? step : target / step < 5f ? step * 2f : step * 5f;
+		_scaleBarPx = nice / metresPerPx;
+		_scaleText = nice >= 1000f ? $"{nice / 1000f:0.#} km" : $"{nice:0} m";
+	}
+
+	// ───────────────────────────── Panel ─────────────────────────────
+
+	public override void Tick()
+	{
+		var si = Interior;
+		if ( !View.IsValid() || !ViewBox.IsValid() || !si.IsValid() ) return;
+		View.Wheel = OnWheel;
+		View.Down = OnDown;
+		View.Up = OnUp;
+
+		_vp = ViewBox.Box.Rect.Size;
+		_vpPos = ViewBox.Box.Rect.Position;
+		if ( _vp.x < 64 || _vp.y < 64 ) return;
+
+		var (min, max) = StationMapArt.Bounds( si );
+		var span = max - min;
+		MinZoom = MathF.Min( _vp.x / MathF.Max( span.y, 1f ), _vp.y / MathF.Max( span.x, 1f ) ) * 0.92f;
+
+		if ( !_opened || _viewOf != si )
+		{
+			// Opening: centred on you, at the zoom you left it at.
+			_opened = true;
+			_viewOf = si;
+			_center = MyPoint;
+			ClampView();
+		}
+
+		// WASD pans (shift: faster). Up the screen is ship-local +X, right is -Y.
+		var move = new Vector2( InputActions.Axis( "Backward", "Forward" ), InputActions.Axis( "Left", "Right" ) );
+		if ( move.LengthSquared > 0f )
+		{
+			float speed = 700f * (InputActions.Down( "Run", "shift" ) ? 2.5f : 1f) / _zoom;
+			_center += new Vector2( move.x, -move.y ) * speed * Time.Delta;
+			ClampView();
+		}
+
+		if ( _dragging )
+		{
+			var d = Mouse.Position - _dragLast;
+			_dragLast = Mouse.Position;
+			_center += new Vector2( d.y, d.x ) / _zoom;
+			ClampView();
+		}
+
+		var view = (_center, _zoom);
+		if ( view != _lastView ) { _lastView = view; _sinceMoved = 0; }
+
+		UpdateArt();
+		UpdateMarks();
+		UpdateScale();
+	}
+
+	protected override int BuildHash()
+	{
+		var hash = HashCode.Combine( (int)(_center.x * _zoom), (int)(_center.y * _zoom), (int)(_zoom * 4000f), NavDestination.Version, _where, _destWhere );
+		hash = HashCode.Combine( hash, (int)(MyPoint.x * _zoom), (int)(MyPoint.y * _zoom), Me?.LocalRotation.Yaw().FloorToInt() / 5, _tags.Count, _marks.Count );
+		return HashCode.Combine( hash, (int)(DestDistance / 40f), QuestLog.Local?.TrackedKey, Home );
+	}
+}

@@ -17,7 +17,7 @@ int Nearest( SpaceBox.StationHouse h, Vector3 p ) => Enumerable.Range( 0, h.Room
 bool InRoom( SpaceBox.StationHouse h, Vector3 p, int i ) => (h.RoomPoint( i ) - Flat( p )).Length <= (h.RoomPoint( Nearest( h, p ) ) - Flat( p )).Length + 25f;
 int FrontRoom( SpaceBox.StationHouse h ) => Enumerable.Range( 0, h.Rooms.Count ).OrderBy( i => (h.RoomPoint( i ) - h.DoorPoint( h.FrontDoor )).Length ).First();
 
-var boxes = SpaceBox.Interactable.All.OfType<SpaceBox.Lootbox>().ToList();
+var boxes = SpaceBox.Interactable.All.OfType<SpaceBox.Lootbox>().Where( b => b is not SpaceBox.HouseCrate ).ToList();
 var houses = SpaceBox.StationHouse.In( me.Ship ).Where( h => h.Hall == "Ring SE" ).ToList();
 lines.Add( $"lootboxes {boxes.Count}, slum houses {houses.Count}" );
 Check( boxes.Count == houses.Count && boxes.Count > 0, "not one lootbox per slum house" );
@@ -90,6 +90,41 @@ if ( cargo.IsValid() )
 	inv.RequestTakeAll( cargo.GameObject );
 	await Settle( 0.2f );
 	Check( cargo.TotalCount == before, "took from a lootbox from across the room" );
+}
+
+// The big house crates: a lootbox until the house gets an owner, then the owner's empty storage crate, loot wiped.
+var locks = SpaceBox.HouseLocks.Of( scene );
+var homeCrate = crates.FirstOrDefault( c => c.HouseRef == pilot.HomeHouse );
+Check( homeCrate.IsValid() && homeCrate.IsStorage && !homeCrate.IsLooting && homeCrate.CargoFor( me ) == pilot.HomeCrate, "my own house crate isn't my storage crate" );
+Check( homeCrate?.Contents is null, "my own house crate was rolled as loot" );
+var big = crates.FirstOrDefault( c => !locks.IsOwned( c.HouseRef ) && !c.HouseRef.Occupied && c.Contents is null );
+lines.Add( $"unowned house crate: {big?.GameObject.Name ?? "none"}" );
+Check( big.IsValid(), "no unowned house crate to test" );
+if ( big.IsValid() )
+{
+	me.LocalPosition = big.LocalPosition.WithZ( me.LocalPosition.z ) + big.WorldRotation.Forward * 50f;
+	await Settle( 0.3f );
+	Check( big.IsLooting && big.CanOpen( me ), "unowned house crate isn't a lootbox I can open" );
+	big.Interact( me );
+	await Settle( 0.3f );
+	var loot = big.CargoFor( me );
+	lines.Add( $"house crate loot: {loot?.TotalCount} items" );
+	Check( loot.IsValid() && loot.TotalCount > 0 && loot != pilot.HomeCrate, "unowned house crate didn't roll loot" );
+	var lootObject = loot?.GameObject;
+
+	// A new player joins and is given this house (Allocate picks at random among the free ones: keep asking).
+	string key = null;
+	for ( int i = 0; i < 80 && !locks.IsOwned( big.HouseRef ); i++ ) locks.Allocate( me.Ship, key = $"test-player-{i}" );
+	await Settle( 0.3f );
+	lines.Add( $"house {big.HouseRef.DisplayName} owner {locks.OwnerOf( big.HouseRef )}" );
+	Check( locks.IsOwned( big.HouseRef ), "couldn't give the house to a new player" );
+	Check( big.IsStorage && !big.IsLooting, "house crate still a lootbox after the house got an owner" );
+	Check( big.Contents is null && !lootObject.IsValid(), "loot not wiped when the house got an owner" );
+	Check( me.OpenCargo != big, "loot window stayed open after the house got an owner" );
+	Check( !big.CanOpen( me ), "I can open the new owner's storage crate" );
+	inv.RequestOpenLootbox( big.GameObject );
+	await Settle( 0.2f );
+	Check( big.Contents is null, "an owned house crate rolled loot again" );
 }
 
 lines.Add( fails.Count == 0 ? "PASS" : "FAIL: " + string.Join( "; ", fails ) );

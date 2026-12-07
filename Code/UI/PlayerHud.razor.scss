@@ -420,6 +420,12 @@ ItemIcon {
 	}
 	.qm-dist { font-size: 12px; font-weight: 800; color: #ffb43d; text-shadow: 0 1px 3px black; margin-top: 6px; }
 	&.edge .qm-diamond { border-top-color: transparent; border-left-color: transparent; background-color: transparent; }
+	// The station map waypoint (StationMap / NavDestination): same marker, pink.
+	&.nav {
+		.qm-diamond { border-color: #ff5ee0; background-color: rgba(255, 94, 224, 0.25); }
+		.qm-dist { color: #ff5ee0; }
+	}
+	&.nav.edge .qm-diamond { border-top-color: transparent; border-left-color: transparent; background-color: transparent; }
 }
 
 /* ── QUESTS button (top middle, while the inventory is open) and the personal quest log / shipyard extras. */

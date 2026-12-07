@@ -75,7 +75,7 @@
 						@* The Cargo window: the hold's grid next to your bag. Drag either way; Take All empties it into your pockets. *@
 						<div class="cargo panel">
 							<div class="cargo-head">
-								<div class="title">@(Character?.OpenCargo is HouseCrate ? "STORAGE CRATE · HOME" : Character?.OpenCargo is Lootbox ? "CRATE" : $"CARGO HOLD · {hold.GetComponent<Ship>()?.DisplayName}")</div>
+								<div class="title">@(Character?.OpenCargo is HouseCrate { IsStorage: true } ? "STORAGE CRATE · HOME" : Character?.OpenCargo is Lootbox ? "CRATE" : $"CARGO HOLD · {hold.GetComponent<Ship>()?.DisplayName}")</div>
 								<div class="craft" onclick=@(() => TakeAll( hold ))>TAKE ALL</div>
 							</div>
 							<div class="grid">
@@ -414,6 +414,11 @@
 			<ComputerScreen Computer=@pc />
 		}
 
+		@if ( Character?.MapOpen == true )
+		{
+			<StationMap />
+		}
+
 		@if ( Wanted.Local is Wanted wantedNow && wantedNow.IsWanted && PlayerPilot.Local?.IsDead != true )
 		{
 			<div class="wanted-stars">
@@ -448,12 +453,15 @@
 			</div>
 		}
 
-		@if ( MarkerPos is Vector2 mp )
+		@foreach ( var mk in new[] { QuestMarker, NavMarker } )
 		{
-			<div class="quest-marker @(MarkerClamped ? "edge" : "")" style="left: @(mp.x)px; top: @(mp.y)px;">
-				<div class="qm-diamond" style="transform: rotate(@(MarkerClamped ? MarkerAngle : 45)deg);"></div>
-				<div class="qm-dist">@MarkerDistance</div>
-			</div>
+			@if ( mk is Marker m )
+			{
+				<div class="quest-marker @m.Kind @(m.Clamped ? "edge" : "")" style="left: @(m.Pos.x)px; top: @(m.Pos.y)px;">
+					<div class="qm-diamond" style="transform: rotate(@(m.Clamped ? m.Angle : 45)deg);"></div>
+					<div class="qm-dist">@m.Distance</div>
+				</div>
+			}
 		}
 
 		@if ( Hovered is ItemDefinition hov && Inv.IsOpen && DraggedItem is null )
@@ -613,36 +621,55 @@
 	/// <summary>World position of the tracked quest's target (the gang's house, your new ship, ...), or null.</summary>
 	Vector3? QuestTarget => Quests?.Tracked?.Target?.Invoke();
 
-	Vector2? MarkerPos;
-	bool MarkerClamped;
-	float MarkerAngle;
-	string MarkerDistance;
+	/// <summary>An on-screen target marker: over the target when it's on screen, else pinned to the screen edge pointing at it.</summary>
+	record struct Marker( Vector2 Pos, bool Clamped, float Angle, string Distance, string Kind );
 
-	/// <summary>Place the target marker: over the tracked quest's target when it's on screen, else pinned to the screen edge
-	/// pointing at it. Hidden once you're there (inside the house, aboard the ship).</summary>
-	void UpdateMarker()
+	Marker? QuestMarker;
+	Marker? NavMarker;
+
+	Marker? Place( Vector3 world, PlayerCharacter me, string kind )
 	{
-		MarkerPos = null;
 		var cam = Scene.Camera;
-		if ( QuestTarget is not Vector3 world || !cam.IsValid() || Character is not PlayerCharacter me ) return;
-		if ( QuestLogOpen || Quests.Tracked?.Arrived?.Invoke( me ) == true ) return;
-
+		if ( !cam.IsValid() ) return null;
 		var screen = Screen.Size;
 		var px = cam.PointToScreenPixels( world );
 		var centre = screen * 0.5f;
 		float margin = 48f;
 		var d = px - centre;
-		MarkerClamped = px.x < margin || px.y < margin || px.x > screen.x - margin || px.y > screen.y - margin;
-		if ( MarkerClamped && d.Length > 0.01f )
+		float angle = 45f;
+		bool clamped = px.x < margin || px.y < margin || px.x > screen.x - margin || px.y > screen.y - margin;
+		if ( clamped && d.Length > 0.01f )
 		{
 			float sx = (centre.x - margin) / MathF.Max( 0.01f, MathF.Abs( d.x ) );
 			float sy = (centre.y - margin) / MathF.Max( 0.01f, MathF.Abs( d.y ) );
 			px = centre + d * MathF.Min( sx, sy );
-			MarkerAngle = MathF.Atan2( d.y, d.x ).RadianToDegree() - 45f;   // the chevron (right + bottom borders) points at it
+			angle = MathF.Atan2( d.y, d.x ).RadianToDegree() - 45f;   // the chevron (right + bottom borders) points at it
 		}
-		MarkerPos = px * Panel.ScaleFromScreen;
 		float metres = me.WorldPosition.WithZ( 0 ).Distance( world.WithZ( 0 ) ) * 0.0254f;
-		MarkerDistance = metres >= 1000f ? $"{metres / 1000f:0.0} km" : $"{metres:0} m";
+		return new Marker( px * Panel.ScaleFromScreen, clamped, angle, metres >= 1000f ? $"{metres / 1000f:0.0} km" : $"{metres:0} m", kind );
+	}
+
+	/// <summary>Place the tracked quest's marker (hidden once you're there: inside the house, aboard the ship) and the
+	/// station map waypoint's (on foot in that station; reaching it clears it). Both hide while the map is up.</summary>
+	void UpdateMarker()
+	{
+		QuestMarker = null;
+		NavMarker = null;
+		if ( Character is not PlayerCharacter me || me.MapOpen ) return;
+
+		if ( QuestTarget is Vector3 world && !QuestLogOpen && Quests.Tracked?.Arrived?.Invoke( me ) != true )
+			QuestMarker = Place( world, me, "quest" );
+
+		if ( NavDestination.IsSet && NavDestination.Interior == me.Interior && me.OnStation )
+		{
+			var here = new Vector2( me.LocalPosition.x, me.LocalPosition.y );
+			if ( (here - NavDestination.Point).Length < NavDestination.ArriveRadius )
+			{
+				NavDestination.Clear();
+				Toast.Show( "Waypoint reached" );
+			}
+			else if ( NavDestination.World is Vector3 nav ) NavMarker = Place( nav, me, "nav" );
+		}
 	}
 
 	IEnumerable<ItemDefinition> Sellable() => Inv.Slots.Where( x => x?.Item is not null && x.Item.SellPrice > 0 ).Select( x => x.Item ).Distinct();
@@ -677,9 +704,9 @@
 		hash = HashCode.Combine( hash, Cargo, Cargo?.Version, FightingCaptain, FightingCaptain?.Health.CeilToInt() );
 		hash = HashCode.Combine( hash, Wanted.Local?.Stars, Wanted.Local?.WantedFor.CeilToInt() );
 		hash = HashCode.Combine( hash, Character?.LoadedRounds( Character?.HeldWeapon ), Character?.IsReloading );
-		hash = HashCode.Combine( hash, Character?.OpenQuestBoard, Quests?.Version, Quests?.Remaining, MarkerPos?.x.FloorToInt(), MarkerPos?.y.FloorToInt(), MarkerDistance );
+		hash = HashCode.Combine( hash, Character?.OpenQuestBoard, Quests?.Version, Quests?.Remaining, QuestMarker, NavMarker );
 		hash = HashCode.Combine( hash, QuestLogOpen, SelectedKey, Quests?.TrackedKey, Character?.OpenShipyard, SelectedShip, ShipyardTrader.OwnedShip( PlayerPilot.Local ) );
-		hash = HashCode.Combine( hash, Character?.OpenBlackjack, Character?.OpenComputer );
+		hash = HashCode.Combine( hash, Character?.OpenBlackjack, Character?.OpenComputer, Character?.MapOpen );
 		if ( DraggedItem is not null || (Inv?.IsOpen == true && Hovered is not null) ) hash = HashCode.Combine( hash, Mouse.Position );
 		return hash;
 	}

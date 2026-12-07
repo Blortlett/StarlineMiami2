@@ -1,0 +1,264 @@
+// Local station map: the Home Security hologram look (HomeSecurityApp.razor.scss) at full screen.
+$holo: #4fc3ff;
+$holo-dim: rgba(79, 195, 255, 0.35);
+$ink: #cfeeff;
+$home: #3dffa0;
+$dest: #ff5ee0;
+$quest: #ffb43d;
+$mono: "Roboto Mono";
+
+StationMap {
+	position: absolute;
+	top: 0; left: 0; right: 0; bottom: 0;
+	align-items: center;
+	justify-content: center;
+	background-color: rgba(0, 4, 12, 0.6);
+	pointer-events: all;
+	font-family: $mono;
+	color: $ink;
+}
+
+.sm-frame {
+	width: 92%;
+	height: 90%;
+	flex-direction: column;
+	background-color: #040a16;
+	border: 1px solid rgba(79, 195, 255, 0.45);
+	border-radius: 4px;
+	box-shadow: 0 0 40px rgba(79, 195, 255, 0.25);
+	overflow: hidden;
+}
+
+.sm-head {
+	flex-shrink: 0;
+	flex-direction: row;
+	align-items: center;
+	padding: 12px 18px;
+	gap: 18px;
+	border-bottom: 1px solid rgba(79, 195, 255, 0.25);
+	background-color: rgba(10, 30, 60, 0.6);
+}
+
+.sm-titles { flex-direction: column; flex-grow: 1; }
+.sm-kicker { font-size: 11px; letter-spacing: 2px; color: $holo; opacity: 0.7; }
+.sm-title { font-size: 20px; font-weight: 700; letter-spacing: 4px; color: $ink; text-shadow: 0 0 10px rgba(79, 195, 255, 0.8); }
+
+.sm-where {
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 12px;
+	border: 1px solid $holo-dim;
+	border-radius: 3px;
+	font-size: 12px;
+	letter-spacing: 2px;
+	color: $holo;
+	.sm-led { width: 9px; height: 9px; border-radius: 5px; background-color: $holo; box-shadow: 0 0 8px $holo; animation: sm-pulse 1.6s ease-in-out infinite; }
+}
+
+.sm-close {
+	cursor: pointer;
+	opacity: 0.6;
+	i { font-family: "Material Icons"; font-size: 22px; }
+	&:hover { opacity: 1; }
+}
+
+.sm-body {
+	flex-grow: 1;
+	flex-direction: row;
+	min-height: 0;
+}
+
+// ───────────────────────────── The map ─────────────────────────────
+
+.sm-view {
+	flex-grow: 1;
+	position: relative;
+	overflow: hidden;
+	background-color: #06122a;
+	border-right: 1px solid rgba(79, 195, 255, 0.2);
+	cursor: crosshair;
+}
+
+// Catches the wheel and mouse buttons over the plan (everything drawn on top ignores the mouse).
+.sm-input {
+	position: absolute;
+	top: 0; left: 0; right: 0; bottom: 0;
+}
+
+.sm-art {
+	position: absolute;
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	pointer-events: none;
+}
+
+.grid-v, .grid-h { position: absolute; background-color: rgba(79, 195, 255, 0.06); pointer-events: none; }
+.grid-v { top: 0; bottom: 0; width: 1px; }
+.grid-h { left: 0; right: 0; height: 1px; }
+
+.sweep {
+	position: absolute;
+	left: 0; right: 0;
+	height: 80px;
+	top: -80px;
+	background: linear-gradient(to bottom, rgba(79, 195, 255, 0), rgba(79, 195, 255, 0.07));
+	border-bottom: 1px solid rgba(79, 195, 255, 0.25);
+	pointer-events: none;
+	animation: sm-sweep 6s linear infinite;
+}
+
+// Place names, centred on their point.
+.tag {
+	position: absolute;
+	transform: translate(-50% -50%);
+	pointer-events: none;
+	white-space: nowrap;
+	color: $holo;
+	text-shadow: 0 0 6px rgba(4, 10, 22, 0.9);
+
+	&.hall { font-size: 15px; font-weight: 700; letter-spacing: 5px; color: $ink; opacity: 0.85; text-shadow: 0 0 10px rgba(79, 195, 255, 0.9); }
+	&.area { font-size: 12px; letter-spacing: 3px; opacity: 0.85; padding: 1px 6px; background-color: rgba(4, 10, 22, 0.6); border-radius: 2px; }
+	&.room { font-size: 11px; letter-spacing: 2px; color: $ink; padding: 1px 6px; border: 1px solid rgba(79, 195, 255, 0.35); background-color: rgba(4, 10, 22, 0.75); border-radius: 2px; }
+	&.house { font-size: 10px; opacity: 0.5; }
+}
+
+.mark {
+	position: absolute;
+	width: 0; height: 0;
+	align-items: center;
+	justify-content: center;
+	pointer-events: none;
+
+	.mark-tag {
+		position: absolute;
+		top: 14px;
+		font-size: 10px;
+		letter-spacing: 2px;
+		padding: 1px 5px;
+		border-radius: 2px;
+		white-space: nowrap;
+		background-color: rgba(4, 10, 22, 0.85);
+	}
+
+	.icon {
+		position: absolute;
+		width: 30px; height: 30px;
+		top: -15px; left: -15px;
+		align-items: center;
+		justify-content: center;
+		border-radius: 15px;
+		i { font-family: "Material Icons"; font-size: 20px; }
+	}
+
+	&.home {
+		.icon { border: 2px solid $home; background-color: rgba(0, 50, 30, 0.75); box-shadow: 0 0 14px $home; i { color: $home; } }
+		.mark-tag { top: 18px; color: $home; border: 1px solid rgba(61, 255, 160, 0.4); }
+	}
+
+	&.dest {
+		.icon { top: -28px; border-radius: 0; i { font-size: 30px; color: $dest; text-shadow: 0 0 10px $dest; } }
+		.mark-tag { top: 6px; color: $dest; border: 1px solid rgba(255, 94, 224, 0.4); }
+	}
+
+	&.quest {
+		.diamond { position: absolute; width: 16px; height: 16px; top: -8px; left: -8px; transform: rotate(45deg); border: 3px solid $quest; background-color: rgba(255, 180, 61, 0.25); box-shadow: 0 0 10px $quest; }
+		.mark-tag { color: $quest; border: 1px solid rgba(255, 180, 61, 0.4); }
+	}
+
+	&.other {
+		.dot { position: absolute; width: 10px; height: 10px; top: -5px; left: -5px; border-radius: 5px; background-color: #ff7bd5; box-shadow: 0 0 8px #ff7bd5; }
+		.mark-tag { color: #ff7bd5; }
+	}
+
+	&.you {
+		.you-dot { position: absolute; width: 12px; height: 12px; top: -6px; left: -6px; border-radius: 6px; background-color: #ffffff; box-shadow: 0 0 12px $holo; }
+		.you-arrow { position: absolute; width: 40px; height: 40px; top: -20px; left: -20px; }
+		.you-chev { position: absolute; width: 14px; height: 14px; top: 13px; left: 19px; border-right: 4px solid #ffffff; border-bottom: 4px solid #ffffff; transform: rotate(-45deg); }
+	}
+}
+
+.sm-scale {
+	position: absolute;
+	left: 16px; bottom: 14px;
+	flex-direction: column;
+	gap: 4px;
+	pointer-events: none;
+	.bar { height: 6px; border: 1px solid $ink; border-top-width: 0; }
+	label { font-size: 10px; letter-spacing: 2px; color: $ink; opacity: 0.8; }
+}
+
+// ───────────────────────────── Side panel ─────────────────────────────
+
+.sm-side {
+	width: 270px;
+	flex-shrink: 0;
+	flex-direction: column;
+	padding: 14px;
+	gap: 14px;
+	background-color: rgba(8, 20, 42, 0.9);
+}
+
+.card {
+	flex-direction: column;
+	padding: 14px;
+	gap: 8px;
+	border: 1px solid rgba(79, 195, 255, 0.35);
+	border-radius: 4px;
+	background-color: rgba(20, 60, 110, 0.25);
+	box-shadow: 0 0 14px rgba(79, 195, 255, 0.15);
+}
+
+.card-kicker { font-size: 10px; letter-spacing: 3px; color: $holo; opacity: 0.75; }
+.card-big { font-size: 26px; font-weight: 700; letter-spacing: 2px; color: $dest; text-shadow: 0 0 10px rgba(255, 94, 224, 0.7); }
+.card-note { font-size: 11px; color: rgba(207, 238, 255, 0.65); white-space: normal; }
+
+.btn-row { flex-direction: row; gap: 8px; .btn { flex-grow: 1; } }
+
+.btn {
+	justify-content: center;
+	padding: 7px 10px;
+	font-size: 11px;
+	letter-spacing: 2px;
+	border: 1px solid rgba(79, 195, 255, 0.45);
+	border-radius: 3px;
+	background-color: rgba(79, 195, 255, 0.08);
+	cursor: pointer;
+	&:hover { background-color: rgba(79, 195, 255, 0.22); color: #ffffff; }
+	&.warn { border-color: rgba(255, 94, 224, 0.5); color: $dest; &:hover { background-color: rgba(255, 94, 224, 0.2); } }
+}
+
+.controls {
+	flex-direction: column;
+	gap: 6px;
+	.ctl { flex-direction: row; justify-content: space-between; font-size: 10px; letter-spacing: 1px; opacity: 0.75; }
+	.key { color: $holo; letter-spacing: 2px; }
+}
+
+.legend {
+	flex-direction: column;
+	gap: 6px;
+	margin-top: auto;
+	padding-top: 10px;
+	border-top: 1px solid rgba(79, 195, 255, 0.2);
+
+	.lg { flex-direction: row; align-items: center; gap: 8px; font-size: 10px; letter-spacing: 1px; opacity: 0.8; }
+	.sw { width: 22px; height: 7px; border-radius: 1px; }
+	.sw.sw-wall { background-color: rgba(79, 195, 255, 0.6); border: 1px solid rgba(160, 225, 255, 0.9); }
+	.sw.sw-prop { background-color: rgba(79, 195, 255, 0.3); }
+	.sw.sw-you { width: 8px; height: 8px; border-radius: 4px; background-color: #ffffff; box-shadow: 0 0 6px $holo; margin: 0 7px; }
+	.sw.sw-quest { width: 9px; height: 9px; margin: 0 6px; border: 2px solid $quest; transform: rotate(45deg); }
+	.sw.sw-other { width: 8px; height: 8px; border-radius: 4px; background-color: #ff7bd5; margin: 0 7px; }
+	.lg-icon { font-family: "Material Icons"; font-size: 16px; width: 22px; text-align: center; &.home { color: $home; } &.dest { color: $dest; } }
+}
+
+@keyframes sm-sweep {
+	0% { top: -80px; }
+	100% { top: 100%; }
+}
+
+@keyframes sm-pulse {
+	0% { opacity: 1; }
+	50% { opacity: 0.35; }
+	100% { opacity: 1; }
+}
