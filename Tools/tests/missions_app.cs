@@ -27,6 +27,7 @@ if ( ch.OpenComputer != pc ) pc.Interact( ch );
 await Task.Delay( 100 );
 
 var d = pc.Desktop;
+if ( !d.Authed ) { d.Login( "guest" ); for ( int i = 0; i < 40 && !d.Authed; i++ ) await Task.Delay( 25 ); }
 foreach ( var w in d.Windows.ToList() ) d.Close( w );
 var term = d.Open( "terminal" ).Terminal;
 d.Run( term, "missions" );

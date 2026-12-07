@@ -41,8 +41,9 @@ var spc = scene.GetAllComponents<SpaceBox.StationComputer>().FirstOrDefault();
 if ( spc.IsValid() )
 {
 	// Straight to the host side (no need to walk there): its disk and shell.
-	r["station ls apps"] = SpaceBox.Shell.StripTags( spc.RunCommand( Guid.Empty, 99, "test", "ls /apps" ).Output );
-	r["station starmap refused"] = SpaceBox.Shell.StripTags( spc.RunCommand( Guid.Empty, 99, "test", "starmap" ).Output ).Contains( "command not found" )
+	spc.SetLogin( Guid.Empty, "guest" );
+	r["station ls apps"] = SpaceBox.Shell.StripTags( spc.RunCommand( Guid.Empty, 99, "ls /apps" ).Output );
+	r["station starmap refused"] = SpaceBox.Shell.StripTags( spc.RunCommand( Guid.Empty, 99, "starmap" ).Output ).Contains( "command not found" )
 		&& spc.Desktop.Open( "starmap" ) is null;
 }
 
@@ -69,6 +70,8 @@ for ( int i = 0; i < pilot.ShipPrefabs.Count; i++ )
 		await Task.Delay( 100 );
 		row["open"] = ch.OpenComputer == pc;
 		var d = pc.Desktop;
+		d.EnsureAccounts();
+		for ( int k = 0; k < 40 && !d.Authed; k++ ) await Task.Delay( 25 );
 		foreach ( var w in d.Windows.ToList() ) d.Close( w );
 		var term = d.Open( "terminal" ).Terminal;
 		row["ls apps"] = (await Run( d, term, "ls /apps" )).Replace( "\n", " " );
@@ -91,6 +94,8 @@ if ( fi >= 0 )
 	await Task.Delay( 300 );
 	if ( ch.OpenComputer != fighterPc ) fighterPc.Interact( ch );
 	var d = fighterPc.Desktop;
+	d.EnsureAccounts();
+	for ( int k = 0; k < 40 && !d.Authed; k++ ) await Task.Delay( 25 );
 	foreach ( var w in d.Windows.ToList() ) d.Close( w );
 	var map = d.Open( "starmap" );
 	map.X = 300; map.Y = 20;

@@ -1,0 +1,139 @@
+// The computer login screen. Palette matches ComputerScreen (Tokyo Night).
+$bg-deep: #16161e;
+$surface: #24283b;
+$border: #414868;
+$fg: #c0caf5;
+$dim: #565f89;
+$blue: #7aa2f7;
+$cyan: #7dcfff;
+$green: #9ece6a;
+$magenta: #bb9af7;
+$red: #f7768e;
+
+LoginScreen {
+	position: absolute;
+	top: 0; left: 0; right: 0; bottom: 0;
+	align-items: center;
+	justify-content: center;
+	color: $fg;
+	font-family: Inter;
+	background-color: rgba(16, 16, 24, 0.55);
+	backdrop-filter: blur(4px);
+}
+
+.lock {
+	flex-direction: column;
+	align-items: center;
+	width: 560px;
+	max-width: 90%;
+	padding: 34px 30px;
+	background-color: rgba(26, 27, 38, 0.92);
+	border: 1px solid $border;
+	border-radius: 16px;
+	box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7);
+}
+
+.lk-head {
+	flex-direction: column;
+	align-items: center;
+	margin-bottom: 22px;
+
+	.lk-glyph {
+		font-family: "Material Icons";
+		font-size: 40px;
+		color: $blue;
+		margin-bottom: 8px;
+	}
+	.lk-host { font-size: 22px; font-weight: 600; color: $fg; }
+	.lk-ip { font-family: "Roboto Mono"; font-size: 13px; color: $cyan; }
+	.lk-sub { font-size: 13px; color: $dim; margin-top: 4px; }
+}
+
+.users {
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 16px;
+}
+
+.user {
+	flex-direction: column;
+	align-items: center;
+	width: 150px;
+	padding: 18px 12px;
+	background-color: $surface;
+	border: 1px solid $border;
+	border-radius: 12px;
+	transition: all 0.1s ease;
+	cursor: pointer;
+
+	&:hover { border-color: $blue; background-color: #2a2f45; }
+	&.sel { border-color: $cyan; }
+	&.locked { opacity: 0.85; }
+
+	.avatar {
+		width: 58px; height: 58px;
+		border-radius: 50%;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 10px;
+		font-size: 24px;
+		font-weight: 700;
+		color: $bg-deep;
+
+		&.owner { background: linear-gradient(135deg, $blue, $magenta); }
+		&.guest { background: linear-gradient(135deg, $dim, #414868); color: $fg; }
+	}
+
+	.u-name { font-size: 15px; font-weight: 600; }
+	.u-user { font-family: "Roboto Mono"; font-size: 11px; color: $dim; margin-bottom: 8px; }
+
+	.u-tag {
+		font-size: 11px;
+		padding: 2px 8px;
+		border-radius: 10px;
+		align-items: center;
+		gap: 4px;
+		i { font-family: "Material Icons"; font-size: 12px; }
+		&.open { color: $green; background-color: rgba(158, 206, 106, 0.12); }
+		&.locked { color: $red; background-color: rgba(247, 118, 142, 0.12); }
+	}
+}
+
+.pwrow {
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+	margin-top: 22px;
+	width: 320px;
+
+	i { font-family: "Material Icons"; font-size: 18px; color: $dim; }
+
+	.pw {
+		flex-grow: 1;
+		background-color: $bg-deep;
+		border: 1px solid $border;
+		border-radius: 8px;
+		padding: 8px 10px;
+		color: $fg;
+		font-family: "Roboto Mono";
+	}
+	.go {
+		width: 38px; height: 36px;
+		align-items: center; justify-content: center;
+		background-color: $blue;
+		border-radius: 8px;
+		cursor: pointer;
+		i { color: $bg-deep; }
+		&:hover { background-color: $cyan; }
+	}
+}
+
+.fail { color: $red; font-size: 13px; margin-top: 14px; }
+
+.hint {
+	color: $dim;
+	font-size: 12px;
+	margin-top: 20px;
+	text-align: center;
+	max-width: 440px;
+}

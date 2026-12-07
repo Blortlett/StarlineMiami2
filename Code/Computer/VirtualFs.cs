@@ -20,6 +20,13 @@ public sealed class FsNode
 
 	public bool IsExecutable => App is not null;
 
+	/// <summary>The account that owns this node ("root" for system files/folders). Decides who may read it (unless
+	/// <see cref="Public"/>), write into it (folders) and delete it.</summary>
+	public string Owner { get; set; } = VirtualFs.Root_;
+
+	/// <summary>Anyone may read/list/run this node (system files, /apps). A user's own home is not public.</summary>
+	public bool Public { get; set; }
+
 	/// <summary>Absolute path, e.g. "/apps/chat" ("/" for the root).</summary>
 	public string Path
 	{
@@ -37,36 +44,24 @@ public sealed class FsNode
 }
 
 /// <summary>
-/// A computer's disk: folders and text files in memory, kept by the host (<see cref="Computer"/>). Lost when the
-/// server restarts. Home (<c>~</c>) is the root for now. Limits keep one player from filling the host's memory.
+/// A computer's disk: folders and text files in memory, kept by the host (<see cref="MachineProfile"/>). Regenerated
+/// deterministically from the machine's seed when the server restarts, so a machine always looks the same; edits made
+/// while the server runs are lost on restart. Each login account has a home under <c>/home</c>, shown as <c>~</c>.
+/// Nodes have an <see cref="FsNode.Owner"/> and a <see cref="FsNode.Public"/> flag, so a guest can look around the
+/// system folders but not read the owner's files. Limits keep one player from filling the host's memory.
 /// </summary>
 public sealed class VirtualFs
 {
-	public const int MaxNodes = 400;
+	public const int MaxNodes = 600;
 	public const int MaxFileLength = 16 * 1024;
 	public const int MaxNameLength = 48;
 
-	public FsNode Root { get; } = new() { Name = "", IsDir = true };
+	/// <summary>The super-user: owns the system files and /apps. Not a login account.</summary>
+	public const string Root_ = "root";
 
-	/// <summary>Home folder (<c>~</c>).</summary>
-	public FsNode Home => Root;
+	public FsNode Root { get; } = new() { Name = "", IsDir = true, Owner = Root_, Public = true };
 
 	int _count = 1;
-
-	/// <summary>A fresh disk: the root and /apps with the computer's programs.</summary>
-	public static VirtualFs CreateDefault( string hostname, IEnumerable<ComputerApps.Info> programs )
-	{
-		var fs = new VirtualFs();
-		var apps = fs.Add( fs.Root, new FsNode { Name = "apps", IsDir = true } );
-		foreach ( var app in programs )
-			fs.Add( apps, new FsNode { Name = app.Id, App = app.Id, Content = $"ELF {app.Title.ToLowerInvariant()}" } );
-		fs.Add( fs.Root, new FsNode
-		{
-			Name = "readme.txt",
-			Content = $"Welcome to {hostname}.\n\nType 'help' to see what this terminal can do.\nPrograms live in /apps - type a program's name to run it.\nFiles you make here are wiped when the station's server restarts.",
-		} );
-		return fs;
-	}
 
 	public FsNode Add( FsNode dir, FsNode node )
 	{
@@ -88,6 +83,35 @@ public sealed class VirtualFs
 
 	static int Count( FsNode n ) => 1 + (n.IsDir ? n.Children.Values.Sum( Count ) : 0);
 
+	// ───────────────────────────── Homes ─────────────────────────────
+
+	/// <summary>The home folder of account <paramref name="user"/> (<c>/home/&lt;user&gt;</c>), made if missing; the root
+	/// as a fallback.</summary>
+	public FsNode HomeOf( string user )
+	{
+		if ( string.IsNullOrEmpty( user ) ) return Root;
+		var home = Resolve( "/home/" + user, Root );
+		return home is { IsDir: true } ? home : Root;
+	}
+
+	// ───────────────────────────── Permissions ─────────────────────────────
+
+	/// <summary>May <paramref name="user"/> read / list / run <paramref name="node"/>? Public nodes and your own.</summary>
+	public static bool CanRead( FsNode node, string user ) =>
+		node is not null && (node.Public || node.Owner == user || user == Root_);
+
+	/// <summary>May <paramref name="user"/> make or move a child into folder <paramref name="dir"/>? Only in a folder you
+	/// own (so nobody writes into / or /apps).</summary>
+	public static bool CanWriteInto( FsNode dir, string user ) =>
+		dir is { IsDir: true } && (dir.Owner == user || user == Root_);
+
+	/// <summary>May <paramref name="user"/> delete <paramref name="node"/>? Only nodes you own, so the system's default
+	/// apps (owned by root) stay put while programs you installed can go.</summary>
+	public static bool CanDelete( FsNode node, string user ) =>
+		node is not null && (node.Owner == user || user == Root_);
+
+	// ───────────────────────────── Names ─────────────────────────────
+
 	/// <summary>Why <paramref name="name"/> can't be a file name, or null.</summary>
 	public static string BadName( string name )
 	{
@@ -98,13 +122,17 @@ public sealed class VirtualFs
 		return null;
 	}
 
-	/// <summary>The node at <paramref name="path"/> (absolute, ~, or relative to <paramref name="cwd"/>), or null.</summary>
-	public FsNode Resolve( string path, FsNode cwd )
+	// ───────────────────────────── Paths ─────────────────────────────
+
+	/// <summary>The node at <paramref name="path"/> (absolute, ~, or relative to <paramref name="cwd"/>), or null.
+	/// <paramref name="home"/> is where <c>~</c> points (the logged-in account's home).</summary>
+	public FsNode Resolve( string path, FsNode cwd, FsNode home = null )
 	{
 		if ( string.IsNullOrEmpty( path ) ) return cwd;
+		home ??= Root;
 		FsNode at = cwd;
 		if ( path.StartsWith( '/' ) ) at = Root;
-		else if ( path == "~" || path.StartsWith( "~/" ) ) { at = Home; path = path[1..]; }
+		else if ( path == "~" || path.StartsWith( "~/" ) ) { at = home; path = path.Length == 1 ? "" : path[2..]; }
 
 		foreach ( var part in path.Split( '/', StringSplitOptions.RemoveEmptyEntries ) )
 		{
@@ -117,22 +145,24 @@ public sealed class VirtualFs
 	}
 
 	/// <summary>Split <paramref name="path"/> into its existing parent folder and last name (for making a new file).</summary>
-	public (FsNode Dir, string Name) ResolveParent( string path, FsNode cwd )
+	public (FsNode Dir, string Name) ResolveParent( string path, FsNode cwd, FsNode home = null )
 	{
 		path = path.TrimEnd( '/' );
 		int slash = path.LastIndexOf( '/' );
-		if ( slash < 0 ) return (cwd, path);
+		if ( slash < 0 && !(path is "~" || path.StartsWith( "~/" )) ) return (cwd, path);
+		if ( slash < 0 ) return (home ?? Root, path);   // "~foo" → home
 		var dirPath = slash == 0 ? "/" : path[..slash];
-		return (Resolve( dirPath, cwd ), path[(slash + 1)..]);
+		return (Resolve( dirPath, cwd, home ), path[(slash + 1)..]);
 	}
 
-	/// <summary>How the prompt shows a folder: "~" for home, "~/apps" under it.</summary>
-	public string Display( FsNode dir )
+	/// <summary>How the prompt shows a folder: "~" for <paramref name="home"/>, "~/apps" under it, the full path elsewhere.</summary>
+	public string Display( FsNode dir, FsNode home )
 	{
-		if ( dir == Home ) return "~";
+		home ??= Root;
+		if ( dir == home ) return "~";
 		var p = dir.Path;
-		var home = Home.Path;
-		if ( home == "/" ) return "~" + p;
-		return p.StartsWith( home + "/" ) ? "~" + p[home.Length..] : p;
+		var h = home.Path;
+		if ( h == "/" ) return p;
+		return p.StartsWith( h + "/" ) ? "~" + p[h.Length..] : p;
 	}
 }

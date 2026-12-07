@@ -58,23 +58,72 @@ public abstract class Computer : Interactable
 	/// <summary>A reply to a command (<see cref="PlayerInventory.ReceiveShell"/>).</summary>
 	public void ReceiveShell( int session, ShellResult result ) => Desktop.ReceiveShell( session, result );
 
-	// ───────────────────────────── Host side: the disk and terminal sessions ─────────────────────────────
+	// ───────────────────────────── Host side: identity, logins and terminal sessions ─────────────────────────────
 
-	VirtualFs _disk;
+	MachineProfile _profile;
 	readonly Dictionary<(Guid, int), ShellSession> _sessions = new();
+	readonly Dictionary<Guid, string> _loggedIn = new();   // connection -> account user
 
-	/// <summary>Host: the computer's disk (made on first use, wiped with the server).</summary>
-	public VirtualFs Disk => _disk ??= VirtualFs.CreateDefault( HostName, Apps );
+	/// <summary>Host: the machine's seeded identity (accounts, address, disk, logs). Built on first use.</summary>
+	public MachineProfile Profile => _profile ??= MachineProfile.Build( this );
 
-	/// <summary>Host: run <paramref name="line"/> in terminal <paramref name="session"/> of connection <paramref name="who"/>.</summary>
-	public ShellResult RunCommand( Guid who, int session, string user, string line )
+	/// <summary>Host: the computer's disk.</summary>
+	public VirtualFs Disk => Profile.Disk;
+
+	/// <summary>Host: the account connection <paramref name="who"/> is logged in as here, or null.</summary>
+	public string AccountFor( Guid who ) => _loggedIn.TryGetValue( who, out var u ) ? u : null;
+
+	/// <summary>Should the player with key <paramref name="key"/> be logged straight in as the owner (skipping the login
+	/// screen)? A house computer of a house they own, or any ship computer (your own ship).</summary>
+	public virtual bool AutoLoginOwner( string key ) => false;
+
+	/// <summary>Make this the player's machine when they own-login (persona + the dev hacktool). Only house computers do
+	/// this; the base does nothing.</summary>
+	public virtual void ClaimForPlayer( string key, string displayName ) { }
+
+	/// <summary>The app ids whose <c>.exe</c> shortcut sits on <paramref name="user"/>'s desktop (drives the icon grid).</summary>
+	public List<string> DesktopApps( string user )
 	{
+		var fs = Disk;
+		var home = fs.HomeOf( user );
+		var desk = fs.Resolve( home.Path + "/Desktop", fs.Root, home );
+		if ( desk is not { IsDir: true } ) return new();
+		return desk.Children.Values
+			.Where( n => n.IsExecutable && VirtualFs.CanRead( n, user ) && ComputerApps.Get( n.App ) is not null )
+			.Select( n => n.App ).ToList();
+	}
+
+	/// <summary>Host: log connection <paramref name="who"/> in as <paramref name="user"/> and start its terminals fresh.</summary>
+	public void SetLogin( Guid who, string user )
+	{
+		_loggedIn[who] = user;
+		ClearSessions( who );
+	}
+
+	/// <summary>Host: log connection <paramref name="who"/> out.</summary>
+	public void Logoff( Guid who )
+	{
+		_loggedIn.Remove( who );
+		ClearSessions( who );
+	}
+
+	void ClearSessions( Guid who )
+	{
+		foreach ( var key in _sessions.Keys.Where( k => k.Item1 == who ).ToList() ) _sessions.Remove( key );
+	}
+
+	/// <summary>Host: run <paramref name="line"/> in terminal <paramref name="session"/> of connection <paramref name="who"/>,
+	/// as the account they're logged in as.</summary>
+	public ShellResult RunCommand( Guid who, int session, string line )
+	{
+		var account = AccountFor( who );
+		if ( account is null ) return new ShellResult { Output = "[[red]]not logged in[[/]]", Cwd = "~" };
 		if ( !_sessions.TryGetValue( (who, session), out var s ) )
 		{
 			if ( _sessions.Count > 256 ) _sessions.Clear();   // old windows; folders just reset to ~
 			_sessions[(who, session)] = s = new ShellSession();
 		}
-		return Shell.Run( this, s, user, line );
+		return Shell.Run( this, s, account, who, line );
 	}
 }
 
@@ -102,6 +151,17 @@ public class StationComputer : Computer
 		: _house = StationHouse.In( Ship ).FirstOrDefault( h => h.Hall == Hall && h.Number == HouseNumber && h.IsLived );
 
 	public override Ship MissionStation => Station;
+
+	/// <summary>Does the player with key <paramref name="key"/> own this house?</summary>
+	public bool OwnsHouse( string key ) =>
+		!string.IsNullOrEmpty( key ) && House.IsValid() && HouseLocks.Of( Scene )?.OwnerOf( House ) == key;
+
+	public override bool AutoLoginOwner( string key ) => OwnsHouse( key );
+
+	public override void ClaimForPlayer( string key, string displayName )
+	{
+		if ( OwnsHouse( key ) ) Profile.Claim( key, displayName );
+	}
 }
 
 /// <summary>
@@ -125,4 +185,7 @@ public class ShipComputer : Computer
 	/// <summary>The station whose dock this ship is parked in, or null in open space.</summary>
 	public override Ship MissionStation =>
 		Ship.IsValid() && DockZone.Find( Scene, Ship.WorldPosition ) is DockZone d && d.Station != Ship ? d.Station : null;
+
+	/// <summary>Your ship's own computer: whoever opens it is logged straight in (ships aren't hackable yet).</summary>
+	public override bool AutoLoginOwner( string key ) => true;
 }

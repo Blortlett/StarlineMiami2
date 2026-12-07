@@ -28,6 +28,8 @@ await Task.Delay( 100 );
 r["open"] = ch.OpenComputer == pc && ch.MenuOpen && ch.Typing;
 
 var d = pc.Desktop;
+if ( !d.Authed ) { d.Login( "guest" ); for ( int i = 0; i < 40 && !d.Authed; i++ ) await Task.Delay( 25 ); }
+r["logged in"] = d.Authed;
 foreach ( var w in d.Windows.ToList() ) d.Close( w );
 var term = d.Open( "terminal" ).Terminal;
 
@@ -39,10 +41,10 @@ async Task<string> Run( string line )
 	return SpaceBox.Shell.StripTags( string.Join( "\n", term.Lines.Skip( before + 1 ) ) );
 }
 
-var ls = await Run( "ls" );
+var ls = await Run( "ls /" );
 r["ls"] = ls;
 r["ls ok"] = ls.Contains( "apps" ) && ls.Contains( "readme.txt" );
-await Run( "cd apps" );
+await Run( "cd /apps" );
 r["pwd"] = await Run( "pwd" );
 r["cwd prompt"] = term.Cwd;
 await Run( "cd" );

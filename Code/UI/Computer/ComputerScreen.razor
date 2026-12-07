@@ -23,16 +23,24 @@
 			</div>
 
 			<div class="icons">
-				@foreach ( var app in Computer?.Apps ?? ComputerApps.All )
+				@if ( D?.Authed ?? false )
 				{
-					<div class="dicon @(Selected == app.Id ? "selected" : "")"
-						onmousedown=@((PanelEvent e) => { e.StopPropagation(); StartOpen = false; Selected = app.Id; })
-						ondoubleclick=@(() => Open( app.Id ))>
-						<div class="glyph @app.Id"><i>@app.Icon</i></div>
-						<label class="dname">@app.Id</label>
-					</div>
+					@foreach ( var app in Apps() )
+					{
+						<div class="dicon @(Selected == app.Id ? "selected" : "")"
+							onmousedown=@((PanelEvent e) => { e.StopPropagation(); StartOpen = false; Selected = app.Id; })
+							ondoubleclick=@(() => Open( app.Id ))>
+							<div class="glyph @app.Id"><i>@app.Icon</i></div>
+							<label class="dname">@(app.Id + ".exe")</label>
+						</div>
+					}
 				}
 			</div>
+
+			@if ( D is not null && !D.Authed )
+			{
+				<LoginScreen Desktop=@D />
+			}
 
 			@if ( D is not null )
 			{
@@ -90,7 +98,7 @@
 						</div>
 					</div>
 					<label class="sm-section">applications</label>
-					@foreach ( var app in Computer?.Apps ?? ComputerApps.All )
+					@foreach ( var app in Apps() )
 					{
 						<div class="sm-item" onclick=@(() => { StartOpen = false; Open( app.Id ); })>
 							<div class="glyph small @app.Id"><i>@app.Icon</i></div>
@@ -150,6 +158,9 @@
 	bool StartOpen;
 	string Selected;
 
+	/// <summary>The programs whose shortcuts are on the logged-in desktop (the icon grid and start menu).</summary>
+	IEnumerable<ComputerApps.Info> Apps() => (D?.Icons ?? new()).Select( ComputerApps.Get ).Where( a => a is not null );
+
 	DesktopWindow _drag;
 	bool _resizing;
 	Vector2 _grabOffset, _grabSize, _grabMouse;
@@ -194,6 +205,7 @@
 
 	void Close()
 	{
+		D?.Logoff();
 		if ( PlayerCharacter.Local is PlayerCharacter c && c.IsValid() ) c.OpenComputer = null;
 		BuildMode.MouseOverUi = false;
 	}
@@ -201,6 +213,7 @@
 	public override void Tick()
 	{
 		if ( D is null || DesktopPanel is null ) return;
+		D.EnsureAccounts();
 		var size = DesktopPanel.Box.Rect.Size * DesktopPanel.ScaleFromScreen;
 		if ( size.x > 100 ) D.Size = size;
 
@@ -234,7 +247,7 @@
 
 	protected override int BuildHash()
 	{
-		var hash = HashCode.Combine( D?.Version, StartOpen, Selected, ChatRelay.Unread, DateTime.Now.Minute, Computer );
+		var hash = HashCode.Combine( D?.Version, D?.Authed, StartOpen, Selected, ChatRelay.Unread, DateTime.Now.Minute, Computer );
 		if ( _drag is not null ) hash = HashCode.Combine( hash, _drag.X, _drag.Y, _drag.W, _drag.H );
 		return hash;
 	}

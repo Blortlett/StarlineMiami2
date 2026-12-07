@@ -63,6 +63,9 @@ r["stranger pushed (relocked)"] = Push();
 
 // Leave the window open for a screenshot.
 var d = pc.Desktop;
+d.EnsureAccounts();
+for ( int i = 0; i < 80 && !d.Authed; i++ ) await Settle( 0.05f );
+r["auto logged in"] = d.Authed;
 foreach ( var w in d.Windows.ToList() ) d.Close( w );
 d.Open( "homesec" );
 r["windows"] = string.Join( ", ", d.Windows.Select( w => w.App.Id ) );

@@ -1,0 +1,90 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits Panel
+
+@* The login screen a computer shows before its desktop (ComputerScreen draws it while the local view isn't
+   authenticated). One card per account: guest is always open, the owner needs the password — which the player has once
+   they own the machine or have cracked it (then the card just says "access granted" and one click enters). A machine
+   you own skips this screen entirely (auto-login, decided by the host). *@
+
+<root>
+	<div class="lock">
+		<div class="lk-head">
+			<i class="lk-glyph">lock</i>
+			<label class="lk-host">@(D?.Host ?? "")</label>
+			<label class="lk-ip">@(D?.Ip ?? "")</label>
+			<label class="lk-sub">StationOS — select a user</label>
+		</div>
+
+		<div class="users">
+			@foreach ( var a in D?.Accounts ?? new() )
+			{
+				var acct = a;
+				bool enterable = acct.IsGuest || acct.Known;
+				<div class="user @(enterable ? "open" : "locked") @(_sel == acct.User ? "sel" : "")"
+					onclick=@(() => Pick( acct ))>
+					<div class="avatar @(acct.IsOwner ? "owner" : "guest")"><label>@Initial( acct )</label></div>
+					<label class="u-name">@acct.Persona</label>
+					<label class="u-user">@($"@{acct.User}")</label>
+					@if ( acct.IsGuest )
+					{
+						<label class="u-tag open">guest session</label>
+					}
+					else if ( acct.Known )
+					{
+						<label class="u-tag open">access granted</label>
+					}
+					else
+					{
+						<label class="u-tag locked"><i>lock</i> password required</label>
+					}
+				</div>
+			}
+		</div>
+
+		@if ( _sel is not null && _selLocked )
+		{
+			<div class="pwrow">
+				<i>key</i>
+				<TextEntry @ref="Pw" class="pw" Placeholder="password" />
+				<div class="go" onclick=@(Submit)><i>login</i></div>
+			</div>
+		}
+		@if ( D?.LoginFailed ?? false )
+		{
+			<label class="fail">Access denied — wrong password.</label>
+		}
+		<label class="hint">A machine you own logs you in automatically. Others need the owner's password — crack it, or log in as guest.</label>
+	</div>
+</root>
+
+@code
+{
+	public ComputerDesktop Desktop { get; set; }
+	ComputerDesktop D => Desktop;
+
+	string _sel;
+	bool _selLocked;
+	TextEntry Pw;
+
+	static string Initial( ComputerDesktop.AccountView a ) =>
+		string.IsNullOrEmpty( a.Persona ) ? "?" : a.Persona[..1].ToUpper();
+
+	void Pick( ComputerDesktop.AccountView a )
+	{
+		if ( a.IsGuest || a.Known ) { D?.Login( a.User ); return; }   // one click enters
+		_sel = a.User;
+		_selLocked = true;
+		if ( D is not null ) D.LoginFailed = false;
+	}
+
+	void Submit()
+	{
+		if ( _sel is null ) return;
+		D?.Login( _sel, Pw?.Text ?? "" );
+		if ( Pw is not null ) Pw.Text = "";
+	}
+
+	protected override int BuildHash() => HashCode.Combine( D?.Version, D?.Accounts.Count, _sel, D?.LoginFailed );
+}
