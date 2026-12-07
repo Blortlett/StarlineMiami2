@@ -57,7 +57,23 @@ public class ItemDefinition : GameResource
 	[Property, Group( "Hand Weapon" )] public int MagazineSize { get; set; }
 	/// <summary>Hand weapons with a magazine: seconds to load one round.</summary>
 	[Property, Group( "Hand Weapon" )] public float ReloadTime { get; set; } = 0.5f;
+	/// <summary>Hand weapons with a magazine: a reload swaps the whole magazine (mag out, mag in, rack) and fills it once
+	/// <see cref="ReloadTime"/> is up (pistol, rifle). Off: rounds go in one at a time, <see cref="ReloadTime"/> each (shotgun).</summary>
+	[Property, Group( "Hand Weapon" )] public bool ReloadWholeMagazine { get; set; }
 	public bool HasMagazine => MagazineSize > 0;
+
+	/// <summary>Guns: each shot. Melee: each swing.</summary>
+	[Property, Group( "Sounds" )] public SoundEvent FireSound { get; set; }
+	/// <summary>Guns: the trigger pulled with nothing to fire.</summary>
+	[Property, Group( "Sounds" )] public SoundEvent DryFireSound { get; set; }
+	/// <summary>Whole-magazine reload: the empty magazine comes out (reload start).</summary>
+	[Property, Group( "Sounds" )] public SoundEvent MagOutSound { get; set; }
+	/// <summary>Whole-magazine reload: the fresh magazine goes in. Round-at-a-time reload: each round loaded.</summary>
+	[Property, Group( "Sounds" )] public SoundEvent MagInSound { get; set; }
+	/// <summary>Reload finished (slide / bolt / pump racked).</summary>
+	[Property, Group( "Sounds" )] public SoundEvent RackSound { get; set; }
+	/// <summary>Melee: a swing connecting with someone.</summary>
+	[Property, Group( "Sounds" )] public SoundEvent HitSound { get; set; }
 
 	/// <summary>Melee: width of the swing in front of you, in degrees (everyone inside it and within Range is hit).</summary>
 	[Property, Group( "Melee" )] public float SwingArc { get; set; } = 100f;

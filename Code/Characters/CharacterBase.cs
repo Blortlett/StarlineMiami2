@@ -383,32 +383,89 @@ public abstract class CharacterBase : Component
 		if ( gun.AmmoItem is not null && RoundsLeft( gun.AmmoItem ) <= 0 ) return false;
 		_reloading = gun;
 		_sinceLoad = 0f;
+		_reloadLoaded = 0;
+		_magInPlayed = false;
+		if ( gun.ReloadWholeMagazine )
+		{
+			ReloadStartEffects();
+			PlayWeaponSound( gun.MagOutSound );
+		}
 		return true;
 	}
 
-	/// <summary>Owner, every frame (from <see cref="Animate"/>): load the next round when its <see cref="ItemDefinition.ReloadTime"/> is up.</summary>
+	/// <summary>Rounds loaded so far in the current reload (a round-at-a-time reload racks at the end only if it loaded any).</summary>
+	int _reloadLoaded;
+	/// <summary>Whole-magazine reload: the mag-in sound has played.</summary>
+	bool _magInPlayed;
+
+	/// <summary>Owner, every frame (from <see cref="Animate"/>): load the next round when its <see cref="ItemDefinition.ReloadTime"/>
+	/// is up, or with <see cref="ItemDefinition.ReloadWholeMagazine"/> fill the magazine at the end.</summary>
 	void UpdateReload()
 	{
 		var gun = _reloading;
 		if ( gun is null ) return;
 		if ( HeldWeapon != gun || Health <= 0f ) { _reloading = null; return; }   // put away or died: stop
+
+		if ( gun.ReloadWholeMagazine )
+		{
+			// Mag out at the start (StartReload), the new mag in a bit under halfway, the rack and the rounds at the end.
+			if ( !_magInPlayed && _sinceLoad >= gun.ReloadTime * 0.45f ) { _magInPlayed = true; PlayWeaponSound( gun.MagInSound ); }
+			if ( _sinceLoad < gun.ReloadTime ) return;
+			_reloading = null;
+			int want = gun.MagazineSize - LoadedRounds( gun );
+			int got = 0;
+			while ( got < want && (gun.AmmoItem is null || TakeRound( gun.AmmoItem )) ) got++;
+			if ( got <= 0 ) return;
+			_loaded[gun] = LoadedRounds( gun ) + got;
+			ReloadEffects( gun.AmmoItem?.ResourcePath, got, false );
+			PlayWeaponSound( gun.RackSound );
+			return;
+		}
+
 		if ( _sinceLoad < gun.ReloadTime ) return;
 		_sinceLoad = 0f;
 
-		if ( LoadedRounds( gun ) >= gun.MagazineSize || (gun.AmmoItem is not null && !TakeRound( gun.AmmoItem )) ) { _reloading = null; return; }
+		if ( LoadedRounds( gun ) >= gun.MagazineSize || (gun.AmmoItem is not null && !TakeRound( gun.AmmoItem )) ) { FinishRoundReload( gun ); return; }
 		_loaded[gun] = LoadedRounds( gun ) + 1;
-		ReloadEffects( gun.AmmoItem?.ResourcePath );
-		if ( LoadedRounds( gun ) >= gun.MagazineSize ) _reloading = null;
+		_reloadLoaded++;
+		ReloadEffects( gun.AmmoItem?.ResourcePath, 1, true );
+		PlayWeaponSound( gun.MagInSound );
+		if ( LoadedRounds( gun ) >= gun.MagazineSize ) FinishRoundReload( gun );
 	}
 
-	/// <summary>One round loaded, on every machine: the hold type's reload animation, and on the host a remote player's
-	/// round comes out of their inventory (the owner only predicted it).</summary>
+	/// <summary>A round-at-a-time reload is done (full or out of rounds): rack it if anything went in.</summary>
+	void FinishRoundReload( ItemDefinition gun )
+	{
+		_reloading = null;
+		if ( _reloadLoaded > 0 ) PlayWeaponSound( gun.RackSound );
+	}
+
+	/// <summary>Rounds loaded, on every machine: the hold type's reload animation (<paramref name="animate"/>; a whole-magazine
+	/// reload played it at the start instead), and on the host a remote player's rounds come out of their inventory (the owner
+	/// only predicted it).</summary>
 	[Rpc.Broadcast]
-	void ReloadEffects( string ammoPath )
+	void ReloadEffects( string ammoPath, int count, bool animate )
 	{
 		if ( Net.IsAuthority && IsProxy && this is PlayerCharacter && !string.IsNullOrEmpty( ammoPath ) )
-			Net.InventoryOf( Scene, Network.OwnerId )?.Remove( ResourceLibrary.Get<ItemDefinition>( ammoPath ), 1 );
-		Anim?.Target?.Set( "b_reload", true );
+			Net.InventoryOf( Scene, Network.OwnerId )?.Remove( ResourceLibrary.Get<ItemDefinition>( ammoPath ), count );
+		if ( animate ) Anim?.Target?.Set( "b_reload", true );
+	}
+
+	/// <summary>A whole-magazine reload starting, on every machine: the hold type's reload animation.</summary>
+	[Rpc.Broadcast]
+	void ReloadStartEffects() => Anim?.Target?.Set( "b_reload", true );
+
+	/// <summary>Play a weapon sound on this character, heard by everyone nearby. Null = no sound set.</summary>
+	protected void PlayWeaponSound( SoundEvent sound )
+	{
+		if ( sound is not null ) WeaponSoundEffects( sound.ResourcePath );
+	}
+
+	[Rpc.Broadcast]
+	void WeaponSoundEffects( string soundPath )
+	{
+		if ( ResourceLibrary.Get<SoundEvent>( soundPath ) is SoundEvent sound )
+			GameObject.PlaySound( sound, Vector3.Zero );
 	}
 
 	/// <summary>Fire the held hand weapon at a world point, if its fire interval has passed. A gun without a magazine uses
@@ -421,6 +478,8 @@ public abstract class CharacterBase : Component
 		var gun = HeldWeapon;
 		if ( gun is null || !gun.IsWeapon ) return ShotResult.NoWeapon;
 		if ( _sinceShot < gun.FireInterval ) return ShotResult.Cooldown;
+		// Mid magazine swap there's no magazine in the gun (a round-at-a-time reload is cut short by firing instead).
+		if ( _reloading == gun && gun.ReloadWholeMagazine ) return ShotResult.Cooldown;
 		_sinceShot = 0f;
 		if ( gun.IsMeleeWeapon ) return StartSwing( gun, aim );
 
@@ -428,7 +487,7 @@ public abstract class CharacterBase : Component
 		{
 			if ( LoadedRounds( gun ) <= 0 )
 			{
-				if ( !StartReload() && !IsReloading ) OnDryFire( gun );
+				if ( !StartReload() && !IsReloading ) DryFire( gun );
 				return ShotResult.Empty;
 			}
 			_loaded[gun] = LoadedRounds( gun ) - 1;
@@ -436,7 +495,7 @@ public abstract class CharacterBase : Component
 		}
 		else if ( gun.AmmoItem is not null && !TakeRound( gun.AmmoItem ) )
 		{
-			OnDryFire( gun );
+			DryFire( gun );
 			return ShotResult.Empty;
 		}
 
@@ -453,7 +512,14 @@ public abstract class CharacterBase : Component
 			var impact = shot.Victim.IsValid() ? ShotImpact.Flesh : shot.Blocked ? ShotImpact.Wall : ShotImpact.None;
 			ShotEffects( ship, ship is not null, from, to, gun.TracerColor, impact, i == 0 ? ammoPath : null );
 		}
+		PlayWeaponSound( gun.FireSound );
 		return ShotResult.Fired;
+	}
+
+	void DryFire( ItemDefinition gun )
+	{
+		PlayWeaponSound( gun.DryFireSound );
+		OnDryFire( gun );
 	}
 
 	// ───────────────────────────── Melee ─────────────────────────────
@@ -474,6 +540,7 @@ public abstract class CharacterBase : Component
 		_swingAim = aim;
 		_sinceSwing = 0f;
 		SwingEffects();
+		PlayWeaponSound( weapon.FireSound );
 		return ShotResult.Fired;
 	}
 
@@ -486,11 +553,14 @@ public abstract class CharacterBase : Component
 		if ( HeldWeapon != weapon || Health <= 0f ) return;   // put away or died mid-swing
 
 		var ship = !IsEva && Ship.IsValid() ? Ship.GameObject : null;
+		bool landed = false;
 		foreach ( var (_, at) in Melee.Swing( this, weapon, _swingAim ) )
 		{
 			MeleeHits++;
+			landed = true;
 			MeleeHitEffects( ship, ship is not null, ship is null ? at : ship.WorldTransform.PointToLocal( at ) );
 		}
+		if ( landed ) PlayWeaponSound( weapon.HitSound );
 	}
 
 	/// <summary>A swing's animation on every machine (the Swing hold type's attack).</summary>
