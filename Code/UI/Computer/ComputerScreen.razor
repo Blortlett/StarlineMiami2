@@ -31,7 +31,7 @@
 							onmousedown=@((PanelEvent e) => { e.StopPropagation(); StartOpen = false; Selected = app.Id; })
 							ondoubleclick=@(() => Open( app.Id ))>
 							<div class="glyph @app.Id"><i>@app.Icon</i></div>
-							<label class="dname">@(app.Id + ".exe")</label>
+							<label class="dname">@app.Id</label>
 						</div>
 					}
 				}
