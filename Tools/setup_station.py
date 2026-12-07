@@ -1481,8 +1481,8 @@ def wreckage(rng):      # a fallen ceiling panel and a broken pipe
 
 
 SLUM_KIT = {
-    "den": [(slum_bed, "wall"), (crate_tv, "wall"), (old_chair, "wall"), (crate_table, "wall"), (boxes, "wall")],
-    "sbed": [(slum_bed, "wall"), (boxes, "wall"), (crate_table, "wall"), (heater, "wall")],
+    "den": [(slum_bed, "wall"), (crate_tv, "wall"), (old_chair, "wall"), (boxes, "wall")],
+    "sbed": [(slum_bed, "wall"), (boxes, "wall"), (heater, "wall")],
     "skitchen": [(stove, "wall"), (old_fridge, "wall"), (stool, "middle")],
     "sbath": [(toilet, "wall"), (sink, "wall")],
 }
@@ -1566,6 +1566,20 @@ def pc_desk():
 def storage_crate(): return single("crate_wide_01", 1.6)
 
 
+LOOTBOX = "prefabs/props/lootbox.prefab"
+LOOTBOX_SIZE = (37, 41)     # its InteriorBox (crate_01 at 1.4)
+
+
+def lootbox(hall, h, fill, base):
+    """A searchable crate (Code/Interior/Lootbox.cs) against a wall of the house's front room. The prefab is copied in
+    whole (its own model and wall), as a gameplay object: it stays loaded, never streamed."""
+    at = fill.place(Grp(*LOOTBOX_SIZE, block=False), "wall", f"{base} Lootbox Spot")
+    if not at: return []
+    fill.out.pop()      # the empty group only reserved the spot
+    x, y, yaw = at
+    return [prefab_copy(f"{hall} H{h['no']} Lootbox", LOOTBOX, f"{x:.1f},{y:.1f},{FLOOR}", yaw_rot(yaw))]
+
+
 def house_logic(hall, h, kind, at):
     """An always-loaded gameplay object for a lived-in slum house: its working computer or its storage crate (the
     owner's own crate, Code/Quests/HouseCrate.cs). at = (x, y, yaw) of the visual it belongs to."""
@@ -1590,14 +1604,14 @@ def dress_slum(hall, h, rng):
         role = h["fixed"][ri]
         fill = RoomFill(room, [p for p, a, b, _ in hd if ri in (a, b)], rng)
         base = f"{hall} H{h['no']} R{ri}"
-        # A lived-in house: a computer in the back room (its bed comes with the room's kit), a storage crate in the
-        # middle room (the front room in a two-room house). First, so they always find room.
+        # A lived-in house: a computer and the storage crate in the back room (the bedroom: its bed comes with the
+        # room's kit). Every house, whatever its state, has a lootbox in the front room. First, so they always find room.
         if state == "lived" and ri == n_rooms - 1:
             at = fill.place(pc_desk(), "wall", f"{base} Computer Desk")
             if at: out.append(house_logic(hall, h, "Computer", at))
-        if state == "lived" and ri == (1 if n_rooms >= 3 else 0):
             at = fill.place(storage_crate(), "wall", f"{base} Storage Crate")
             if at: out.append(house_logic(hall, h, "Crate", at))
+        if ri == 0: out += lootbox(hall, h, fill, base)
         if state == "ruin": kit = rng.sample(RUIN_KIT, rng.randint(2, 4))
         elif state == "looted": kit = LOOTED_KIT[role]
         else: kit = SLUM_KIT[role]
@@ -1758,7 +1772,7 @@ for hall in DRESS_HALLS:
         drng = random.Random(hall + "/doors")
         for h in info["houses"]: hd += house_exits(hall, h, drng)
     # Gameplay objects (house computers and crates) go on their own: a container holding one stays loaded whole.
-    def is_logic(o): return any(c["__type"] in ("SpaceBox.StationComputer", "SpaceBox.HouseCrate") for c in o["Components"])
+    def is_logic(o): return any(c["__type"] in ("SpaceBox.StationComputer", "SpaceBox.HouseCrate", "SpaceBox.Lootbox") for c in o["Components"])
     kids += [o for o in hd if is_logic(o)]
     kids.append(go(f"{hall} Dressing", children=[o for o in hd if not is_logic(o)]))
 

@@ -50,6 +50,13 @@ public partial class PlayerInventory
 			var me = Body;
 			return Interactable.All.OfType<HouseCrate>().Any( c => c.CanOpen( me ) && Near( me, c ) ) ? own : null;
 		}
+		// A lootbox's contents: while you stand at that box.
+		if ( shipObject.IsValid() && shipObject.GetComponent<LootContents>() is LootContents loot )
+		{
+			var box = loot.Box;
+			var me = Body;
+			return box.IsValid() && box.CanOpen( me ) && Near( me, box ) ? loot.Cargo : null;
+		}
 		var ship = shipObject?.GetComponent<Ship>();
 		var hold = ship.IsValid() ? ship.GetComponentInChildren<CargoHold>() : null;
 		var ch = Body;
@@ -78,7 +85,29 @@ public partial class PlayerInventory
 	{
 		if ( !Net.CallerOwns( this ) || OpenableCargo( shipObject ) is not ShipCargo cargo ) return;
 		if ( intoCargo ) MoveBetween( this, from, cargo, to );
+		else if ( cargo.Slots.ElementAtOrDefault( from )?.Item?.IsCash == true ) BankCash( cargo, from );
 		else MoveBetween( cargo, from, this, to );
+	}
+
+	/// <summary>Open a lootbox you're standing at: the first time, the host fills it from its loot table.</summary>
+	[Rpc.Host]
+	public void RequestOpenLootbox( GameObject boxObject )
+	{
+		if ( !Net.CallerOwns( this ) ) return;
+		var box = boxObject?.GetComponent<Lootbox>();
+		if ( box.IsValid() && box.CanOpen( Body ) && Near( Body, box ) ) box.HostOpen();
+	}
+
+	/// <summary>Host: cash taken out of a container goes straight into your credits, never a slot (like a cash pickup).
+	/// <paramref name="slot"/> -1 = every cash stack in it.</summary>
+	void BankCash( ItemContainer from, int slot = -1 )
+	{
+		int total = 0;
+		for ( int i = 0; i < from.Slots.Length; i++ )
+			if ( (slot < 0 || i == slot) && from.Slots[i]?.Item?.IsCash == true ) total += from.TakeSlot( i )?.Count ?? 0;
+		if ( total <= 0 ) return;
+		AddCredits( total );
+		Notify( $"+${total}" );
 	}
 
 	/// <summary>Take All from a ship's hold.</summary>
@@ -86,6 +115,7 @@ public partial class PlayerInventory
 	public void RequestTakeAll( GameObject shipObject )
 	{
 		if ( !Net.CallerOwns( this ) || OpenableCargo( shipObject ) is not ShipCargo cargo ) return;
+		BankCash( cargo );
 		int moved = cargo.TakeAllInto( this );
 		if ( moved > 0 ) Notify( $"Took {moved} items" );
 		if ( !cargo.IsEmpty ) Notify( "Your inventory is full", true );

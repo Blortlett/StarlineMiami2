@@ -75,7 +75,7 @@
 						@* The Cargo window: the hold's grid next to your bag. Drag either way; Take All empties it into your pockets. *@
 						<div class="cargo panel">
 							<div class="cargo-head">
-								<div class="title">@(Character?.OpenCargo is HouseCrate ? "STORAGE CRATE · HOME" : $"CARGO HOLD · {hold.GetComponent<Ship>()?.DisplayName}")</div>
+								<div class="title">@(Character?.OpenCargo is HouseCrate ? "STORAGE CRATE · HOME" : Character?.OpenCargo is Lootbox ? "CRATE" : $"CARGO HOLD · {hold.GetComponent<Ship>()?.DisplayName}")</div>
 								<div class="craft" onclick=@(() => TakeAll( hold ))>TAKE ALL</div>
 							</div>
 							<div class="grid">
