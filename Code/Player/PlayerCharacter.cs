@@ -465,11 +465,12 @@ public class PlayerCharacter : CharacterBase
 
 		float dt = Time.Delta;
 
-		// Hotbar: number keys pick the held item (on foot only - they're not ship controls).
+		// Hotbar: number keys pick the held item (on foot only - they're not ship controls). Pressing the active slot's
+		// key again puts it away (unarmed).
 		var inv = Player?.Inventory;
 		if ( inv is not null && !Typing )
 			for ( int i = 0; i < HotbarActions.Length; i++ )
-				if ( Input.Pressed( HotbarActions[i] ) ) inv.ActiveHotbar = i;
+				if ( Input.Pressed( HotbarActions[i] ) ) inv.ActiveHotbar = inv.ActiveHotbar == i ? -1 : i;
 
 		if ( IsEva ) { EvaMove( dt ); UpdateTether(); }
 		else Move( dt );

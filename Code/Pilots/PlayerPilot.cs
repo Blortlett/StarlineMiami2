@@ -590,7 +590,7 @@ public class PlayerPilot : ShipPilot
 		if ( Ship.IsValid() ) Release();
 		ch?.GameObject.Destroy();
 		Character = null;
-		if ( Inventory is not null ) Inventory.IsOpen = false;
+		if ( Inventory is not null ) { Inventory.IsOpen = false; Inventory.ActiveHotbar = -1; }   // wake up unarmed
 
 		if ( shipLost )
 		{

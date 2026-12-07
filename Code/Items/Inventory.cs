@@ -341,9 +341,10 @@ public partial class PlayerInventory : ItemContainer
 	/// <summary>Given on first spawn and after every death (e.g. the Hand Miner).</summary>
 	[Property] public List<ItemAmount> StarterKit { get; set; } = new();
 
-	/// <summary>Selected hotbar slot (0-5). Local to the owner (what you hold is published by your character).</summary>
-	public int ActiveHotbar { get; set; }
-	public ItemStack ActiveItem => Slots[ActiveHotbar];
+	/// <summary>Selected hotbar slot (0-5), or -1 for unarmed (the default). Local to the owner (what you hold is
+	/// published by your character).</summary>
+	public int ActiveHotbar { get; set; } = -1;
+	public ItemStack ActiveItem => ActiveHotbar >= 0 && ActiveHotbar < HotbarSize ? Slots[ActiveHotbar] : null;
 
 	/// <summary>Tab inventory panel open.</summary>
 	public bool IsOpen { get; set; }
