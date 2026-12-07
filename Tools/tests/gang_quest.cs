@@ -29,7 +29,7 @@ board.Interact( ch );
 r["open"] = ch.OpenQuestBoard == board;
 
 var log = SpaceBox.QuestLog.For( pilot );
-r["placeholder accept"] = board.Accept( ch, SpaceBox.QuestCatalog.Listings[0] );
+r["placeholder accept"] = board.Accept( ch, SpaceBox.QuestCatalog.Listings.First( q => !q.Available ) );
 int credits0 = inv.Credits;
 var gangQuest = SpaceBox.QuestCatalog.Listings.First( q => q.Kind == SpaceBox.QuestKind.LocalGang );
 r["accept"] = board.Accept( ch, gangQuest );

@@ -243,7 +243,7 @@ public class CivilianSpawner : Component
 
 		// Squatters: every wrecked house in a homeless hall.
 		if ( HomelessHalls.Contains( hall.Name ) )
-			foreach ( var h in houses.Where( h => IsRuin( h ) && !h.Occupied && h.Rooms.Count > 0 ) )
+			foreach ( var h in houses.Where( h => IsRuin( h ) && !h.Occupied && !h.Evicting && h.Rooms.Count > 0 ) )
 			{
 				int n = Random.Shared.Next( HomelessMin, Math.Max( HomelessMin, HomelessMax ) + 1 );
 				for ( int i = 0; i < n; i++ ) { Add( hall.Name, NpcCharacter.CivRole.Homeless, street, h, interior ); people++; }
@@ -308,6 +308,44 @@ public class CivilianSpawner : Component
 			people++;
 		}
 		Log.Info( $"CivilianSpawner: {people} civilians in {hall.Name} ({hall.Station.GameObject.Name})" );
+	}
+
+	/// <summary>
+	/// Evict the Homeless (<see cref="QuestLog"/>): pick a random wrecked house in one of <paramref name="station"/>'s
+	/// <see cref="HomelessHalls"/> and hand its squatters over to the quest. If the hall's populated, the ones living there
+	/// now are released from the spawner (it won't refill or empty them away); otherwise a fresh lot are made. Either way they
+	/// stay until killed (or the quest despawns them), and the house is marked <see cref="StationHouse.Evicting"/> so the
+	/// spawner leaves it alone. Null if there's nowhere to evict. Host only.
+	/// </summary>
+	public static (StationHouse House, List<NpcCharacter> Squatters)? TakeSquatters( Ship station )
+	{
+		var me = _active;
+		if ( !me.IsValid() || !station.IsValid() ) return null;
+		var locks = HouseLocks.Of( me.Scene );
+		var candidates = me._halls.Where( h => h.Station == station && h.Interior.IsValid() && me.HomelessHalls.Contains( h.Name ) )
+			.SelectMany( h => h.Houses.Where( x => x.IsValid() && IsRuin( x ) && !x.Occupied && !x.Evicting && x.Rooms.Count > 0 && locks?.IsOwned( x ) != true ).Select( x => (Hall: h, House: x) ) )
+			.ToList();
+		if ( candidates.Count == 0 ) return null;
+		var (hall, house) = candidates[Random.Shared.Next( candidates.Count )];
+		house.Evicting = true;
+
+		var squatters = new List<NpcCharacter>();
+		foreach ( var s in me._slots.Where( s => s.Role == NpcCharacter.CivRole.Homeless && s.House == house ).ToList() )
+		{
+			if ( s.Npc.IsValid() && !s.Npc.IsDead ) squatters.Add( s.Npc );
+			me._slots.Remove( s );     // queued ones never spawn now (OnUpdate checks _slots)
+		}
+		if ( squatters.Count == 0 )
+		{
+			int n = Random.Shared.Next( me.HomelessMin, Math.Max( me.HomelessMin, me.HomelessMax ) + 1 );
+			for ( int i = 0; i < n; i++ )
+			{
+				var slot = new Slot { Hall = hall.Name, Role = NpcCharacter.CivRole.Homeless, Street = hall.Street, House = house, Interior = hall.Interior };
+				me.Spawn( slot );      // never added to _slots: the quest owns it
+				if ( slot.Npc.IsValid() ) squatters.Add( slot.Npc );
+			}
+		}
+		return (house, squatters);
 	}
 
 	void Add( string hall, NpcCharacter.CivRole role, CivStreet street, StationHouse house, ShipInterior interior, float angle = float.NaN )
@@ -392,7 +430,7 @@ public class CivilianSpawner : Component
 			if ( s.Npc is null ) continue;     // still queued to spawn
 			if ( !s.Gone ) { s.Gone = true; s.SinceGone = 0f; continue; }
 			if ( s.SinceGone < RefillDelay || !s.Interior.IsValid() ) continue;
-			if ( s.Role == NpcCharacter.CivRole.Homeless && (!s.House.IsValid() || s.House.Occupied) ) continue;   // a gang's in
+			if ( s.Role == NpcCharacter.CivRole.Homeless && (!s.House.IsValid() || s.House.Occupied || s.House.Evicting) ) continue;   // a gang's in, or a bounty's on them
 			if ( s.Role == NpcCharacter.CivRole.Home && (!s.House.IsValid() || s.House.Occupied || HouseLocks.Of( Scene )?.IsOwned( s.House ) == true) ) continue;   // a gang's in, or a player lives there now
 
 			// Somewhere nobody's watching.

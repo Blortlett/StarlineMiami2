@@ -1,8 +1,8 @@
 namespace SpaceBox;
 
-public enum QuestKind { SupplyRun, LocalGang, GangHideout }
+public enum QuestKind { EvictHomeless, LocalGang, GangHideout }
 
-/// <summary>A job on the mission broker's board. <see cref="Available"/> = can be accepted (the others are placeholders
+/// <summary>A job on the Station Security bounty board. <see cref="Available"/> = can be accepted (the others are placeholders
 /// shown as "coming soon").</summary>
 public sealed record QuestListing(
 	QuestKind Kind,
@@ -15,22 +15,26 @@ public sealed record QuestListing(
 	int Payout,
 	bool Available );
 
-/// <summary>What the mission broker offers. Fixed for now; later it can roll from a pool per station.</summary>
+/// <summary>What Station Security offers. Fixed for now; later it can roll from a pool per station.</summary>
 public static class QuestCatalog
 {
-	public static readonly QuestListing[] Listings =
+	/// <summary>The listings. A static keeps its old contents across a hotload: after editing <see cref="Build"/>, restart the
+	/// editor (or copy <see cref="Build"/>'s result over it, as Tools/tests/evict_homeless.cs does).</summary>
+	public static readonly QuestListing[] Listings = Build();
+
+	public static QuestListing[] Build() => new QuestListing[]
 	{
-		new( QuestKind.SupplyRun,
-			"Unload Supplies",
-			"Haul crates off a freighter at the docks.",
-			"A supply freighter is waiting on the pads and the dock crew walked off the job. Unload its cargo into the station stores before the next shift.",
-			new[] { "Go to the docks", "Unload the freighter's crates" },
-			"Station docks", "Easy", 400, false ),
+		new( QuestKind.EvictHomeless,
+			"Evict the Homeless",
+			"Squatters have holed up in a wrecked house. Clear them out.",
+			"A band of homeless squatters has dug into one of the wrecked houses in the slums, and the residents' committee wants them gone. Station Security has marked every one of them. Go in and put them all down - expect them to swing bats at you once you start.",
+			new[] { "Go to the squatters' house in the slums", "Kill every squatter" },
+			"Slums", "Easy", 400, true ),
 
 		new( QuestKind.LocalGang,
 			"Take Out Local Gang",
 			"A gang has moved into the housing ring. Clear them out.",
-			"A crew of armed squatters has taken over a house in the residential ring and they're shaking down the neighbours. Station security won't go in. Kick the door, put every one of them down, and get paid the moment the last one drops. Expect pistols, and at least one rifle.",
+			"A crew of armed squatters has taken over a house in the residential ring and they're shaking down the neighbours. Station Security can't spare the officers to go in. Kick the door, put every one of them down, and get paid the moment the last one drops. Expect pistols, and at least one rifle.",
 			new[] { "Find the gang's house in the housing ring", "Kill every gang member" },
 			"Housing ring", "Medium", 1000, true ),
 
@@ -51,7 +55,7 @@ public sealed class PersonalQuest
 {
 	/// <summary>Stable id while the quest lasts, e.g. "board:LocalGang" or "ship:&lt;guid&gt;" (what tracking remembers).</summary>
 	public string Key { get; init; }
-	/// <summary>Who gave it, e.g. "MISSION BROKER" or "SHIPYARD".</summary>
+	/// <summary>Who gave it, e.g. "STATION SECURITY" or "SHIPYARD".</summary>
 	public string Giver { get; init; }
 	public string Title { get; init; }
 	public string Summary { get; init; }
@@ -64,8 +68,10 @@ public sealed class PersonalQuest
 	public string Reward { get; init; }
 	/// <summary>Live progress lines for the tracker and the detail panel, e.g. "Gang members left: 2 / 4".</summary>
 	public string[] Status { get; init; } = System.Array.Empty<string>();
-	/// <summary>Gang quest: pips (alive of total), else null.</summary>
+	/// <summary>Kill quests: pips (alive of total), else null.</summary>
 	public (int Left, int Total)? Pips { get; init; }
+	/// <summary>Kill quests: where each living target is (world), for the small markers over their heads, or null.</summary>
+	public System.Func<IEnumerable<Vector3>> Targets { get; init; }
 	/// <summary>Where the marker points (world), or null for nowhere.</summary>
 	public System.Func<Vector3?> Target { get; init; }
 	/// <summary>True while the marker should hide (you're already there).</summary>

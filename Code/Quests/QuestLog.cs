@@ -10,6 +10,11 @@ namespace SpaceBox;
 /// members in it (one rifle, the rest pistols). Progress = how many are still alive; the moment the last one dies you're
 /// paid. Dying doesn't fail it: the survivors stay put until you come back (or abandon it at the board).
 ///
+/// Evict the Homeless: picks a random wrecked house on that station with homeless squatters in it
+/// (<see cref="NpcCharacter.IsHomeless"/>) and marks every one of them as a target (same list and payout rule as the gang;
+/// they keep their usual behaviour). The quest owns them, so they stay even when the hall empties; abandoning it despawns
+/// the survivors, like the gang.
+///
 /// <b>Host-run:</b> the gang are host NPCs and the payout is credits, so accepting and abandoning are requests
 /// (<see cref="RequestAccept"/>, <see cref="RequestAbandon"/>) and the host runs the quest on its copy of your log. What
 /// the HUD shows (<see cref="Current"/>, <see cref="House"/>, <see cref="Total"/>, <see cref="Remaining"/>) is synced from it.
@@ -29,10 +34,12 @@ public class QuestLog : Component
 	[Sync( SyncFlags.FromHost )] string HouseId { get; set; }
 	[Sync( SyncFlags.FromHost )] int SyncedTotal { get; set; }
 	[Sync( SyncFlags.FromHost )] int SyncedRemaining { get; set; }
+	/// <summary>Object ids of the living targets, comma separated (the HUD's markers over their heads).</summary>
+	[Sync( SyncFlags.FromHost )] string TargetIds { get; set; }
 
 	public QuestListing Current => CurrentIndex >= 0 && CurrentIndex < QuestCatalog.Listings.Length ? QuestCatalog.Listings[CurrentIndex] : null;
 
-	/// <summary>Gang quest: the house they're in.</summary>
+	/// <summary>Kill quests: the house they're in.</summary>
 	public StationHouse House
 	{
 		get => Net.IsAuthority ? _house : (Guid.TryParse( HouseId, out var id ) ? Scene.Directory.FindByGuid( id )?.GetComponent<StationHouse>() : null);
@@ -40,7 +47,8 @@ public class QuestLog : Component
 	}
 	StationHouse _house;
 
-	/// <summary>Gang quest: everyone spawned for it (dead ones stay in the list until the quest ends). Host only.</summary>
+	/// <summary>Kill quests: every target (the gang spawned for it, or the house's squatters); dead ones stay in the list
+	/// until the quest ends. Host only.</summary>
 	public List<NpcCharacter> Gang { get; } = new();
 
 	public int Total => Net.IsAuthority ? Gang.Count : SyncedTotal;
@@ -88,6 +96,9 @@ public class QuestLog : Component
 			case QuestKind.LocalGang:
 				if ( !StartGang( station ) ) { Tell( "No empty houses on this station", true ); return false; }
 				break;
+			case QuestKind.EvictHomeless:
+				if ( !StartEviction( station ) ) { Tell( "No squatters to evict on this station", true ); return false; }
+				break;
 			default:
 				return false;
 		}
@@ -97,7 +108,7 @@ public class QuestLog : Component
 		return true;
 	}
 
-	/// <summary>Drop the active quest: the gang packs up and leaves (despawns).</summary>
+	/// <summary>Drop the active quest: the gang (or the squatters) pack up and leave (despawn).</summary>
 	public void Abandon()
 	{
 		if ( Current is null ) return;
@@ -113,7 +124,7 @@ public class QuestLog : Component
 		if ( !interior.IsValid() ) return false;
 		// Houses with a few rooms make the best fights; fall back to any free one.
 		var locks = HouseLocks.Of( Scene );
-		var free = StationHouse.In( station ).Where( h => !h.Occupied && h.Rooms.Count > 0 && locks?.IsOwned( h ) != true ).ToList();   // never a player's home
+		var free = StationHouse.In( station ).Where( h => !h.Occupied && !h.Evicting && h.Rooms.Count > 0 && locks?.IsOwned( h ) != true ).ToList();   // never a player's home
 		var roomy = free.Where( h => h.Rooms.Count >= 3 ).ToList();
 		var pick = roomy.Count > 0 ? roomy : free;
 		if ( pick.Count == 0 ) return false;
@@ -137,14 +148,33 @@ public class QuestLog : Component
 		return true;
 	}
 
+	/// <summary>A random wrecked slum house: its squatters (<see cref="CivilianSpawner.TakeSquatters"/>) are the targets.</summary>
+	bool StartEviction( Ship station )
+	{
+		if ( CivilianSpawner.TakeSquatters( station ) is not { } taken ) return false;
+		var (house, squatters) = taken;
+		if ( squatters.Count == 0 ) { house.Evicting = false; return false; }
+		House = house;
+		Gang.Clear();
+		Gang.AddRange( squatters );
+		return true;
+	}
+
 	void Cleanup( bool despawn )
 	{
+		bool gang = Current?.Kind == QuestKind.LocalGang;
 		if ( despawn )
 			foreach ( var n in Gang )
 				if ( n.IsValid() && !n.IsDead ) n.GameObject.Destroy();
 		Gang.Clear();
-		if ( House.IsValid() ) House.Occupied = false;
+		if ( House.IsValid() )
+		{
+			if ( gang ) House.Occupied = false;
+			House.Evicting = false;
+		}
 		House = null;
+		TargetIds = null;
+		_lastRemaining = -1;
 		CurrentIndex = -1;
 		Version++;
 	}
@@ -206,11 +236,12 @@ public class QuestLog : Component
 		var house = House;
 		var status = new List<string>();
 		if ( house.IsValid() ) status.Add( house.DisplayName );
-		if ( q.Kind == QuestKind.LocalGang && Total > 0 ) status.Add( $"Gang members left: {Remaining} / {Total}" );
+		bool kill = q.Kind is QuestKind.LocalGang or QuestKind.EvictHomeless;
+		if ( kill && Total > 0 ) status.Add( $"{(q.Kind == QuestKind.LocalGang ? "Gang members" : "Squatters")} left: {Remaining} / {Total}" );
 		return new PersonalQuest
 		{
 			Key = $"board:{q.Kind}",
-			Giver = "MISSION BROKER",
+			Giver = "STATION SECURITY",
 			Title = q.Title,
 			Summary = q.Summary,
 			Description = q.Description,
@@ -219,10 +250,20 @@ public class QuestLog : Component
 			Location = q.Location,
 			Reward = $"{q.Payout:N0} CR",
 			Status = status.ToArray(),
-			Pips = q.Kind == QuestKind.LocalGang && Total > 0 ? (Remaining, Total) : null,
+			Pips = kill && Total > 0 ? (Remaining, Total) : null,
+			Targets = q.Kind == QuestKind.EvictHomeless ? TargetPositions : null,
 			Target = () => House is StationHouse h && h.IsValid() && h.Ship.IsValid() ? h.Ship.WorldTransform.PointToWorld( h.Center ) : null,
 			Arrived = me => House is StationHouse h && h.IsValid() && me.Ship == h.Ship && !me.IsEva && h.Contains( new Vector2( me.LocalPosition.x, me.LocalPosition.y ) ),
 		};
+	}
+
+	/// <summary>Where each living target is (world), from the synced ids.</summary>
+	IEnumerable<Vector3> TargetPositions()
+	{
+		if ( string.IsNullOrEmpty( TargetIds ) ) yield break;
+		foreach ( var s in TargetIds.Split( ',' ) )
+			if ( Guid.TryParse( s, out var id ) && Scene.Directory.FindByGuid( id )?.GetComponent<NpcCharacter>() is NpcCharacter n && n.IsValid() && !n.IsDead )
+				yield return n.WorldPosition;
 	}
 
 	/// <summary>A story chain handed out by email (<see cref="MailServer"/>): its objectives so far, the latest one live.</summary>
@@ -296,14 +337,15 @@ public class QuestLog : Component
 		if ( !IsProxy ) RebuildActive();
 
 		if ( !Net.IsAuthority || Current is null ) return;
-		if ( Current.Kind != QuestKind.LocalGang ) return;
+		if ( Current.Kind is not (QuestKind.LocalGang or QuestKind.EvictHomeless) ) return;
 
 		int left = Remaining;
 		SyncedTotal = Total;
 		SyncedRemaining = left;
 		if ( left != _lastRemaining )
 		{
-			if ( _lastRemaining > 0 && left > 0 && left < _lastRemaining ) Tell( $"Gang member down - {left} left" );
+			if ( _lastRemaining > 0 && left > 0 && left < _lastRemaining ) Tell( $"{(Current.Kind == QuestKind.LocalGang ? "Gang member" : "Squatter")} down - {left} left" );
+			TargetIds = string.Join( ",", Gang.Where( n => n.IsValid() && !n.IsDead ).Select( n => n.GameObject.Id ) );
 			_lastRemaining = left;
 			Version++;
 		}
@@ -315,13 +357,12 @@ public class QuestLog : Component
 		var q = Current;
 		Inventory?.AddCredits( q.Payout );
 		Completed++;
-		_lastRemaining = -1;
 		Cleanup( despawn: false );
 		Tell( $"Quest complete: {q.Title}  +{q.Payout:N0} CR" );
 	}
 
 	protected override void OnDestroy()
 	{
-		if ( House.IsValid() ) House.Occupied = false;
+		if ( House.IsValid() ) { if ( Current?.Kind == QuestKind.LocalGang ) House.Occupied = false; House.Evicting = false; }
 	}
 }

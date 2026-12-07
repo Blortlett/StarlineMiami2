@@ -223,8 +223,8 @@
 				<div class="quest-board" onmousedown=@((PanelEvent e) => e.StopPropagation())>
 					<div class="qb-head">
 						<div class="qb-title-wrap">
-							<div class="qb-kicker">MISSION BROKER · @(board.Station?.DisplayName ?? "Station")</div>
-							<div class="qb-title">QUEST BOARD</div>
+							<div class="qb-kicker">STATION SECURITY · @(board.Station?.DisplayName ?? "Station")</div>
+							<div class="qb-title">BOUNTY BOARD</div>
 						</div>
 						<div class="qb-credits">@Inv.Credits.ToString( "N0" ) CR</div>
 						<div class="qb-close" onclick=@(() => CloseBoard())>✕</div>
@@ -272,7 +272,7 @@
 							}
 							@if ( log.ActiveQuests.Count == 0 )
 							{
-								<div class="qb-none">No active quests. The mission broker and the shipyard hand them out.</div>
+								<div class="qb-none">No active quests. Station Security's bounty board and the shipyard hand them out.</div>
 							}
 						</div>
 						<div class="qb-detail">
@@ -463,6 +463,12 @@
 			</div>
 		}
 
+		@foreach ( var tm in TargetMarkers )
+		{
+			@* A kill quest's targets (Evict the Homeless): a red chevron over each living one's head, through walls, when near. *@
+			<div class="target-marker" style="left: @(tm.Pos.x)px; top: @(tm.Pos.y)px;"><div class="tm-chevron"></div></div>
+		}
+
 		@foreach ( var mk in new[] { QuestMarker, NavMarker } )
 		{
 			@if ( mk is Marker m )
@@ -637,7 +643,12 @@
 	Marker? QuestMarker;
 	Marker? NavMarker;
 	Marker? HomeMarker;
+	readonly List<Marker> TargetMarkers = new();
+	int _targetHash;
 	GameObject _homeBeacon;
+
+	/// <summary>Target markers show within this (units; ~40 m) and only when on screen.</summary>
+	const float TargetMarkerRange = 1575f;
 
 	/// <summary>The client-only pink ring outside your front door (it also decides when the home pointer shows).</summary>
 	void EnsureHomeBeacon()
@@ -683,8 +694,21 @@
 		QuestMarker = null;
 		NavMarker = null;
 		HomeMarker = null;
+		TargetMarkers.Clear();
+		_targetHash = 0;
 		EnsureHomeBeacon();
 		if ( Character is not PlayerCharacter me || me.MapOpen ) return;
+
+		if ( !QuestLogOpen && Quests?.Tracked?.Targets?.Invoke() is IEnumerable<Vector3> targets )
+			foreach ( var t in targets )
+			{
+				if ( t.WithZ( 0 ).Distance( me.WorldPosition.WithZ( 0 ) ) > TargetMarkerRange ) continue;
+				if ( Place( t + Vector3.Up * 90f, me, "target" ) is Marker tm && !tm.Clamped )
+				{
+					TargetMarkers.Add( tm );
+					_targetHash = HashCode.Combine( _targetHash, tm.Pos );
+				}
+			}
 
 		if ( HomeBeacon.PointerTarget is Vector3 homeAt ) HomeMarker = Place( homeAt, me, "home" );
 
@@ -741,7 +765,7 @@
 		hash = HashCode.Combine( hash, Cargo, Cargo?.Version, FightingCaptain, FightingCaptain?.Health.CeilToInt() );
 		hash = HashCode.Combine( hash, Wanted.Local?.Stars, Wanted.Local?.WantedFor.CeilToInt() );
 		hash = HashCode.Combine( hash, Character?.LoadedRounds( Character?.HeldWeapon ), Character?.IsReloading );
-		hash = HashCode.Combine( hash, Character?.OpenQuestBoard, Quests?.Version, Quests?.Remaining, QuestMarker, NavMarker, HomeMarker );
+		hash = HashCode.Combine( hash, Character?.OpenQuestBoard, Quests?.Version, Quests?.Remaining, QuestMarker, NavMarker, HomeMarker, _targetHash );
 		hash = HashCode.Combine( hash, QuestLogOpen, SelectedKey, Quests?.TrackedKey, Character?.OpenShipyard, SelectedShip, ShipyardTrader.OwnedShip( PlayerPilot.Local ) );
 		hash = HashCode.Combine( hash, Character?.OpenBlackjack, Character?.OpenComputer, Character?.MapOpen );
 		if ( DraggedItem is not null || (Inv?.IsOpen == true && Hovered is not null) ) hash = HashCode.Combine( hash, Mouse.Position );

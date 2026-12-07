@@ -428,6 +428,19 @@ ItemIcon {
 	&.nav.edge .qm-diamond { border-top-color: transparent; border-left-color: transparent; background-color: transparent; }
 }
 
+/* A kill quest's targets: a small red chevron over each one's head (pointing down at them). */
+.target-marker {
+	position: absolute;
+	transform: translate(-50% -50%);
+	pointer-events: none;
+	.tm-chevron {
+		width: 12px; height: 12px;
+		border-right: 3px solid #e2524a;
+		border-bottom: 3px solid #e2524a;
+		transform: rotate(45deg);
+	}
+}
+
 /* ── QUESTS button (top middle, while the inventory is open) and the personal quest log / shipyard extras. */
 .quests-btn {
 	position: absolute;

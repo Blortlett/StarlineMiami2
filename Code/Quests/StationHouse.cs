@@ -166,6 +166,9 @@ public class StationHouse : Component
 	/// <summary>Taken by an active quest (no two gangs in one house).</summary>
 	public bool Occupied { get; set; }
 
+	/// <summary>An Evict the Homeless bounty is on its squatters: the dead aren't replaced (<see cref="CivilianSpawner"/>).</summary>
+	public bool Evicting { get; set; }
+
 	public Vector2 Center2 => new( Center.x, Center.y );
 	public Vector2 RoomPoint( int room ) => room >= 0 && room < Rooms.Count ? new Vector2( Rooms[room].x, Rooms[room].y ) : Center2;
 	public Vector2 DoorPoint( int door ) => new( Doors[door].x, Doors[door].y );
