@@ -1,0 +1,43 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits PanelComponent
+
+@* Sound waves coming off a street radio (Radio.cs): neon arcs either side of it that grow outward and fade, pumped by its
+   beat. Lives on the radio prefab's "Waves" child, a WorldPanel lying flat (facing the top-down camera). *@
+
+<root>
+	@if ( _show > 0.01f )
+	{
+		@for ( int i = 0; i < Count; i++ )
+		{
+			float p = Phase( i );
+			float size = 90f + p * 560f + _beat * 30f;
+			float alpha = MathF.Pow( 1f - p, 1.5f ) * _show;
+			float w = 5f + 9f * (1f - p) + _beat * 6f;
+			var color = i % 2 == 0 ? "255, 60, 220" : "60, 230, 255";
+			<div class="wave right" style="width: @(size)px; height: @(size)px; border-right-width: @(w)px; border-right-color: rgba(@color, @alpha);"></div>
+			<div class="wave left" style="width: @(size)px; height: @(size)px; border-left-width: @(w)px; border-left-color: rgba(@color, @alpha);"></div>
+		}
+	}
+</root>
+
+@code
+{
+	const int Count = 3;
+	const float Speed = 0.8f;      // waves per second, each
+
+	Radio _radio;
+	float _show, _beat;
+
+	float Phase( int i ) => (Time.Now * Speed + i / (float)Count) % 1f;
+
+	protected override void OnUpdate()
+	{
+		_radio ??= Components.GetInAncestorsOrSelf<Radio>();
+		_show = _radio.IsValid() ? _radio.Waves : 0f;
+		_beat = _radio.IsValid() ? _radio.Beat : 0f;
+	}
+
+	protected override int BuildHash() => _show > 0.01f ? HashCode.Combine( (int)(Time.Now * 60f), (int)(_show * 50f) ) : 0;
+}

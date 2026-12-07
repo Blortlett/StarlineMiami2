@@ -21,7 +21,7 @@ hands out quests; the ship dealer sells ships.
 
 Usage (editor open):  python Tools/setup_station.py
 """
-import json, math, os, random, re, subprocess, sys, uuid
+import json, math, os, random, re, subprocess, sys, time, uuid
 
 ENGINE = os.environ.get("FACEPUNCH_ENGINE", r"C:\Program Files (x86)\Steam\steamapps\common\sbox")
 CLI = os.path.join(ENGINE, "bin", "managed", "sbox-cli.exe")
@@ -1654,6 +1654,42 @@ def barricade(rng):     # crates and bits of panel piled along the kerb
     return gp.add("detail_panel_broken_01", y=rng.uniform(-length / 4, length / 4), z=CRATE_H, yaw=rng.uniform(0, 360), s=1.2)
 
 
+RADIO = "prefabs/props/radio.prefab"
+RADIO_COUNT = 10        # per slum hall, spread evenly down the main road, alternating kerbs
+RADIO_SIZE = (24, 60)   # its InteriorBox (the radio model at 1.8)
+RADIO_TRACKS = 4        # Code/Interior/Radio.cs Tracks
+
+
+def radios(hall, info, lamps, clear):
+    """Street radios (Code/Interior/Radio.cs) against the kerbs, end to end down the road: evenly spaced, each nudged
+    along until it's off the doorways, alley mouths and lamps. Their angles are added to lamps[side] so the kerb rubbish
+    keeps clear of them too. Gameplay objects (always loaded): each plays its own song."""
+    out = []
+    lo, hi = info["lo"], info["hi"]
+    mouths = alley_mouths(info)
+    for k in range(RADIO_COUNT):
+        side = k % 2
+        r = ROAD_IN + 30 + RADIO_SIZE[0] / 2 if side == 0 else ROAD_OUT - 30 - RADIO_SIZE[0] / 2
+        half = math.degrees(RADIO_SIZE[1] / 2 / r)
+        pad = math.degrees(40 / r)
+        a0 = lo + (k + 0.5) * (hi - lo) / RADIO_COUNT
+        for step in range(200):     # try 0, +s, -s, +2s, -2s... until it fits
+            a = a0 + (1 if step % 2 else -1) * ((step + 1) // 2) * math.degrees(15 / r)
+            x, y = polar(a, r, 0)
+            if lo < a - half and a + half < hi and clear(x, y, 100) \
+                    and not any(a + half > m0 - pad and a - half < m1 + pad for m0, m1 in mouths) \
+                    and all(abs(a - la) > half + math.degrees(50 / r) for la in lamps[side]):
+                break
+        else:
+            continue
+        lamps[side].append(a)
+        o = prefab_copy(f"{hall} Radio {k}", RADIO, f"{x:.1f},{y:.1f},{FLOOR}", yaw_rot(a + (0 if side == 0 else 180)))
+        for c in o["Components"]:
+            if c["__type"] == "SpaceBox.Radio": c["Track"] = k % RADIO_TRACKS
+        out.append(o)
+    return out
+
+
 def slum_street(hall, info, rng, war=False):
     """The slum street: faded, broken centre line; dim lamps, a few dead; heaps of rubbish bags, junk and dumpsters along
     both kerbs; burning drums; litter all over the road; alleys choked with junk."""
@@ -1684,9 +1720,11 @@ def slum_street(hall, info, rng, war=False):
                 out.append(post)
                 lamps[side].append(a)
             a += step; k += 1
+    if not war:
+        out += radios(hall, info, lamps, clear)
     # kerbside rubbish: bins, junk, dumpsters and burning drums along both kerbs, kept off the doorways and out of the
     # alley mouths (a lamp or one dumpster by the corner is all that goes there)
-    kinds = ((bins, junk, rubble, rubble, burnt_dumpster, burnt_cart, fire_barrel, barricade, spilled_crates) if war
+    kinds =((bins, junk, rubble, rubble, burnt_dumpster, burnt_cart, fire_barrel, barricade, spilled_crates) if war
              else (bins, bins, bins, junk, dumpster, fire_barrel, spilled_crates))
     for side, r in ((0, ROAD_IN + 30), (1, ROAD_OUT - 30)):
         out += kerb_line(hall, side, r, lo, hi, lambda q: q.choice(kinds)(q), alley_mouths(info), lamps[side], clear, rng,
@@ -1773,7 +1811,7 @@ for hall in DRESS_HALLS:
         drng = random.Random(hall + "/doors")
         for h in info["houses"]: hd += house_exits(hall, h, drng)
     # Gameplay objects (house computers and crates) go on their own: a container holding one stays loaded whole.
-    def is_logic(o): return any(c["__type"] in ("SpaceBox.StationComputer", "SpaceBox.HouseCrate", "SpaceBox.Lootbox") for c in o["Components"])
+    def is_logic(o): return any(c["__type"] in ("SpaceBox.StationComputer", "SpaceBox.HouseCrate", "SpaceBox.Lootbox", "SpaceBox.Radio") for c in o["Components"])
     kids += [o for o in hd if is_logic(o)]
     kids.append(go(f"{hall} Dressing", children=[o for o in hd if not is_logic(o)]))
 
@@ -1950,17 +1988,24 @@ def cli(t, a, ok=False):
         {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": t, "arguments": a}},
     ]
     # Keep stdin open until our reply arrives: closing it ends the connection (and any call still in flight).
-    proc = subprocess.Popen([CLI, "--connect"], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True, encoding="utf-8")
-    reply = None
-    for m in msgs:
-        proc.stdin.write(json.dumps(m) + "\n"); proc.stdin.flush()
-        if "id" not in m: continue
-        for line in proc.stdout:
-            msg = json.loads(line) if line.strip().startswith("{") else {}
-            if msg.get("id") == m["id"]: reply = msg; break
-    proc.stdin.close()
-    err = proc.stderr.read(); proc.wait()
+    # Now and then the CLI drops out before the call goes through (stdin write fails): connect again and retry.
+    for attempt in range(5):
+        proc = subprocess.Popen([CLI, "--connect"], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, encoding="utf-8")
+        reply = None
+        try:
+            for m in msgs:
+                proc.stdin.write(json.dumps(m) + "\n"); proc.stdin.flush()
+                if "id" not in m: continue
+                for line in proc.stdout:
+                    msg = json.loads(line) if line.strip().startswith("{") else {}
+                    if msg.get("id") == m["id"]: reply = msg; break
+            proc.stdin.close()
+        except OSError:
+            pass
+        err = proc.stderr.read(); proc.wait()
+        if reply is not None: break
+        time.sleep(1 + attempt)
     failed = reply is None or "error" in reply or reply.get("result", {}).get("isError")
     if failed and not ok: sys.exit(json.dumps(reply) if reply else err or "no reply from the editor - is it open?")
     return not failed

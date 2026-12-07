@@ -1,0 +1,98 @@
+{
+  "RootObject": {
+    "__guid": "4b0f2c7e-5a1d-4e8b-9c3f-1a2b3c4d5e01",
+    "__version": 1,
+    "Flags": 0,
+    "Name": "Radio",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "Components": [
+      {
+        "__type": "SpaceBox.Radio",
+        "__guid": "4b0f2c7e-5a1d-4e8b-9c3f-1a2b3c4d5e02",
+        "__enabled": true,
+        "Track": 0,
+        "Volume": 0.6,
+        "Range": 750,
+        "Near": 120,
+        "ShowWithin": 2200
+      },
+      {
+        "__type": "SpaceBox.InteriorBox",
+        "__guid": "4b0f2c7e-5a1d-4e8b-9c3f-1a2b3c4d5e03",
+        "__enabled": true,
+        "Kind": "Wall",
+        "Size": "24,60,85",
+        "DrawGreybox": false
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "4b0f2c7e-5a1d-4e8b-9c3f-1a2b3c4d5e04",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Body",
+        "Position": "-7,0,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1.8,1.8,1.8",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "4b0f2c7e-5a1d-4e8b-9c3f-1a2b3c4d5e05",
+            "__enabled": true,
+            "Model": "prop/radioooo.vmdl",
+            "Tint": "1,1,1,1",
+            "RenderType": "On",
+            "BodyGroups": 18446744073709551615
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "4b0f2c7e-5a1d-4e8b-9c3f-1a2b3c4d5e06",
+        "__version": 1,
+        "Flags": 0,
+        "Name": "Waves",
+        "Position": "0,0,95",
+        "Rotation": "0,-0.70710677,0,0.70710677",
+        "Scale": "3,3,3",
+        "Tags": "",
+        "Enabled": true,
+        "Components": [
+          {
+            "__type": "Sandbox.WorldPanel",
+            "__guid": "4b0f2c7e-5a1d-4e8b-9c3f-1a2b3c4d5e07",
+            "__enabled": true,
+            "PanelSize": "900,900",
+            "RenderScale": 1,
+            "LookAtCamera": false,
+            "Lighting": false,
+            "HorizontalAlign": "Center",
+            "VerticalAlign": "Center",
+            "InteractionRange": 0
+          },
+          {
+            "__type": "SpaceBox.RadioWaves",
+            "__guid": "4b0f2c7e-5a1d-4e8b-9c3f-1a2b3c4d5e08",
+            "__enabled": true
+          }
+        ],
+        "Children": []
+      }
+    ]
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "MenuPath": null,
+  "MenuIcon": null,
+  "DontBreakAsTemplate": false,
+  "__references": [
+    "mostudio.kavotavoradio"
+  ],
+  "__version": 2
+}

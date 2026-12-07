@@ -1,0 +1,15 @@
+// Radio sound waves (RadioWaves.razor): each wave is a circle with only its left or right edge drawn, centred on the radio.
+RadioWaves {
+	width: 100%;
+	height: 100%;
+	align-items: center;
+	justify-content: center;
+	pointer-events: none;
+}
+
+.wave {
+	position: absolute;
+	border-radius: 50%;
+	border-width: 0;
+	border-color: rgba(0, 0, 0, 0);
+}
