@@ -297,6 +297,7 @@ public abstract class CharacterBase : Component
 		_heldModel.LocalScale = gun.HeldScale;
 		var r = _heldModel.Components.Create<ModelRenderer>();
 		r.Model = model;
+		if ( gun.HeldMaterial is not null ) r.MaterialOverride = gun.HeldMaterial;
 	}
 
 	// ───────────────────────────── Health ─────────────────────────────

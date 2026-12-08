@@ -24,12 +24,12 @@ bool InHouse( Vector2 p ) => houses.Any( h => h.RoomBoxes.Any( bx =>
 	while ( ang < lo - 180f ) ang += 360f; while ( ang > lo + 180f ) ang -= 360f;
 	return ang >= lo && ang <= hi && r >= bx.z && r <= bx.w;
 } ) );
-lines.Add( $"{crews.Count} gangs: " + string.Join( "; ", crews.Select( c => $"{c.Name} @{c.Center.x:0},{c.Center.y:0} x{c.Members.Count} ({c.Members.Count( m => m.Weapon == SpaceBox.Items.Pistol )} pistol, {c.Members.Count( m => m.Weapon == SpaceBox.Items.BaseballBat )} bat)" ) ) );
+lines.Add( $"{crews.Count} gangs: " + string.Join( "; ", crews.Select( c => $"{c.Name} @{c.Center.x:0},{c.Center.y:0} x{c.Members.Count} ({c.Members.Count( m => m.Weapon == SpaceBox.Items.RustyPistol )} pistol, {c.Members.Count( m => m.Weapon == SpaceBox.Items.BaseballBat )} bat)" ) ) );
 if ( crews.Count != 4 ) fails.Add( $"{crews.Count} gangs, want 4" );
 foreach ( var c in crews )
 {
 	if ( c.Members.Count < 4 || c.Members.Count > 5 ) fails.Add( $"{c.Name} has {c.Members.Count}" );
-	if ( c.Members.Count( m => m.Weapon == SpaceBox.Items.Pistol ) != 1 ) fails.Add( $"{c.Name} pistols != 1" );
+	if ( c.Members.Count( m => m.Weapon == SpaceBox.Items.RustyPistol ) != 1 ) fails.Add( $"{c.Name} pistols != 1" );
 	if ( c.Members.Count( m => m.Weapon == SpaceBox.Items.BaseballBat ) != c.Members.Count - 1 ) fails.Add( $"{c.Name} bats wrong" );
 	if ( InHouse( c.Center ) ) fails.Add( $"{c.Name} centre is inside a house" );
 	foreach ( var m in c.Members )
@@ -67,7 +67,7 @@ for ( int i = 0; i < 16; i++ )
 	hurt += before - me.Health;
 	me.Health = me.MaxHealth;
 }
-lines.Add( $"4 s of it: player took {hurt:0}, gang attacks {a.Members.Sum( m => m.ShotsFired ) - shots0} (pistol {a.Members.First( m => m.Weapon == SpaceBox.Items.Pistol ).ShotsFired})" );
+lines.Add( $"4 s of it: player took {hurt:0}, gang attacks {a.Members.Sum( m => m.ShotsFired ) - shots0} (pistol {a.Members.First( m => m.Weapon == SpaceBox.Items.RustyPistol ).ShotsFired})" );
 if ( hurt <= 0f ) fails.Add( "gang never hurt the player" );
 if ( crews.Where( c => c != a ).Any( c => c.Members.Any( m => m.IsCrewFighting ) ) ) fails.Add( "another gang joined in later" );
 

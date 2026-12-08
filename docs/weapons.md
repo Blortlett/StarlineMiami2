@@ -93,6 +93,21 @@ Guns you carry, used on foot inside ships and on spacewalks. They're **items** (
 - **NPC characters** (`NpcCharacter`, 60 health) carry a pistol and 12 rounds and drop both as pickups when killed: inside a ship they lie on the floor (parented to the ship) and you collect them by walking over them. In M4 they have no brain and just stand there; the boarding captain (M5) builds on them.
 - **Multiplayer:** the shooter works out hits and damage, then a broadcast RPC (`CharacterBase.ShotEffects`) shows the recoil, tracer and impact on every machine. The damage itself goes to the host (`CharacterBase.ApplyDamage` is `[Rpc.Host]`), which checks it against the gun's damage, fire rate and range (`DamageCheck`).
 
+### Weapon tiers
+
+Each gun comes in three tiers. All three share one model; the tier is a material swap on the held model (`HeldMaterial` on the `.item`), plus a `Tier` number (1–3) that's never shown to the player.
+
+| Tier | Items | Look | Stats vs. tier 2 |
+|---|---|---|---|
+| 1 | Rusty Pistol / Rusty Rifle / Rusty Shotgun (`rusty_*.item`) | Rust brown, matte (`materials/weapons/weapon_rusty.vmat`) | Damage ×0.75, 20% slower fire, spread ×1.6, range ×0.85, smaller magazine (8 / 20 / 4), 30% slower reload, sells for 40% |
+| 2 | Pistol / Rifle / Shotgun | Stock Synty atlas | – |
+| 3 | Exotic Pistol / Exotic Rifle / Exotic Shotgun (`exotic_*.item`) | Polished gold, violet tracers (`weapon_exotic.vmat`) | Damage ×1.35, 15% faster fire, spread ×0.6, range ×1.2, bigger magazine (15 / 40 / 7), 20% faster reload, sells for 4× |
+
+- The tier materials use recoloured copies of the atlas. `python Tools/make_weapon_tiers.py` rebuilds them (edit the `TIERS` gradients to change the look). Synty guns only sample their own swatches of the atlas, so recolouring the whole atlas recolours just the gun. A new tier is a new gradient plus a `.vmat` pointing at it.
+- The tier items aren't in `Tools/setup_items.py`. Tune them in the editor like the tier 2 guns.
+- **NPCs carry rusty guns:** every armed NPC that defaults to a pistol or rifle (gangs, alley gangs, police, the gang raid quest) gets the Rusty version, and drops it when killed. Ship captains are the exception: they keep the tier 2 Pistol.
+- Exotic guns aren't handed out anywhere yet. Code can get any tier through `Items.RustyPistol` … `Items.ExoticShotgun`.
+
 ## Damage, death and respawn
 
 - `Ship.ApplyDamage(amount, position)` is the entry point. It's an `[Rpc.Owner]` call, so any client can call it and the ship's owner applies it.

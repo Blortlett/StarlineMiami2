@@ -46,8 +46,8 @@ public partial class NpcCharacter
 	{
 		IsHostile = true;
 		House = house;
-		Weapon = gun ?? Items.Pistol;
-		bool rifle = Weapon == Items.Rifle;
+		Weapon = gun ?? Items.RustyPistol;
+		bool rifle = Weapon.HoldType == Sandbox.Citizen.CitizenAnimationHelper.HoldTypes.Rifle;   // any tier
 		Rounds = rifle ? 24 : 10;                       // what it drops
 		GameObject.Name = rifle ? "Gang Member (Rifle)" : "Gang Member";
 		Tint = Color.White;

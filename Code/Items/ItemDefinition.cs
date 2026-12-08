@@ -96,6 +96,12 @@ public class ItemDefinition : GameResource
 	[Property, Group( "Held" )] public Vector3 HeldOffset { get; set; }
 	[Property, Group( "Held" )] public Angles HeldAngles { get; set; }
 	[Property, Group( "Held" )] public float HeldScale { get; set; } = 1f;
+	/// <summary>Held: material swapped onto the held model, so one model serves every tier (a rusty and an exotic
+	/// recolour of the Synty atlas, see Tools/make_weapon_tiers.py). Empty = the model's own material.</summary>
+	[Property, Group( "Held" )] public Material HeldMaterial { get; set; }
+
+	/// <summary>Quality tier of a weapon: 1 shoddy (Rusty ...), 2 standard, 3 exotic. 0 = untiered. Only shown through its name and look.</summary>
+	[Property, Group( "Trade" )] public int Tier { get; set; }
 
 	/// <summary>Credits a trader pays for one.</summary>
 	[Property, Group( "Trade" )] public int SellPrice { get; set; } = 1;
@@ -123,6 +129,12 @@ public static class Items
 	public static ItemDefinition Rifle => Get( "items/rifle.item" );
 	public static ItemDefinition SmallRounds => Get( "items/small_rounds.item" );
 	public static ItemDefinition Shotgun => Get( "items/shotgun.item" );
+	public static ItemDefinition RustyPistol => Get( "items/rusty_pistol.item" );
+	public static ItemDefinition RustyRifle => Get( "items/rusty_rifle.item" );
+	public static ItemDefinition RustyShotgun => Get( "items/rusty_shotgun.item" );
+	public static ItemDefinition ExoticPistol => Get( "items/exotic_pistol.item" );
+	public static ItemDefinition ExoticRifle => Get( "items/exotic_rifle.item" );
+	public static ItemDefinition ExoticShotgun => Get( "items/exotic_shotgun.item" );
 	public static ItemDefinition Shells => Get( "items/shotgun_shells.item" );
 	public static ItemDefinition BaseballBat => Get( "items/baseball_bat.item" );
 	public static ItemDefinition Cash => Get( "items/cash.item" );

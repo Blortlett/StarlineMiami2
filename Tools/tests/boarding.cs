@@ -53,10 +53,10 @@ var drops = mship.GetComponentsInChildren<SpaceBox.Pickup>().ToList();   // befo
 r["captain dead"] = new { captain.IsDead, board.IsDerelict, MyShots = ch.ShotsFired - myShots0, Seconds = MathF.Round( Time.Now - t0, 1 ), killDist, Drops = drops.Select( p => $"{p.Item.DisplayName} x{p.Count}" ).ToList(), AIOff = mship.Pilot?.Active != true, mship.CruiseControl };
 
 // Walk over the drops to collect them.
-int pistols0 = inv.Count( SpaceBox.Items.Pistol ), rounds0 = inv.Count( SpaceBox.Items.SmallRounds );
+int pistols0 = inv.Count( SpaceBox.Items.Pistol ) + inv.Count( SpaceBox.Items.RustyPistol ), rounds0 = inv.Count( SpaceBox.Items.SmallRounds );
 ch.ScriptedAim = null;
 foreach ( var p in drops ) { if ( !p.IsValid() ) continue; ch.LocalPosition = p.LocalPosition.WithZ( ch.LocalPosition.z ); await Task.Delay( 700 ); }
-r["collected drops"] = new { Pistols = inv.Count( SpaceBox.Items.Pistol ) - pistols0, Rounds = inv.Count( SpaceBox.Items.SmallRounds ) - rounds0, Left = mship.GetComponentsInChildren<SpaceBox.Pickup>().Count() };
+r["collected drops"] = new { Pistols = inv.Count( SpaceBox.Items.Pistol ) + inv.Count( SpaceBox.Items.RustyPistol ) - pistols0, Rounds = inv.Count( SpaceBox.Items.SmallRounds ) - rounds0, Left = mship.GetComponentsInChildren<SpaceBox.Pickup>().Count() };
 
 // Loot: Take All moves the hold into our inventory.
 var hold = mship.GetComponentInChildren<SpaceBox.CargoHold>();

@@ -15,7 +15,7 @@ namespace SpaceBox;
 [Title( "NPC Character" ), Category( "SpaceBox" ), Icon( "person" )]
 public partial class NpcCharacter : CharacterBase
 {
-	/// <summary>The gun it carries (and drops). Default: a Pistol.</summary>
+	/// <summary>The gun it carries (and drops). Default: a Rusty Pistol (a Pistol for ship captains).</summary>
 	[Property, Group( "Gear" )] public ItemDefinition Weapon { get; set; }
 
 	/// <summary>Rounds carried for it (and dropped).</summary>
@@ -79,7 +79,7 @@ public partial class NpcCharacter : CharacterBase
 		go.Flags |= GameObjectFlags.NoInterpolation;
 		var c = go.Components.Create<NpcCharacter>();
 		c.IsCaptain = captain;
-		c.Weapon ??= Items.Pistol;
+		c.Weapon ??= captain ? Items.Pistol : Items.RustyPistol;   // captains carry tier 2, everyone else rusty
 		c.MaxHealth = DefaultMaxHealth;
 		c.Health = c.MaxHealth;
 		c.CreateBody();
@@ -99,7 +99,7 @@ public partial class NpcCharacter : CharacterBase
 	protected override void OnStart()
 	{
 		if ( IsProxy ) return;
-		if ( !IsCivilian ) Weapon ??= Items.Pistol;
+		if ( !IsCivilian ) Weapon ??= IsCaptain ? Items.Pistol : Items.RustyPistol;
 		if ( !Body.IsValid() )
 		{
 			CreateBody();

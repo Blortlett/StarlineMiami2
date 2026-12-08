@@ -36,7 +36,7 @@ r["accept"] = board.Accept( ch, gangQuest );
 r["second accept"] = board.Accept( ch, gangQuest );
 var house = log.House;
 r["house"] = house?.DisplayName;
-r["gang"] = new { log.Total, log.Remaining, Rifles = log.Gang.Count( n => n.Weapon == SpaceBox.Items.Rifle ), AllHostile = log.Gang.All( n => n.IsHostile ) };
+r["gang"] = new { log.Total, log.Remaining, Rifles = log.Gang.Count( n => n.Weapon == SpaceBox.Items.RustyRifle ), AllHostile = log.Gang.All( n => n.IsHostile ) };
 await Task.Delay( 2500 );   // wait for the screenshot of the board
 var start = log.Gang.Select( n => n.LocalPosition ).ToList();
 ch.OpenQuestBoard = null;

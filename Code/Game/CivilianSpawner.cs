@@ -263,7 +263,7 @@ public class CivilianSpawner : Component
 					// A loose ring round the middle of the alley, facing in.
 					float a = (i + Random.Shared.Float( -0.2f, 0.2f )) * MathF.Tau / n;
 					var spot = crew.Center + new Vector2( MathF.Cos( a ), MathF.Sin( a ) ) * Random.Shared.Float( 70f, 110f );
-					var slot = new Slot { Hall = hall.Name, Role = NpcCharacter.CivRole.None, Street = street, Interior = interior, Crew = crew, Spot = spot, Weapon = i == 0 ? Items.Pistol : Items.BaseballBat };
+					var slot = new Slot { Hall = hall.Name, Role = NpcCharacter.CivRole.None, Street = street, Interior = interior, Crew = crew, Spot = spot, Weapon = i == 0 ? Items.RustyPistol : Items.BaseballBat };
 					_slots.Add( slot );
 					_toSpawn.Enqueue( (slot, float.NaN) );
 					people++;

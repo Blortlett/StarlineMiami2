@@ -142,7 +142,7 @@ public class QuestLog : Component
 			var jitter = i >= rooms.Count ? new Vector2( Random.Shared.Float( -60f, 60f ), Random.Shared.Float( -60f, 60f ) ) : Vector2.Zero;
 			var p = house.RoomPoint( room ) + jitter;
 			var npc = NpcCharacter.Spawn( interior, new Vector3( p.x, p.y, 0 ) );
-			npc.MakeGangMember( house, i == 0 ? Items.Rifle : Items.Pistol );
+			npc.MakeGangMember( house, i == 0 ? Items.RustyRifle : Items.RustyPistol );
 			Gang.Add( npc );
 		}
 		return true;

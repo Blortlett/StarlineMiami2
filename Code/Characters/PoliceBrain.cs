@@ -77,7 +77,7 @@ public partial class NpcCharacter
 		Street = street;
 		_beatLo = MathF.Min( lo, hi );
 		_beatHi = MathF.Max( lo, hi );
-		Weapon = Items.Pistol;
+		Weapon = Items.RustyPistol;
 		Rounds = 10;                     // what it drops
 		MaxHealth = 80f;
 		Health = MaxHealth;
