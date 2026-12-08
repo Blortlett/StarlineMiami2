@@ -1,0 +1,53 @@
+{
+  "Speaker": "Police",
+  "Weight": 1.0,
+  "Nodes": [
+    {
+      "Id": "start",
+      "Text": "Citizen. Something I can help you with? Make it quick, I've got a beat to walk.",
+      "Choices": [
+        {
+          "Text": "Anything going on around here?",
+          "Next": "news"
+        },
+        {
+          "Text": "Any work for me?",
+          "Next": "work"
+        },
+        {
+          "Text": "Just saying hi.",
+          "Next": "hi"
+        }
+      ]
+    },
+    {
+      "Id": "news",
+      "Text": "Usual. Break-ins in the slums, squatters in the ruins, the alley crews selling things they shouldn't.\n\nWe can't be everywhere. That's why Station Security posts bounties.",
+      "Choices": [
+        {
+          "Text": "Any work for me?",
+          "Next": "work"
+        },
+        {
+          "Text": "Thanks, officer.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "work",
+      "Text": "Not from me directly. Check the bounty board in the hub - evictions, gang clear-outs, that sort of thing.\n\nAnd a word of advice: hurt a civilian and you'll be the one with a bounty.",
+      "Choices": [
+        {
+          "Text": "Understood.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "hi",
+      "Text": "...hi. Okay. Move along.",
+      "Choices": []
+    }
+  ]
+}

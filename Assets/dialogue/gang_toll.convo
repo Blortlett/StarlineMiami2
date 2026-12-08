@@ -1,0 +1,70 @@
+{
+  "Speaker": "Gang",
+  "Weight": 1.0,
+  "Nodes": [
+    {
+      "Id": "start",
+      "Text": "Well, well. You're in our alley, friend. That means you pay the toll.\n\nTwenty credits. Or we can discuss it with bats.",
+      "Choices": [
+        {
+          "Text": "Fine. Twenty credits.",
+          "Next": "paid",
+          "Action": "pay 20"
+        },
+        {
+          "Text": "Who sells round here?",
+          "Next": "sells"
+        },
+        {
+          "Text": "I'm not paying you anything.",
+          "Next": "refuse"
+        }
+      ]
+    },
+    {
+      "Id": "paid",
+      "Text": "Pleasure doing business. Walk safe, friend. Well. Safer.",
+      "Choices": []
+    },
+    {
+      "Id": "sells",
+      "Text": "Our guy. Yellow ring round his feet, can't miss him. Guns, armour, the fun stuff.\n\nStill twenty for the toll, though.",
+      "Choices": [
+        {
+          "Text": "Fine. Twenty credits.",
+          "Next": "paid",
+          "Action": "pay 20"
+        },
+        {
+          "Text": "I'm not paying you anything.",
+          "Next": "refuse"
+        }
+      ]
+    },
+    {
+      "Id": "refuse",
+      "Text": "Wrong answer.",
+      "Choices": [
+        {
+          "Text": "Bring it on.",
+          "Next": "fight",
+          "Action": "aggro"
+        },
+        {
+          "Text": "Okay, okay - here's twenty.",
+          "Next": "paid",
+          "Action": "pay 20"
+        },
+        {
+          "Text": "[Back off slowly]",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "fight",
+      "Text": "Boys! We've got a talker!",
+      "Choices": []
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "Speaker": "Civilian",
+  "Weight": 1.0,
+  "Nodes": [
+    {
+      "Id": "start",
+      "Text": "You're not from round here, are you? You've got that 'just got off a ship' look.\n\nWant some advice? Free of charge. Only thing on this station that is.",
+      "Choices": [
+        {
+          "Text": "Sure, go on.",
+          "Next": "advice"
+        },
+        {
+          "Text": "What's the deal with the south-east?",
+          "Next": "se"
+        },
+        {
+          "Text": "I'm fine, thanks.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "advice",
+      "Text": "Three rules. One: never drink from a pipe that's warm. Two: if the lights go red, walk, don't run.\n\nThree: Station Security pays for jobs at the bounty board in the hub. They don't ask how you did it.",
+      "Choices": [
+        {
+          "Text": "What's the deal with the south-east?",
+          "Next": "se"
+        },
+        {
+          "Text": "Thanks.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "se",
+      "Text": "Ring SE? That's the slums. Half the houses are wrecks full of squatters, and the alleys belong to the crews.\n\nIf you need something that isn't quite legal, that's where you'd look. Not that I would know.",
+      "Choices": [
+        {
+          "Text": "Who runs the crews?",
+          "Next": "crews"
+        },
+        {
+          "Text": "Good to know.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "crews",
+      "Text": "Nobody runs them. Each alley is its own little kingdom. Leave them alone and they'll mostly leave you alone.\n\nHit one of them, though, and the whole alley comes for you. Learned that from watching. Not from experience. Mostly.",
+      "Choices": []
+    }
+  ]
+}

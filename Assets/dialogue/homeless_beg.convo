@@ -1,0 +1,74 @@
+{
+  "Speaker": "Homeless",
+  "Weight": 1.0,
+  "Nodes": [
+    {
+      "Id": "start",
+      "Text": "Ah, a visitor! Welcome to my humble estate. Mind the hole in the floor, that's the guest bathroom.\n\nYou wouldn't have a credit or five for an old pilot, would you?",
+      "Choices": [
+        {
+          "Text": "Here's 5 credits.",
+          "Next": "tip",
+          "Action": "pay 5"
+        },
+        {
+          "Text": "An old pilot?",
+          "Next": "pilot"
+        },
+        {
+          "Text": "No.",
+          "Next": "no"
+        },
+        {
+          "Text": "Get out of this house, bum.",
+          "Next": "insult"
+        }
+      ]
+    },
+    {
+      "Id": "pilot",
+      "Text": "Flew freighters for twenty years! Then the company sold my ship from under me. Sold ME with it, near enough.\n\nOne bad contract and you're sleeping in a ruin. Could happen to you, flyboy.",
+      "Choices": [
+        {
+          "Text": "Here's 5 credits.",
+          "Next": "tip",
+          "Action": "pay 5"
+        },
+        {
+          "Text": "Good luck.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "tip",
+      "Text": "Bless you! Here's something for your trouble: the crews in the alleys sell more than drugs.\n\nAsk the one with the yellow ring round his feet. And don't tell him I sent you. He'd charge me for it.",
+      "Choices": []
+    },
+    {
+      "Id": "no",
+      "Text": "Of course not. Nobody ever does. Go on then, the door's... well, there isn't a door. Go on.",
+      "Choices": []
+    },
+    {
+      "Id": "insult",
+      "Text": "What did you call me?! This is MY house!",
+      "Choices": [
+        {
+          "Text": "You heard me.",
+          "Next": "fight",
+          "Action": "aggro"
+        },
+        {
+          "Text": "Sorry, sorry. Forget it.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "fight",
+      "Text": "Right. You asked for it!",
+      "Choices": []
+    }
+  ]
+}

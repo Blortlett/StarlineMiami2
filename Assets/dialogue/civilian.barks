@@ -1,0 +1,203 @@
+{
+  "Speaker": "Civilian",
+  "Lines": [
+    {
+      "Text": "Morning. Or whatever it is in here.",
+      "Mood": "Friendly",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Hey.",
+      "Mood": "Friendly",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Nice day for it. Probably. Nobody's seen a day in years.",
+      "Mood": "Friendly",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Oh, hi. You new on the ring?",
+      "Mood": "Friendly",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Evening, spacer.",
+      "Mood": "Friendly",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Air smells like burnt wiring again.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Third filter failure this week. Third!",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Gravity flickered again last night. Woke up on the ceiling.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "They raised the oxygen levy. Breathing's a luxury now.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Who decided the lights should hum? Who?",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "This station's held together with tape and prayers.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Water tastes like coolant. Again.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Twelve-hour shift at the docks and they docked my pay. Docked. At the docks.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "If the foreman says 'efficiency' one more time I'm walking out an airlock.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Cargo loader ate my lunch. Literally.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "I used to fix reactors. Now I mop around them.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Overtime again. Station never sleeps, so neither do I.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Rent's due. Rent's always due.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Did you hear the pressure alarm in Ring SE? Nobody fixed it. Nobody ever does.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Stay out of the south-east alleys after shift change.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Somebody's selling guns out of an alley again. Station Security doesn't care.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "My neighbour's been gone three days. Door's still open.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "They say there's pirates past the jump lane. I say there's pirates on the council.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Watch where you're walking.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 0.7
+    },
+    {
+      "Text": "Do you mind?",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 0.7
+    },
+    {
+      "Text": "Don't look at me like that.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 0.5
+    },
+    {
+      "Text": "Whoa - put that thing away!",
+      "Mood": "Grumpy",
+      "When": "PlayerArmed",
+      "Weight": 2.0
+    },
+    {
+      "Text": "Is that loaded? Please don't point it at me.",
+      "Mood": "Neutral",
+      "When": "PlayerArmed",
+      "Weight": 1.5
+    },
+    {
+      "Text": "Security! ...no, never mind.",
+      "Mood": "Neutral",
+      "When": "PlayerArmed",
+      "Weight": 1.0
+    },
+    {
+      "Text": "You're bleeding on the floor, friend.",
+      "Mood": "Neutral",
+      "When": "PlayerHurt",
+      "Weight": 1.5
+    },
+    {
+      "Text": "Med bay's that way. Somewhere. Good luck.",
+      "Mood": "Neutral",
+      "When": "PlayerHurt",
+      "Weight": 1.0
+    },
+    {
+      "Text": "It's them - the one Security's after!",
+      "Mood": "Grumpy",
+      "When": "PlayerWanted",
+      "Weight": 2.0
+    },
+    {
+      "Text": "I didn't see anything. I don't want trouble.",
+      "Mood": "Neutral",
+      "When": "PlayerWanted",
+      "Weight": 1.5
+    }
+  ]
+}

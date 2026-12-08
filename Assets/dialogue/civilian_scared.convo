@@ -1,0 +1,26 @@
+{
+  "Speaker": "Civilian",
+  "Weight": 3.0,
+  "When": "wanted",
+  "Nodes": [
+    {
+      "Id": "start",
+      "Text": "Security's looking for you. Everyone knows it. I... I don't want to be seen talking to you.",
+      "Choices": [
+        {
+          "Text": "I won't be long.",
+          "Next": "quick"
+        },
+        {
+          "Text": "Then go.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "quick",
+      "Text": "Look, they usually give up if you lie low for a while. Stay out of sight, don't shoot anyone else.\n\nThat's all I've got. Please go now.",
+      "Choices": []
+    }
+  ]
+}

@@ -118,6 +118,7 @@ public partial class NpcCharacter : CharacterBase
 	protected override void OnUpdate()
 	{
 		UpdateDealer();
+		EnsureTalk();
 		if ( IsProxy ) { ProxyUpdate(); return; }
 
 		if ( IsDead )
@@ -127,7 +128,8 @@ public partial class NpcCharacter : CharacterBase
 		}
 
 		RegenHealth();
-		if ( IsCaptain && !IsEva && Interior.IsValid() && Ship.IsValid() ) CaptainUpdate( Time.Delta );
+		if ( !IsEva && Interior.IsValid() && Ship.IsValid() && DialogueUpdate( Time.Delta ) ) { }   // held in a conversation: no brain
+		else if ( IsCaptain && !IsEva && Interior.IsValid() && Ship.IsValid() ) CaptainUpdate( Time.Delta );
 		else if ( IsHostile && !IsEva && Interior.IsValid() && Ship.IsValid() ) GangUpdate( Time.Delta );
 		else if ( IsCivilian && !IsEva && Interior.IsValid() && Ship.IsValid() ) CivilianUpdate( Time.Delta );
 		else if ( IsCrew && !IsEva && Interior.IsValid() && Ship.IsValid() ) CrewUpdate( Time.Delta );
@@ -149,6 +151,7 @@ public partial class NpcCharacter : CharacterBase
 
 	protected override void OnDamaged( float amount, GameObject attacker )
 	{
+		EndTalk();   // nobody chats on through a beating
 		if ( IsHostile ) GangHurt( attacker );
 		else if ( IsCivilian ) CivilianHurt( attacker );
 		else if ( IsCrew ) CrewHurt( attacker );

@@ -1,0 +1,101 @@
+{
+  "Speaker": "Police",
+  "Lines": [
+    {
+      "Text": "Move along.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.5
+    },
+    {
+      "Text": "Keep it moving, citizen.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.2
+    },
+    {
+      "Text": "Evening. Stay out of trouble.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Nothing to see here.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Eyes forward.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "I've got my eye on you.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Another double shift. Love this job. Love it.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Ring SE. Why is it always Ring SE.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "If you see anything suspicious, you didn't. Paperwork's a nightmare.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Seen any squatters? Report them to the bounty board.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Stay clear of the alleys, citizen. Gang turf.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Weapons holstered in residential, please.",
+      "Mood": "Grumpy",
+      "When": "PlayerArmed",
+      "Weight": 2.0
+    },
+    {
+      "Text": "Put that away before I put you away.",
+      "Mood": "Hostile",
+      "When": "PlayerArmed",
+      "Weight": 1.5
+    },
+    {
+      "Text": "Easy with the hardware.",
+      "Mood": "Grumpy",
+      "When": "PlayerArmed",
+      "Weight": 1.0
+    },
+    {
+      "Text": "You look rough. Who did that to you?",
+      "Mood": "Neutral",
+      "When": "PlayerHurt",
+      "Weight": 1.5
+    },
+    {
+      "Text": "I'm not asking twice. Hands where I can see them.",
+      "Mood": "Hostile",
+      "When": "PlayerWanted",
+      "Weight": 2.0
+    }
+  ]
+}

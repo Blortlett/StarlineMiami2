@@ -1,0 +1,107 @@
+{
+  "Speaker": "Homeless",
+  "Lines": [
+    {
+      "Text": "Spare a credit? Just one?",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.5
+    },
+    {
+      "Text": "Credit for a hot meal? Or a cold one. Or any meal.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.2
+    },
+    {
+      "Text": "Got any coolant? No? ...what about soup?",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "This is MY wall. Find your own wall.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Keep walking. Nothing to see in here.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "I was a pilot once. Had a ship and everything.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "They took the heat out of this block first. Then the people.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "The vents talk at night. They say your name.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Don't drink from the red pipes. Trust me.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Ha! Another one in a nice jacket.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Bless you, bless you... unless you're Security.",
+      "Mood": "Friendly",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Hey. Hey you. You got a face like my brother. He owed me money.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Get out of my house!",
+      "Mood": "Hostile",
+      "When": "Always",
+      "Weight": 0.8
+    },
+    {
+      "Text": "Touch my stuff and I'll bat your teeth in.",
+      "Mood": "Hostile",
+      "When": "Always",
+      "Weight": 0.8
+    },
+    {
+      "Text": "Nice gun. Bet it'd fetch a few meals.",
+      "Mood": "Grumpy",
+      "When": "PlayerArmed",
+      "Weight": 1.5
+    },
+    {
+      "Text": "Ooh, you're hurt too. Welcome to the club.",
+      "Mood": "Neutral",
+      "When": "PlayerHurt",
+      "Weight": 1.5
+    },
+    {
+      "Text": "Running from the badges? Me too, friend. Me too.",
+      "Mood": "Friendly",
+      "When": "PlayerWanted",
+      "Weight": 2.0
+    }
+  ]
+}

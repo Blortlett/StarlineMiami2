@@ -1,0 +1,53 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits Panel
+
+@* The face-to-face conversation box (PlayerHud shows it while PlayerCharacter.Talk is set): bottom of the screen, the
+   NPC's name and role, its words typing out page by page, then the player's numbered answers. Click the text (or Space /
+   E) to go on, click an answer or press its number; Escape leaves. Keys are read in PlayerCharacter.UpdateConversation. *@
+
+<root onmouseover=@(() => BuildMode.MouseOverUi = true) onmouseout=@(() => BuildMode.MouseOverUi = false)>
+	@if ( Session is DialogueSession s )
+	{
+		<div class="dlg-box">
+			<div class="dlg-head">
+				<div class="dlg-name">@s.Name</div>
+				@if ( !string.IsNullOrEmpty( s.Role ) ) { <div class="dlg-role">@s.Role.ToUpper()</div> }
+				<div class="dlg-grow"></div>
+				<div class="dlg-leave" onclick=@(() => PlayerCharacter.Local?.EndConversation())>
+					<div class="dlg-key" style="background-image: url( ui/keys/esc.png );"></div>
+					<div>LEAVE</div>
+				</div>
+			</div>
+
+			<div class="dlg-text" onclick=@(() => s.Advance())>
+				@s.PageText.Substring( 0, s.TypedChars )
+				@if ( !s.OnLastPage && !s.Typing ) { <div class="dlg-more">▼</div> }
+			</div>
+
+			@if ( s.Options.Count > 0 )
+			{
+				<div class="dlg-choices">
+					@for ( int i = 0; i < s.Options.Count; i++ )
+					{
+						var o = s.Options[i];
+						int n = i;
+						<div class="dlg-choice @(o.Blocked is not null ? "blocked" : "")" onclick=@(() => s.Choose( n ))>
+							<div class="dlg-key" style="background-image: url( ui/keys/@(i + 1).png );"></div>
+							<div class="dlg-choice-text">@o.Text</div>
+							@if ( o.Blocked is not null ) { <div class="dlg-why">@o.Blocked</div> }
+						</div>
+					}
+				</div>
+			}
+		</div>
+	}
+</root>
+
+@code
+{
+	public DialogueSession Session { get; set; }
+
+	protected override int BuildHash() => HashCode.Combine( Session, Session?.Version, Session?.TypedChars, Session?.Options.Count );
+}

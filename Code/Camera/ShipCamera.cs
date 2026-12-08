@@ -26,6 +26,8 @@ public class ShipCamera : Component
 	[Property, Group( "On Foot" )] public float FootHeight { get; set; } = 1400f;
 	[Property, Group( "On Foot" )] public float FootMinHeight { get; set; } = 900f;
 	[Property, Group( "On Foot" )] public float FootMaxHeight { get; set; } = 3200f;
+	/// <summary>Camera height while in a face-to-face conversation, as a fraction of the normal on-foot height.</summary>
+	[Property, Group( "On Foot" )] public float TalkZoom { get; set; } = 0.6f;
 	[Property, Group( "On Foot" ), Range( 0, 1 )] public float FootLookAhead { get; set; } = 0.12f;
 
 	/// <summary>Spacewalk: world-aligned, high enough to keep the ship in view at full tether.</summary>
@@ -151,6 +153,9 @@ public class ShipCamera : Component
 
 		// Framing for the current mode.
 		float wantedHeight = eva ? EvaHeight * _footZoom : onFoot ? FootHeight * _footZoom : Height * _flyZoom * _sizeScale;
+		// In a conversation: ease in closer (see TalkZoom).
+		var talkingTo = onFoot && !eva ? character.Talk?.Npc : null;
+		if ( talkingTo.IsValid() ) wantedHeight *= TalkZoom;
 		float wantedYaw = onFoot && !eva ? ship.WorldRotation.Yaw() : 0f;
 		var focus = onFoot ? character.WorldPosition : ship.WorldPosition;
 		float look = onFoot ? FootLookAhead : MouseLookAhead;
@@ -178,6 +183,8 @@ public class ShipCamera : Component
 		var wantedOffset = (rot.Up * -m.y + rot.Right * m.x).WithZ( 0 ) * (_height * look);
 		// Centre on the player while using the inventory, a computer or the station map.
 		if ( PlayerInventory.Local?.IsOpen == true || character?.Typing == true ) wantedOffset = Vector3.Zero;
+		// In a conversation: frame the pair, a little above the dialogue box at the bottom of the screen.
+		if ( talkingTo.IsValid() ) wantedOffset = (talkingTo.WorldPosition - character.WorldPosition).WithZ( 0 ) * 0.5f + rot.Up.WithZ( 0 ) * -(_height * 0.05f);
 		_offset = Vector3.Lerp( _offset, wantedOffset, 1f - MathF.Exp( -LookSmoothing * dt ) );
 
 		WorldPosition = smoothedFocus.WithZ( smoothedFocus.z + _height ) + _offset;

@@ -1,0 +1,101 @@
+{
+  "Speaker": "Gang",
+  "Lines": [
+    {
+      "Text": "Wrong alley, friend.",
+      "Mood": "Hostile",
+      "When": "Always",
+      "Weight": 1.4
+    },
+    {
+      "Text": "What you looking at?",
+      "Mood": "Hostile",
+      "When": "Always",
+      "Weight": 1.4
+    },
+    {
+      "Text": "Keep walking. Fast.",
+      "Mood": "Hostile",
+      "When": "Always",
+      "Weight": 1.2
+    },
+    {
+      "Text": "This is our block. You pay to breathe here.",
+      "Mood": "Hostile",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Nice boots. Shame if someone took them.",
+      "Mood": "Hostile",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Oi! Tourist!",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Heh. Look at this one.",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "You lost, spacer?",
+      "Mood": "Grumpy",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Don't make me get up.",
+      "Mood": "Hostile",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Boss says no visitors. You look like a visitor.",
+      "Mood": "Hostile",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "You Security? You smell like Security.",
+      "Mood": "Hostile",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Buying? Talk to our guy. Not me.",
+      "Mood": "Neutral",
+      "When": "Always",
+      "Weight": 1.0
+    },
+    {
+      "Text": "Got a death wish carrying that round here?",
+      "Mood": "Hostile",
+      "When": "PlayerArmed",
+      "Weight": 2.0
+    },
+    {
+      "Text": "Ooh, scary gun. We've got bats. More of us than bullets.",
+      "Mood": "Hostile",
+      "When": "PlayerArmed",
+      "Weight": 1.5
+    },
+    {
+      "Text": "Ha, someone already roughed you up. Want seconds?",
+      "Mood": "Hostile",
+      "When": "PlayerHurt",
+      "Weight": 1.5
+    },
+    {
+      "Text": "Badges are after you? Respect. Still not welcome.",
+      "Mood": "Grumpy",
+      "When": "PlayerWanted",
+      "Weight": 2.0
+    }
+  ]
+}

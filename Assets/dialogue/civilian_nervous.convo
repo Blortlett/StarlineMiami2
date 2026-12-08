@@ -1,0 +1,41 @@
+{
+  "Speaker": "Civilian",
+  "Weight": 3.0,
+  "When": "armed",
+  "Nodes": [
+    {
+      "Id": "start",
+      "Text": "Whoa, whoa. Is that... are you robbing me? I don't have much. Please.",
+      "Choices": [
+        {
+          "Text": "Relax, I'm just talking.",
+          "Next": "relax"
+        },
+        {
+          "Text": "Hand over your cash.",
+          "Next": "mug",
+          "Action": "flee"
+        },
+        {
+          "Text": "[Put the weapon away] Sorry.",
+          "Next": "relax"
+        }
+      ]
+    },
+    {
+      "Id": "relax",
+      "Text": "Right. Talking. Okay. Maybe talk with the gun pointed at the floor next time?\n\nYou'll give someone a heart attack.",
+      "Choices": [
+        {
+          "Text": "Fair.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "mug",
+      "Text": "...",
+      "Choices": []
+    }
+  ]
+}

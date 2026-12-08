@@ -1,0 +1,40 @@
+{
+  "Speaker": "Homeless",
+  "Weight": 1.0,
+  "Nodes": [
+    {
+      "Id": "start",
+      "Text": "Shh. Listen. Hear that? The pipes.\n\nThey're talking about the station. They say she's tired. Old ships get tired, you know. Stations too.",
+      "Choices": [
+        {
+          "Text": "The pipes talk to you?",
+          "Next": "pipes"
+        },
+        {
+          "Text": "I'll leave you to it.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "pipes",
+      "Text": "Not to me. Near me. Big difference.\n\nThey said a man came through last cycle with a box of keycards and nobody ever saw him again. They say a lot of things. Spare a credit?",
+      "Choices": [
+        {
+          "Text": "Here's 5 credits.",
+          "Next": "tip",
+          "Action": "pay 5"
+        },
+        {
+          "Text": "No.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "tip",
+      "Text": "Haha! The pipes said you'd say yes. They're never wrong. Well. Mostly never.",
+      "Choices": []
+    }
+  ]
+}

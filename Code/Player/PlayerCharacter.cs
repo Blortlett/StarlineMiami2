@@ -62,11 +62,16 @@ public class PlayerCharacter : CharacterBase
 	/// <summary>On foot inside a station (an interior made of <see cref="StationSection"/>s): the only place the map works.</summary>
 	public bool OnStation => IsOnFoot && !IsEva && Interior.IsValid() && Interior.Sections.Count > 0 && Ship.IsValid() && !Ship.IsDead && Health > 0f;
 
+	/// <summary>The face-to-face conversation you're in (DialoguePanel draws it), if any. You're held in place facing the NPC
+	/// and the number keys pick answers.</summary>
+	public DialogueSession Talk { get; private set; }
+	public bool InConversation => Talk is not null;
+
 	/// <summary>A full-screen menu (quest board, shipyard, computer, map) is open: no aiming or using the held item.</summary>
-	public bool MenuOpen => OpenQuestBoard is not null || OpenShipyard is not null || OpenBlackjack is not null || OpenDealer is not null || OpenComputer is not null || MapOpen;
+	public bool MenuOpen => InConversation || OpenQuestBoard is not null || OpenShipyard is not null || OpenBlackjack is not null || OpenDealer is not null || OpenComputer is not null || MapOpen;
 
 	/// <summary>The computer screen or the map has the keyboard: no walking, hotbar or Use key.</summary>
-	public bool Typing => OpenComputer is not null || MapOpen;
+	public bool Typing => OpenComputer is not null || MapOpen || InConversation;
 
 	/// <summary>Close every window and menu except <paramref name="except"/>.</summary>
 	public void CloseMenus( object except = null )
@@ -78,6 +83,63 @@ public class PlayerCharacter : CharacterBase
 		if ( OpenBlackjack != except ) OpenBlackjack = null;
 		if ( OpenDealer != except ) OpenDealer = null;
 		if ( OpenComputer != except ) OpenComputer = null;
+		if ( Talk is not null && Talk != except ) EndConversation();
+	}
+
+	// ───────────────────────────── Conversations ─────────────────────────────
+
+	/// <summary>Start talking to <paramref name="npc"/> (its Talk prompt): close everything else, ask the host to hold the
+	/// NPC, and put up the conversation. Does nothing if it has nothing to say.</summary>
+	public void StartConversation( NpcCharacter npc )
+	{
+		if ( InConversation || !npc.IsValid() ) return;
+		var session = DialogueSession.Begin( this, npc );
+		if ( session is null ) { Toast.Show( $"{Dialogue.NameOf( npc )} has nothing to say" ); return; }
+		CloseMenus();
+		MapOpen = false;
+		OpenCargo = null;
+		if ( Player?.Inventory is PlayerInventory inv ) inv.IsOpen = false;
+		Talk = session;
+		Player?.Inventory?.RequestTalk( npc.GameObject, true );
+	}
+
+	/// <summary>Leave the conversation (the host lets the NPC go).</summary>
+	public void EndConversation()
+	{
+		if ( Talk is null ) return;
+		var npc = Talk.Npc;
+		Talk.End();
+		Talk = null;
+		if ( npc.IsValid() ) Player?.Inventory?.RequestTalk( npc.GameObject, false );
+	}
+
+	/// <summary>Each frame in a conversation: end it if it's over or broken off (NPC hurt, dead, gone; you hurt, dead, moved
+	/// elsewhere), else face the NPC.</summary>
+	void UpdateConversation()
+	{
+		if ( Talk is null ) return;
+		var npc = Talk.Npc;
+		bool broken = Talk.Ended || !npc.IsValid() || npc.IsDead || npc.Ship != Ship || IsEva || Health <= 0f || !IsOnFoot
+			|| (Talk.Age > 1.5f && !npc.CanTalk && Talk.Node?.Choices.Count > 0)   // on a last line (e.g. "Right, that's it!") you still read it
+			|| (new Vector2( npc.LocalPosition.x - LocalPosition.x, npc.LocalPosition.y - LocalPosition.y )).Length > 400f;
+		if ( broken ) { EndConversation(); return; }
+		Talk.Tick();
+
+		// Keys (ignoring the E that opened it): Escape leaves, Space / E / Enter go on, 1-9 answer. Clicks are DialoguePanel's.
+		if ( Talk.Age > 0.25f )
+		{
+			if ( Input.EscapePressed ) { Input.EscapePressed = false; EndConversation(); return; }
+			if ( Input.Keyboard.Pressed( "space" ) || Input.Keyboard.Pressed( "enter" ) || InputActions.Pressed( "Use", "e" ) )
+			{
+				if ( Talk.Options.Count == 1 && !Talk.Typing ) Talk.Choose( 0 );   // a lone "[Leave]" / answer: just go on
+				else Talk.Advance();
+			}
+			for ( int i = 0; i < 9; i++ )
+				if ( Input.Keyboard.Pressed( (i + 1).ToString() ) ) { Talk.Choose( i ); break; }
+		}
+		var to = new Vector2( npc.LocalPosition.x - LocalPosition.x, npc.LocalPosition.y - LocalPosition.y );
+		if ( to.LengthSquared > 1f )
+			LocalRotation = Rotation.Slerp( LocalRotation, Rotation.FromYaw( MathF.Atan2( to.y, to.x ).RadianToDegree() ), MathF.Min( 1f, Time.Delta * 10f ) );
 	}
 
 	/// <summary>Smeltery / Crafting Station whose window is open.</summary>
@@ -281,6 +343,7 @@ public class PlayerCharacter : CharacterBase
 
 	protected override void OnDamaged( float amount, GameObject attacker )
 	{
+		if ( InConversation ) EndConversation();   // a hit breaks off any conversation
 		Scene.Camera?.AddShake( amplitude: 4f, frequency: 30f, duration: 0.15f );
 	}
 
@@ -487,7 +550,7 @@ public class PlayerCharacter : CharacterBase
 		Interior.SetLocalViewInside( IsOnFoot && !IsEva && !Ship.IsDead );
 
 
-		if ( !IsOnFoot || (!IsEva && Ship.IsDead) ) return;
+		if ( !IsOnFoot || (!IsEva && Ship.IsDead) ) { if ( InConversation ) EndConversation(); return; }
 
 		float dt = Time.Delta;
 
@@ -502,6 +565,7 @@ public class PlayerCharacter : CharacterBase
 		else Move( dt );
 
 		// Don't spin around following the mouse while it's busy in the inventory.
+		UpdateConversation();
 		if ( inv?.IsOpen != true && !MenuOpen ) Aim();
 		FindFocus();
 
@@ -558,7 +622,7 @@ public class PlayerCharacter : CharacterBase
 		bool otherWindow = OpenComputer is not null || OpenQuestBoard is not null || OpenShipyard is not null || OpenBlackjack is not null || OpenDealer is not null || inv?.IsOpen == true;
 		if ( MapOpen && (!OnStation || otherWindow) ) { MapOpen = false; return; }
 		if ( MapOpen && Input.EscapePressed ) { Input.EscapePressed = false; MapOpen = false; return; }
-		if ( OpenComputer is not null || !InputActions.Pressed( "Map", "m" ) ) return;
+		if ( OpenComputer is not null || InConversation || !InputActions.Pressed( "Map", "m" ) ) return;
 		if ( MapOpen ) MapOpen = false;
 		else if ( OnStation )
 		{

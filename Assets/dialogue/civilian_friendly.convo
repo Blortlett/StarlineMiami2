@@ -1,0 +1,44 @@
+{
+  "Speaker": "Civilian",
+  "Weight": 1.0,
+  "Nodes": [
+    {
+      "Id": "start",
+      "Text": "Hey there! Don't see many new faces. I'm {npc}.\n\nI run the noodle cart on the plaza on rest days. Best broth on the ring. Well. Only broth on the ring.",
+      "Choices": [
+        {
+          "Text": "Nice to meet you, {npc}.",
+          "Next": "nice"
+        },
+        {
+          "Text": "What's good around here?",
+          "Next": "good"
+        },
+        {
+          "Text": "Bye.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "nice",
+      "Text": "Likewise, {first}! Come by the cart sometime. First bowl's on me.\n\nSecond bowl's on you.",
+      "Choices": [
+        {
+          "Text": "Deal.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "good",
+      "Text": "Good? Hmm. The bar does blackjack if you like losing money with a nice view.\n\nThe shipyard's got ships if you like losing a LOT of money. And the station computers... people say you can get into all sorts with them.",
+      "Choices": [
+        {
+          "Text": "Thanks, {npc}.",
+          "Next": "end"
+        }
+      ]
+    }
+  ]
+}

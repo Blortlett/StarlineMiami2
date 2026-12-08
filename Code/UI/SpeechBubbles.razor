@@ -1,0 +1,54 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits Panel
+
+@* Loose dialogue: a speech bubble over each NPC that's barking (NpcCharacter.Bark), near the local player and on screen.
+   Fades in and out; coloured by the line's mood. Hidden while a window or conversation is up. *@
+
+<root>
+	@foreach ( var b in _bubbles )
+	{
+		<div class="bubble @b.Mood.ToString().ToLower()" style="left: @(b.Pos.x)px; top: @(b.Pos.y)px; opacity: @(b.Alpha);">
+			<div class="bubble-text">@b.Text</div>
+			<div class="bubble-tail"></div>
+		</div>
+	}
+</root>
+
+@code
+{
+	/// <summary>Bubbles only for NPCs this close to you (units).</summary>
+	const float ShowRange = 1800f;
+
+	record Bubble( string Text, BarkMood Mood, Vector2 Pos, float Alpha );
+	readonly List<Bubble> _bubbles = new();
+	int _hash;
+
+	public override void Tick()
+	{
+		base.Tick();
+		_bubbles.Clear();
+		_hash = 0;
+		var me = PlayerCharacter.Local;
+		var cam = Game.ActiveScene?.Camera;
+		if ( !me.IsValid() || !cam.IsValid() || me.MenuOpen || me.IsEva || !me.IsOnFoot ) return;
+
+		foreach ( var c in CharacterBase.All )
+		{
+			if ( c is not NpcCharacter n || !n.IsValid() || !n.HasBark || n.Ship != me.Ship ) continue;
+			if ( n.WorldPosition.WithZ( 0 ).Distance( me.WorldPosition.WithZ( 0 ) ) > ShowRange ) continue;
+			var head = n.WorldPosition + (n.Ship.IsValid() ? n.Ship.WorldRotation.Up : Vector3.Up) * 82f;
+			var px = cam.PointToScreenPixels( head );
+			// Off screen comes back clamped to the edge: only draw heads that are well inside it.
+			if ( px.x < 4f || px.y < 4f || px.x > Screen.Size.x - 4f || px.y > Screen.Size.y - 4f ) continue;
+			float age = n.BarkAge, life = n.BarkDuration;
+			float alpha = MathF.Min( MathF.Min( age / 0.15f, (life - age) / 0.4f ), 1f ).Clamp( 0f, 1f );
+			var pos = px * ScaleFromScreen;
+			_bubbles.Add( new Bubble( n.BarkText, n.BarkMood, pos, MathF.Round( alpha, 2 ) ) );
+			_hash = HashCode.Combine( _hash, n.BarkText, (int)pos.x, (int)pos.y, (int)(alpha * 20) );
+		}
+	}
+
+	protected override int BuildHash() => _hash;
+}

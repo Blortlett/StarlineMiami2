@@ -1,0 +1,46 @@
+{
+  "Speaker": "Police",
+  "Weight": 3.0,
+  "When": "armed",
+  "Nodes": [
+    {
+      "Id": "start",
+      "Text": "Hold it. That weapon's out in a residential block. You planning on using it?",
+      "Choices": [
+        {
+          "Text": "Just passing through, officer.",
+          "Next": "pass"
+        },
+        {
+          "Text": "Mind your own business.",
+          "Next": "rude"
+        },
+        {
+          "Text": "Here, for your trouble. [Pay 50 CR]",
+          "Next": "bribe",
+          "Action": "pay 50"
+        }
+      ]
+    },
+    {
+      "Id": "pass",
+      "Text": "Then holster it and keep passing. I see it out again near civilians, you and I are going to have a problem.",
+      "Choices": []
+    },
+    {
+      "Id": "rude",
+      "Text": "This station IS my business. Last warning, citizen.",
+      "Choices": [
+        {
+          "Text": "Fine. Putting it away.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "bribe",
+      "Text": "...I didn't see anything. And I didn't see you. Enjoy your evening.",
+      "Choices": []
+    }
+  ]
+}

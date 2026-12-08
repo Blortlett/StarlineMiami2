@@ -1,0 +1,54 @@
+{
+  "Speaker": "Gang",
+  "Weight": 1.0,
+  "Nodes": [
+    {
+      "Id": "start",
+      "Text": "What? You want something? I'm on watch.",
+      "Choices": [
+        {
+          "Text": "Watching for what?",
+          "Next": "watch"
+        },
+        {
+          "Text": "Nothing. Bye.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "watch",
+      "Text": "Badges. Other crews. People like you asking questions.\n\nThe alley across the road thinks they're tough. They're not. Don't tell them I said that. Actually, do.",
+      "Choices": [
+        {
+          "Text": "Got it.",
+          "Next": "end"
+        },
+        {
+          "Text": "You're all talk.",
+          "Next": "talk"
+        }
+      ]
+    },
+    {
+      "Id": "talk",
+      "Text": "Say that again. Go on.",
+      "Choices": [
+        {
+          "Text": "You're all talk.",
+          "Next": "fight",
+          "Action": "aggro"
+        },
+        {
+          "Text": "Never mind.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "fight",
+      "Text": "Right, that's it!",
+      "Choices": []
+    }
+  ]
+}

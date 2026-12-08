@@ -1,0 +1,77 @@
+{
+  "Speaker": "Civilian",
+  "Weight": 1.0,
+  "Nodes": [
+    {
+      "Id": "start",
+      "Text": "Oh. Hi. Sorry, I'm on my break. Fifteen minutes. They time it.\n\nI work the cargo lifts in Dock 3. Twelve-hour shifts, and they just cut our water ration again.",
+      "Choices": [
+        {
+          "Text": "That sounds rough.",
+          "Next": "rough"
+        },
+        {
+          "Text": "Why don't you quit?",
+          "Next": "quit"
+        },
+        {
+          "Text": "Not my problem.",
+          "Next": "cold"
+        }
+      ]
+    },
+    {
+      "Id": "rough",
+      "Text": "Rough? Rough is what the lifts are. I'm just... tired.\n\nThe foreman says productivity is down. Productivity's down because Mel lost two fingers in a loader and they haven't replaced her.",
+      "Choices": [
+        {
+          "Text": "Anyone doing anything about it?",
+          "Next": "union"
+        },
+        {
+          "Text": "Hang in there.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "quit",
+      "Text": "Quit? And go where? Every job on this ring belongs to the same three companies.\n\nYou quit one, the others know by lunch. Then it's the slums, and then it's a mattress in a ruin in Ring SE.",
+      "Choices": [
+        {
+          "Text": "Anyone doing anything about it?",
+          "Next": "union"
+        },
+        {
+          "Text": "Fair enough.",
+          "Next": "end"
+        }
+      ]
+    },
+    {
+      "Id": "union",
+      "Text": "Some of the lads talk about a union. Quietly. The last ones who talked loudly got 'transferred'.\n\nNobody knows where to. Don't repeat that.",
+      "Choices": [
+        {
+          "Text": "Your secret's safe.",
+          "Next": "end"
+        },
+        {
+          "Text": "Here, buy yourself a proper meal.",
+          "Next": "thanks",
+          "Action": "pay 20"
+        }
+      ]
+    },
+    {
+      "Id": "thanks",
+      "Text": "...you serious? Thank you. Really.\n\nIf you're ever down by the docks, ask for {npc}. I'll owe you one.",
+      "Choices": []
+    },
+    {
+      "Id": "cold",
+      "Text": "Wow. Nice. Go on then, enjoy your day.",
+      "Choices": []
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+DialoguePanel {
+	position: absolute;
+	left: 0; right: 0; bottom: 48px;
+	justify-content: center;
+	pointer-events: none;
+	font-family: Poppins;
+	color: white;
+}
+
+.dlg-box {
+	width: 920px;
+	flex-direction: column;
+	pointer-events: all;
+	background: linear-gradient(to bottom, rgba(18, 22, 32, 0.95), rgba(8, 10, 16, 0.97));
+	border: 1px solid rgba(120, 200, 255, 0.28);
+	border-radius: 10px;
+	box-shadow: 0 16px 60px rgba(0, 0, 0, 0.8);
+	overflow: hidden;
+}
+
+.dlg-head {
+	flex-direction: row;
+	align-items: center;
+	padding: 12px 18px 10px 22px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+	background-color: rgba(120, 200, 255, 0.05);
+
+	.dlg-name { font-size: 20px; font-weight: 800; color: #9fd3ff; margin-right: 12px; }
+	.dlg-role { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: rgba(255, 255, 255, 0.45); }
+	.dlg-grow { flex-grow: 1; }
+	.dlg-leave {
+		flex-direction: row;
+		align-items: center;
+		gap: 6px;
+		font-size: 11px; font-weight: 700; letter-spacing: 2px;
+		color: rgba(255, 255, 255, 0.5);
+		padding: 4px 8px;
+		border-radius: 5px;
+		cursor: pointer;
+		&:hover { color: white; background-color: rgba(255, 255, 255, 0.08); }
+	}
+}
+
+.dlg-key {
+	width: 22px;
+	height: 22px;
+	flex-shrink: 0;
+	background-size: contain;
+	background-repeat: no-repeat;
+	background-position: center;
+}
+
+.dlg-text {
+	min-height: 96px;
+	padding: 16px 24px 14px 24px;
+	font-size: 19px;
+	line-height: 28px;
+	color: rgba(255, 255, 255, 0.92);
+	cursor: pointer;
+	position: relative;
+
+	.dlg-more {
+		position: absolute;
+		right: 20px; bottom: 8px;
+		font-size: 13px;
+		color: #9fd3ff;
+		opacity: 0.8;
+	}
+}
+
+.dlg-choices {
+	flex-direction: column;
+	padding: 4px 14px 14px 14px;
+	gap: 4px;
+	border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.dlg-choice {
+	flex-direction: row;
+	align-items: center;
+	gap: 12px;
+	padding: 8px 12px;
+	border-radius: 6px;
+	font-size: 17px;
+	color: rgba(255, 255, 255, 0.85);
+	cursor: pointer;
+
+	.dlg-choice-text { flex-grow: 1; }
+	.dlg-why { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #ff8a7a; }
+
+	&:hover { background-color: rgba(120, 200, 255, 0.12); color: white; }
+
+	&.blocked {
+		color: rgba(255, 255, 255, 0.35);
+		.dlg-key { opacity: 0.35; }
+		&:hover { background-color: rgba(255, 255, 255, 0.03); color: rgba(255, 255, 255, 0.35); }
+	}
+}

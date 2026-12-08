@@ -82,7 +82,7 @@
 				</div>
 			}
 
-			@if ( OnFoot )
+			@if ( OnFoot && Character?.InConversation != true )
 			{
 				<div class="hotbar panel">
 					@for ( int i = 0; i < PlayerInventory.HotbarSize; i++ )
@@ -166,9 +166,19 @@
 			</div>
 		}
 
-		@if ( OnFoot && Character is not null && !Inv.IsOpen )
+		@if ( OnFoot && Character is not null )
+		{
+			<SpeechBubbles />
+		}
+
+		@if ( OnFoot && Character is not null && !Inv.IsOpen && !Character.InConversation )
 		{
 			<ControlHints Hints=@FootHints />
+		}
+
+		@if ( Character?.Talk is DialogueSession talk )
+		{
+			<DialoguePanel Session=@talk />
 		}
 
 		@if ( OnFoot && FightingCaptain is NpcCharacter cap )
@@ -968,6 +978,7 @@
 		hash = HashCode.Combine( hash, Character?.OpenQuestBoard, Quests?.Version, Quests?.Remaining, QuestMarker, NavMarker, HomeMarker, _targetHash );
 		hash = HashCode.Combine( hash, QuestLogOpen, SelectedKey, Quests?.TrackedKey, Character?.OpenShipyard, SelectedShip, ShipyardTrader.OwnedShip( PlayerPilot.Local ) );
 		hash = HashCode.Combine( hash, Character?.OpenBlackjack, Character?.OpenComputer, Character?.MapOpen, Character?.OpenDealer, DealerCategory, DealerItem );
+		hash = HashCode.Combine( hash, Character?.Talk );
 		if ( DraggedItem is not null || (Inv?.IsOpen == true && Hovered is not null) ) hash = HashCode.Combine( hash, Mouse.Position );
 		return hash;
 	}
