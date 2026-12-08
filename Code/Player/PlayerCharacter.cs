@@ -341,10 +341,17 @@ public class PlayerCharacter : CharacterBase
 	/// <summary>At the helm you're hidden and seated: shots pass you by.</summary>
 	public override bool CanBeShot => IsOnFoot && Health > 0f;
 
-	protected override void OnDamaged( float amount, GameObject attacker )
+	protected override void OnDamaged( float amount, GameObject attacker, ItemDefinition weapon )
 	{
 		if ( InConversation ) EndConversation();   // a hit breaks off any conversation
-		Scene.Camera?.AddShake( amplitude: 4f, frequency: 30f, duration: 0.15f );
+
+		// Screen shake: the weapon's own HitShake (split over a shotgun's pellets), else a guess from the damage.
+		float trauma = weapon is not null
+			? weapon.HitShake / Math.Max( 1, weapon.Pellets )
+			: Math.Clamp( 0.15f + amount * 0.015f, 0f, 0.8f );
+		CameraShake.AddTrauma( trauma );
+		// ...and a shove away from whoever did it.
+		if ( attacker.IsValid() ) CameraShake.Kick( WorldPosition - attacker.WorldPosition, trauma );
 	}
 
 	protected override void OnKilled( GameObject attacker ) => Player?.OnCharacterKilled();
@@ -791,7 +798,7 @@ public class PlayerCharacter : CharacterBase
 
 	protected override void OnDryFire( ItemDefinition gun )
 	{
-		Scene.Camera?.AddShake( amplitude: 0.6f, frequency: 40f, duration: 0.05f );
+		CameraShake.AddTrauma( 0.12f );
 		if ( _sinceDryToast > 1.5f ) { _sinceDryToast = 0f; Toast.Warn( $"*click* - no {gun.AmmoItem?.DisplayName ?? "ammo"}" ); }
 	}
 
@@ -806,7 +813,12 @@ public class PlayerCharacter : CharacterBase
 		if ( HeldWeapon is ItemDefinition gun && inv?.IsOpen != true && AimPoint() is Vector3 gunAim )
 		{
 			bool trigger = ScriptedUse || (gun.Automatic ? Input.Down( "Attack1" ) : Input.Pressed( "Attack1" ));
-			if ( trigger ) FireHandWeapon( gunAim );
+			if ( trigger && FireHandWeapon( gunAim ) == ShotResult.Fired && gun.FireShake > 0f )
+			{
+				// Our own shot: a jolt, and recoil that knocks the view back from where we aimed.
+				CameraShake.AddTrauma( gun.FireShake );
+				CameraShake.Kick( WorldPosition - gunAim, gun.FireShake );
+			}
 		}
 		// Magazine guns (the shotgun): R loads them a round at a time (R also rotates in build mode, so not there).
 		if ( HeldWeapon is ItemDefinition mag && mag.HasMagazine && inv?.IsOpen != true && !Typing && Build?.IsActive != true

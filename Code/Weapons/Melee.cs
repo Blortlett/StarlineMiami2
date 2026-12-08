@@ -54,7 +54,7 @@ public static class Melee
 			}
 		}
 
-		foreach ( var (victim, _) in hits ) victim.ApplyDamage( attacker.HandWeaponDamage( weapon ), attacker.GameObject );
+		foreach ( var (victim, _) in hits ) victim.ApplyDamage( attacker.HandWeaponDamage( weapon ), attacker.GameObject, weapon.ResourcePath );
 		return hits;
 	}
 

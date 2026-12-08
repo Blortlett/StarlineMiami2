@@ -333,9 +333,10 @@ public abstract class CharacterBase : Component
 
 	/// <summary>Damage from anywhere; applied by the host, so a modified client can't shrug it off.
 	/// <paramref name="attacker"/> is the shooter's ship or character (null if unknown). Whether it lands is up to
-	/// <see cref="CanBeDamaged"/>. The character's owner then hears about it through <see cref="DamageLanded"/>.</summary>
+	/// <see cref="CanBeDamaged"/>. The character's owner then hears about it through <see cref="DamageLanded"/>.
+	/// <paramref name="weapon"/>: resource path of the hand weapon that did it, if one did (for the victim's screen shake).</summary>
 	[Rpc.Host]
-	public void ApplyDamage( float amount, GameObject attacker = null )
+	public void ApplyDamage( float amount, GameObject attacker = null, string weapon = null )
 	{
 		if ( amount <= 0f || Health <= 0f || !CanBeDamaged( attacker ) ) return;
 		if ( !DamageCheck.Allow( attacker, GameObject, amount ) ) return;
@@ -349,14 +350,14 @@ public abstract class CharacterBase : Component
 			OnHostKilled( attacker );
 			NpcCharacter.HeardDeath( this );   // scientists nearby run
 		}
-		DamageLanded( amount, attacker, Health <= 0f );
+		DamageLanded( amount, attacker, Health <= 0f, weapon );
 	}
 
 	/// <summary>Owner: the host applied damage (and maybe killed us). Camera shake, NPC reactions, player death.</summary>
 	[Rpc.Owner]
-	void DamageLanded( float amount, GameObject attacker, bool killed )
+	void DamageLanded( float amount, GameObject attacker, bool killed, string weapon )
 	{
-		OnDamaged( amount, attacker );
+		OnDamaged( amount, attacker, string.IsNullOrEmpty( weapon ) ? null : ResourceLibrary.Get<ItemDefinition>( weapon ) );
 		if ( killed ) OnKilled( attacker );
 	}
 
@@ -382,8 +383,8 @@ public abstract class CharacterBase : Component
 	/// <summary>Armor worn over the outfit (players only), head first. Every machine reads it to dress its copy of the body.</summary>
 	public virtual IEnumerable<ItemDefinition> WornArmor => Enumerable.Empty<ItemDefinition>();
 
-	/// <summary>Damage landed (owner side).</summary>
-	protected virtual void OnDamaged( float amount, GameObject attacker ) { }
+	/// <summary>Damage landed (owner side). <paramref name="weapon"/>: the hand weapon that did it, if one did.</summary>
+	protected virtual void OnDamaged( float amount, GameObject attacker, ItemDefinition weapon ) { }
 
 	/// <summary>Health hit zero (owner side).</summary>
 	protected virtual void OnKilled( GameObject attacker ) { }
@@ -608,7 +609,16 @@ public abstract class CharacterBase : Component
 			landed = true;
 			MeleeHitEffects( ship, ship is not null, ship is null ? at : ship.WorldTransform.PointToLocal( at ) );
 		}
-		if ( landed ) PlayWeaponSound( weapon.HitSound );
+		if ( landed )
+		{
+			PlayWeaponSound( weapon.HitSound );
+			// Our own swing connecting: one thud however many it hit, and the view lurches into the blow.
+			if ( this is PlayerCharacter )
+			{
+				CameraShake.AddTrauma( weapon.ImpactShake );
+				CameraShake.Kick( _swingAim - WorldPosition, weapon.ImpactShake );
+			}
+		}
 	}
 
 	/// <summary>A swing's animation on every machine (the Swing hold type's attack).</summary>
@@ -626,7 +636,6 @@ public abstract class CharacterBase : Component
 		if ( inShip && !ship.IsValid() ) return;
 		if ( inShip ) at = ship.WorldTransform.PointToWorld( at );
 		Effects.Impact( Scene, at, new Color( 1f, 0.3f, 0.25f ), 18f );
-		if ( !IsProxy && this is PlayerCharacter ) Scene.Camera?.AddShake( amplitude: 1.2f, frequency: 30f, duration: 0.08f );
 	}
 
 	public enum ShotImpact { None, Wall, Flesh }

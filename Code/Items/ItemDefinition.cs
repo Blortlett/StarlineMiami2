@@ -67,6 +67,12 @@ public class ItemDefinition : GameResource
 	[Property, Group( "Hand Weapon" )] public Color TracerColor { get; set; } = new Color( 1f, 0.85f, 0.45f );
 	/// <summary>Hand weapons: shots per trigger pull (a shotgun's pellets), each with its own spread and full <see cref="Damage"/>.</summary>
 	[Property, Group( "Hand Weapon" )] public int Pellets { get; set; } = 1;
+	/// <summary>Weapons: screen shake (trauma, 0..1) on the victim's camera when it hits a player: ~0.1 a nudge, 1 a full
+	/// shake. Per trigger pull: a shotgun's pellets share it, so a full blast is this much and a graze less.</summary>
+	[Property, Group( "Hand Weapon" ), Range( 0, 1 )] public float HitShake { get; set; } = 0.35f;
+	/// <summary>Weapons: screen shake (trauma, 0..1) on the shooter's own camera per trigger pull, plus a recoil push
+	/// back from the aim. 0 = none (melee: the landed hit has its own thud).</summary>
+	[Property, Group( "Hand Weapon" ), Range( 0, 1 )] public float FireShake { get; set; }
 	/// <summary>Hand weapons: rounds the gun holds (a shotgun's tube). 0 = no magazine: each shot comes straight out of the bag.
 	/// With a magazine, rounds are loaded from the bag one at a time (<see cref="ReloadTime"/> each, R or firing empty).</summary>
 	[Property, Group( "Hand Weapon" )] public int MagazineSize { get; set; }
@@ -90,6 +96,8 @@ public class ItemDefinition : GameResource
 	/// <summary>Melee: a swing connecting with someone.</summary>
 	[Property, Group( "Sounds" )] public SoundEvent HitSound { get; set; }
 
+	/// <summary>Melee: screen shake (trauma, 0..1) on the swinger's own camera when the swing lands on someone.</summary>
+	[Property, Group( "Melee" ), Range( 0, 1 )] public float ImpactShake { get; set; } = 0.35f;
 	/// <summary>Melee: width of the swing in front of you, in degrees (everyone inside it and within Range is hit).</summary>
 	[Property, Group( "Melee" )] public float SwingArc { get; set; } = 100f;
 	/// <summary>Melee: seconds from the click to the hit, so it lands when the swing animation connects.</summary>

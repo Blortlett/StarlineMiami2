@@ -553,7 +553,7 @@ public partial class Ship : Component
 	void HitFeedback( float amount )
 	{
 		if ( PlayerPilot.Local?.CurrentShip == this && Scene.Camera.IsValid() )
-			Scene.Camera.AddShake( amplitude: MathF.Min( 16f, 2.6f + amount * 0.4f ), frequency: 30f, duration: 0.15f );
+			CameraShake.AddTrauma( MathF.Min( 0.8f, amount * 0.035f ) );   // proportional, so a mining laser's per-frame trickle stays a rumble
 	}
 
 	/// <summary>Host: the hull hit zero.</summary>

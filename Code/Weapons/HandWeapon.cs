@@ -48,7 +48,7 @@ public static class HandWeapon
 			? Inside( shooter, gun, dirWorld, spread )
 			: Outside( shooter, gun, dirWorld, spread );
 
-		if ( shot.Victim.IsValid() ) shot.Victim.ApplyDamage( shooter.HandWeaponDamage( gun ), shooter.GameObject );
+		if ( shot.Victim.IsValid() ) shot.Victim.ApplyDamage( shooter.HandWeaponDamage( gun ), shooter.GameObject, gun.ResourcePath );
 
 		return shot;
 	}

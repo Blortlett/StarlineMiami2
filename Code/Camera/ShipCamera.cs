@@ -40,6 +40,20 @@ public class ShipCamera : Component
 	/// <summary>How quickly the camera blends between flying and on-foot framing.</summary>
 	[Property, Group( "Feel" )] public float ModeBlendSpeed { get; set; } = 4f;
 
+	// See CameraShake. Distances are fractions of the camera height, so a shake looks the same at any zoom.
+	/// <summary>How far a full shake (trauma 1) moves the view, as a fraction of the camera height.</summary>
+	[Property, Group( "Shake" )] public float ShakeOffset { get; set; } = 0.022f;
+	/// <summary>How far a full shake twists the view, in degrees.</summary>
+	[Property, Group( "Shake" )] public float ShakeRoll { get; set; } = 3f;
+	/// <summary>How fast the shake wobbles.</summary>
+	[Property, Group( "Shake" )] public float ShakeSpeed { get; set; } = 38f;
+	/// <summary>Trauma drained per second (1.2 = a full shake is gone in under a second).</summary>
+	[Property, Group( "Shake" )] public float ShakeDecay { get; set; } = 1.2f;
+	/// <summary>How far one unit of hit kick pushes the view away from the shooter, as a fraction of the camera height.</summary>
+	[Property, Group( "Shake" )] public float KickDistance { get; set; } = 0.012f;
+	/// <summary>How quickly the kick eases back, in seconds.</summary>
+	[Property, Group( "Shake" )] public float KickReturn { get; set; } = 0.08f;
+
 	float _flyZoom = 1f, _footZoom = 1f;
 	float _sizeScale = 1f;
 	float _height;
@@ -83,6 +97,7 @@ public class ShipCamera : Component
 			_debugHeight = MathF.Max( DebugMinHeight, _height );
 			if ( cam.IsValid() ) _savedZFar = cam.ZFar;
 			DebugActive = true;
+			CameraShake.Reset();
 			Toast.Show( "Debug camera: WASD pan, wheel zoom, numpad 0 to return" );
 		}
 		else
@@ -187,7 +202,11 @@ public class ShipCamera : Component
 		if ( talkingTo.IsValid() ) wantedOffset = (talkingTo.WorldPosition - character.WorldPosition).WithZ( 0 ) * 0.5f + rot.Up.WithZ( 0 ) * -(_height * 0.05f);
 		_offset = Vector3.Lerp( _offset, wantedOffset, 1f - MathF.Exp( -LookSmoothing * dt ) );
 
-		WorldPosition = smoothedFocus.WithZ( smoothedFocus.z + _height ) + _offset;
-		WorldRotation = rot;
+		CameraShake.Update( dt, ShakeDecay, KickReturn );
+		var shake = CameraShake.Offset( _height * ShakeOffset, _height * KickDistance, ShakeSpeed );
+		var shakeRot = Rotation.From( 90f, _yaw + CameraShake.Roll( ShakeRoll, ShakeSpeed * 0.6f ), 0f );
+
+		WorldPosition = smoothedFocus.WithZ( smoothedFocus.z + _height ) + _offset + shake;
+		WorldRotation = shakeRot;
 	}
 }

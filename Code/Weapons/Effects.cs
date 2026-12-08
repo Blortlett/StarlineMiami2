@@ -75,7 +75,7 @@ public static class Effects
 		if ( d > range ) return;
 
 		float k = 1f - d / range;
-		cam.AddShake( amplitude: amplitude * k, frequency: 30f, duration: 0.35f );
+		CameraShake.AddTrauma( amplitude * k * 0.1f );   // amplitude ~10 = a full shake
 	}
 
 	/// <summary>A thin streak from <paramref name="from"/> to <paramref name="to"/> (world space) that fades in a

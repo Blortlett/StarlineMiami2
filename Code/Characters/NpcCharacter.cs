@@ -159,7 +159,7 @@ public partial class NpcCharacter : CharacterBase
 		return base.CanBeDamaged( attacker );
 	}
 
-	protected override void OnDamaged( float amount, GameObject attacker )
+	protected override void OnDamaged( float amount, GameObject attacker, ItemDefinition weapon )
 	{
 		EndTalk();   // nobody chats on through a beating
 		if ( IsHostile ) GangHurt( attacker );
