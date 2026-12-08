@@ -1,0 +1,34 @@
+@using System
+@using Sandbox.UI
+@namespace SpaceBox
+@inherits PanelComponent
+
+@* A yellow ring on the floor round a black market dealer (BlackMarketDealer makes one, client-only), so the dealers stand
+   out from the rest of their gang. Lies flat facing the top-down camera and follows the dealer; gone once it's dead. *@
+
+<root>
+	<div class="dealer-ring @(_shown ? "on" : "")">
+		<div class="glow"></div>
+		<div class="ring"></div>
+	</div>
+</root>
+
+@code
+{
+	public BlackMarketDealer Dealer { get; set; }
+
+	bool _shown;
+
+	protected override void OnUpdate()
+	{
+		var npc = Dealer.IsValid() ? Dealer.GetComponent<NpcCharacter>() : null;
+		if ( !Dealer.IsValid() ) { GameObject.Destroy(); return; }
+		_shown = npc.IsValid() && npc.Health > 0f && Dealer.Active;
+		if ( !_shown ) return;
+		var up = npc.Ship.IsValid() ? npc.Ship.WorldRotation : Rotation.Identity;
+		WorldPosition = npc.WorldPosition + up.Up * 1.5f;      // just off the floor
+		WorldRotation = up * Rotation.FromYaw( 180f ) * new Rotation( 0, -0.70710677f, 0, 0.70710677f );   // flat, facing up
+	}
+
+	protected override int BuildHash() => HashCode.Combine( _shown );
+}

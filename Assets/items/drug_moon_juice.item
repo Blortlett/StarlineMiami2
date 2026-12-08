@@ -1,0 +1,1 @@
+{"DisplayName": "Moon Juice", "Description": "A whole galaxy in a syringe. The good stuff, and priced like it. One gram.", "Kind": "Drug", "MaxStack": 28, "ShortName": "MJ", "IconColor": "0.3,0.5,1,1", "Icon": "ui/drugs/moon_juice.png", "Tier": 3, "SellPrice": 0, "BuyPrice": 60, "StackBuyPrice": 900}

@@ -34,6 +34,9 @@ public class PlayerCharacter : CharacterBase
 
 	/// <summary>The interactable the HUD should prompt for (nearest usable one in range).</summary>
 	public Interactable Focus { get; private set; }
+	/// <summary>How far through holding E on a hold-to-use <see cref="Focus"/> (0..1, see <see cref="Interactable.HoldTime"/>).</summary>
+	public float HoldProgress { get; private set; }
+	Interactable _holding;
 
 	/// <summary>Trader whose window is open.</summary>
 	public Trader OpenTrader { get; set; }
@@ -502,10 +505,27 @@ public class PlayerCharacter : CharacterBase
 		if ( inv?.IsOpen != true && !MenuOpen ) Aim();
 		FindFocus();
 
-		if ( Focus.IsValid() && !Typing && InputActions.Pressed( "Use", "e" ) )
+		if ( Focus.IsValid() && Focus.HoldTime > 0f )
 		{
-			if ( Focus.CanInteract( this ) ) Focus.Interact( this );
-			else if ( Focus.Refusal( this ) is string why ) Toast.Warn( why );
+			// Hold-to-use: fills while E is held on the same thing; letting go or looking away starts over.
+			if ( Focus != _holding ) HoldProgress = 0f;
+			_holding = Focus;
+			if ( !Typing && Focus.CanInteract( this ) && InputActions.Down( "Use", "e" ) )
+			{
+				HoldProgress += dt / Focus.HoldTime;
+				if ( HoldProgress >= 1f ) { HoldProgress = 0f; Focus.Interact( this ); }
+			}
+			else HoldProgress = 0f;
+		}
+		else
+		{
+			_holding = null;
+			HoldProgress = 0f;
+			if ( Focus.IsValid() && !Typing && InputActions.Pressed( "Use", "e" ) )
+			{
+				if ( Focus.CanInteract( this ) ) Focus.Interact( this );
+				else if ( Focus.Refusal( this ) is string why ) Toast.Warn( why );
+			}
 		}
 
 		// Bench / trader windows close when you walk away (or go outside, or take the helm).

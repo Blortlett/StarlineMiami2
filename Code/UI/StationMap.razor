@@ -48,6 +48,10 @@
 						{
 							<div class="icon"><i>home</i></div>
 						}
+						else if ( m.Kind == "dealer" )
+						{
+							<div class="icon"><label class="dollar">$</label></div>
+						}
 						else if ( m.Kind == "dest" )
 						{
 							<div class="icon"><i>place</i></div>
@@ -115,6 +119,7 @@
 					<div class="lg"><div class="sw sw-you"></div><label>You</label></div>
 					<div class="lg"><i class="lg-icon home">home</i><label>Your home</label></div>
 					<div class="lg"><i class="lg-icon dest">place</i><label>Waypoint</label></div>
+					<div class="lg"><label class="lg-icon dealer">$</label><label>Black market</label></div>
 					<div class="lg"><div class="sw sw-quest"></div><label>Tracked quest</label></div>
 					<div class="lg"><div class="sw sw-other"></div><label>Other player</label></div>
 				</div>
@@ -395,6 +400,15 @@
 		{
 			var s = ToScreen( home.Center2 );
 			if ( OnView( s ) ) _marks.Add( new Mark( s, "home", "HOME", 0 ) );
+		}
+
+		// Black market dealers (yellow $).
+		foreach ( var d in BlackMarketDealer.Marked( Me ) )
+		{
+			if ( d.Ship != si.Ship ) continue;
+			var p = si.WorldTransform.PointToLocal( d.WorldPosition );
+			var s = ToScreen( new Vector2( p.x, p.y ) );
+			if ( OnView( s ) ) _marks.Add( new Mark( s, "dealer", "BLACK MARKET", 0 ) );
 		}
 
 		// Other players aboard.

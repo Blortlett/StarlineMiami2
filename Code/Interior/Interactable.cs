@@ -34,6 +34,10 @@ public abstract class Interactable : Component
 
 	public abstract void Interact( PlayerCharacter character );
 
+	/// <summary>Seconds the Use key must be held to use this (0 = a tap). The prompt then has no "[E]" in front: it says
+	/// how itself, and <see cref="PlayerCharacter.HoldProgress"/> runs 0..1 while E is held.</summary>
+	public virtual float HoldTime => 0f;
+
 	/// <summary>Staff (trader, dealer...): dress the citizen body on this object from <paramref name="wardrobePath"/>.
 	/// Static station NPCs exist on every machine, so each dresses its own copy, seeded by the station and its name so
 	/// everyone sees the same person.</summary>

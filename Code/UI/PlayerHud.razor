@@ -467,7 +467,7 @@
 								<div class="qb-card @(DealerItem == ii ? "selected" : "")" onclick=@(() => DealerItem = ii)>
 									<div class="qb-card-top">
 										<div class="qb-card-title">@ii.DisplayName</div>
-										<div class="qb-card-pay">@ii.BuyPrice.ToString( "N0" ) CR</div>
+										<div class="qb-card-pay">@(ii.StackBuyPrice > 0 ? $"{ii.BuyPrice:N0} CR / {(ii.IsDrug ? "g" : "ea")}" : $"{ii.BuyPrice:N0} CR")</div>
 									</div>
 								</div>
 							}
@@ -497,22 +497,58 @@
 										<div class="sy-stat"><div class="sy-k">PROTECTION</div><div class="sy-v">@di.Protection.CeilToInt()%</div></div>
 									</div>
 								}
-								<div class="qb-d-obj dim">@(di.IsArmor ? "No questions asked. Worn ones come off when you die." : "No questions asked. Ammo not included.")</div>
-								<div class="qb-spacer"></div>
-								<div class="qb-foot">
-									<div class="qb-pay">
-										<div class="qb-d-label">PRICE</div>
-										<div class="qb-pay-amt">@di.BuyPrice.ToString( "N0" ) CR</div>
+								@if ( di.IsDrug )
+								{
+									<div class="qb-d-label">SPECS</div>
+									<div class="sy-stats">
+										<div class="sy-stat"><div class="sy-k">GRADE</div><div class="sy-v">@(di.Tier switch { 3 => "TOP SHELF", 2 => "SOLID", _ => "STREET" })</div></div>
+										<div class="sy-stat"><div class="sy-k">PER GRAM</div><div class="sy-v">@di.BuyPrice.ToString( "N0" ) CR</div></div>
+										<div class="sy-stat"><div class="sy-k">PER OUNCE</div><div class="sy-v">@di.StackBuyPrice.ToString( "N0" ) CR</div></div>
 									</div>
-									@if ( why is not null )
-									{
-										<div class="qb-btn disabled">@why.ToUpper()</div>
-									}
-									else
-									{
-										<div class="qb-btn accept" onclick=@(() => Inv.RequestBuyItem( dealer.GameObject, di.ResourcePath ))>BUY</div>
-									}
-								</div>
+								}
+								<div class="qb-d-obj dim">@(di.IsArmor ? "No questions asked. Worn ones come off when you die." : di.IsDrug ? $"No questions asked. Sold by the gram, or {di.MaxStack} g to the ounce." : "No questions asked. Ammo not included.")</div>
+								<div class="qb-spacer"></div>
+								@if ( di.StackBuyPrice > 0 )
+								{
+									@* Sold singly or by the stack (drugs: a gram or an ounce): a buy button for each. *@
+									var whyStack = dealer.WhyNot( Inv, di, true );
+									<div class="qb-foot bm-units">
+										@foreach ( var stack in new[] { false, true } )
+										{
+											bool st = stack;
+											var w = st ? whyStack : why;
+											<div class="bm-unit">
+												<div class="qb-d-label">@di.UnitName( st ).ToUpper()</div>
+												<div class="qb-pay-amt">@BlackMarketDealer.Price( di, st ).ToString( "N0" ) CR</div>
+												@if ( w is not null )
+												{
+													<div class="qb-btn disabled">@w.ToUpper()</div>
+												}
+												else
+												{
+													<div class="qb-btn accept" onclick=@(() => { if ( st ) Inv.RequestBuyItemStack( dealer.GameObject, di.ResourcePath ); else Inv.RequestBuyItem( dealer.GameObject, di.ResourcePath ); })>@($"BUY {di.UnitName( st ).ToUpper()}")</div>
+												}
+											</div>
+										}
+									</div>
+								}
+								else
+								{
+									<div class="qb-foot">
+										<div class="qb-pay">
+											<div class="qb-d-label">PRICE</div>
+											<div class="qb-pay-amt">@di.BuyPrice.ToString( "N0" ) CR</div>
+										</div>
+										@if ( why is not null )
+										{
+											<div class="qb-btn disabled">@why.ToUpper()</div>
+										}
+										else
+										{
+											<div class="qb-btn accept" onclick=@(() => Inv.RequestBuyItem( dealer.GameObject, di.ResourcePath ))>BUY</div>
+										}
+									</div>
+								}
 							}
 							else
 							{
@@ -584,6 +620,12 @@
 				<div class="hm-pin"><i>home</i></div>
 				@if ( !hm.Clamped ) { <div class="hm-tail"></div> }
 			</div>
+		}
+
+		@foreach ( var dm in DealerMarkers )
+		{
+			@* Black market dealers: a yellow $ badge up and to the left of the head (see BlackMarketDealer). *@
+			<div class="dealer-marker" style="left: @(dm.Pos.x - 26)px; top: @(dm.Pos.y - 26)px;"><div class="dm-badge">$</div></div>
 		}
 
 		@foreach ( var tm in TargetMarkers )
@@ -784,6 +826,9 @@
 	Marker? NavMarker;
 	Marker? HomeMarker;
 	readonly List<Marker> TargetMarkers = new();
+	readonly List<Marker> DealerMarkers = new();
+	/// <summary>Black market dealers show their $ badge within this (units, flat).</summary>
+	const float DealerMarkerRange = 2200f;
 	int _targetHash;
 	GameObject _homeBeacon;
 
@@ -835,9 +880,24 @@
 		NavMarker = null;
 		HomeMarker = null;
 		TargetMarkers.Clear();
+		DealerMarkers.Clear();
 		_targetHash = 0;
 		EnsureHomeBeacon();
 		if ( Character is not PlayerCharacter me || me.MapOpen ) return;
+
+		// No $ badges while a window (shop, quest board, computer...) is up: they'd draw over it.
+		foreach ( var dealer in me.MenuOpen ? Enumerable.Empty<BlackMarketDealer>() : BlackMarketDealer.Marked( me ) )
+		{
+			var head = dealer.WorldPosition + Vector3.Up * 80f;
+			if ( head.WithZ( 0 ).Distance( me.WorldPosition.WithZ( 0 ) ) > DealerMarkerRange ) continue;
+			// Shown wherever the head is on screen (no edge pointer, so not Place's wide margin).
+			if ( !Scene.Camera.IsValid() ) break;
+			var px = Scene.Camera.PointToScreenPixels( head );
+			if ( px.x < 0f || px.y < 0f || px.x > Screen.Size.x || px.y > Screen.Size.y ) continue;
+			var dm = new Marker( px * Panel.ScaleFromScreen, false, 0f, null, "dealer" );
+			DealerMarkers.Add( dm );
+			_targetHash = HashCode.Combine( _targetHash, dm.Pos );
+		}
 
 		if ( !QuestLogOpen && Quests?.Tracked?.Targets?.Invoke() is IEnumerable<Vector3> targets )
 			foreach ( var t in targets )

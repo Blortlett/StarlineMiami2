@@ -1,0 +1,1 @@
+{"DisplayName": "Space Rocks", "Description": "Glittering purple crystal, chipped off who-knows-what asteroid. Hums faintly. One gram.", "Kind": "Drug", "MaxStack": 28, "ShortName": "RCK", "IconColor": "0.45,0.3,0.9,1", "Icon": "ui/drugs/space_rocks.png", "Tier": 2, "SellPrice": 0, "BuyPrice": 40, "StackBuyPrice": 600}

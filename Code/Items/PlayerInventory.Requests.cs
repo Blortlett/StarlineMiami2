@@ -145,6 +145,33 @@ public partial class PlayerInventory
 		dealer.Sell( this, ResourceLibrary.Get<ItemDefinition>( itemPath ) );
 	}
 
+	/// <summary>Buy a whole stack (a drug's ounce) from a black market dealer you're standing at.</summary>
+	[Rpc.Host]
+	public void RequestBuyItemStack( GameObject dealerObject, string itemPath )
+	{
+		if ( !Net.CallerOwns( this ) ) return;
+		var dealer = dealerObject?.GetComponent<BlackMarketDealer>();
+		if ( !Near( Body, dealer ) ) return;
+		dealer.Sell( this, ResourceLibrary.Get<ItemDefinition>( itemPath ), stack: true );
+	}
+
+	/// <summary>Use a security bypass on outside doorway <paramref name="door"/> of the house <paramref name="houseObject"/>
+	/// you're standing at (<see cref="DoorBypass"/>): unlocks it for everyone and uses one bypass up.</summary>
+	[Rpc.Host]
+	public void RequestBypassDoor( GameObject houseObject, int door )
+	{
+		if ( !Net.CallerOwns( this ) ) return;
+		var house = houseObject?.GetComponent<StationHouse>();
+		var locks = HouseLocks.Of( Scene );
+		var body = Body;
+		if ( !house.IsValid() || locks is null || !body.IsValid() || body.IsEva || body.Ship != house.Ship || !house.IsOutsideDoor( door ) ) return;
+		if ( !locks.IsDoorLocked( house, door ) || locks.AllowsThrough( house, door, body ) ) return;
+		if ( (house.DoorPoint( door ) - new Vector2( body.LocalPosition.x, body.LocalPosition.y )).Length > 220f ) { Notify( "Walk up to the door", true ); return; }
+		if ( !Remove( Items.SecurityBypass, 1 ) ) { Notify( "You need a security bypass", true ); return; }
+		locks.SetDoorLock( house, door, false );
+		Notify( "Door unlocked" );
+	}
+
 	/// <summary>Craft at a bench (Smeltery / Crafting Station) you're standing at.</summary>
 	[Rpc.Host]
 	public void RequestCraft( GameObject benchObject, string recipePath )

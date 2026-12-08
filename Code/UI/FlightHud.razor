@@ -81,7 +81,8 @@
 	bool OnFoot => Pilot?.IsOnFoot ?? false;
 
 	/// <summary>Context prompt: what E does on foot.</summary>
-	string Prompt => OnFoot && PlayerCharacter.Local is PlayerCharacter c && c.IsValid() && c.Focus is Interactable f && f.IsValid() ? $"[E]  {f.GetPrompt( c )}" : null;
+	string Prompt => OnFoot && PlayerCharacter.Local is PlayerCharacter c && c.IsValid() && c.Focus is Interactable f && f.IsValid()
+		? (f.HoldTime > 0f ? f.GetPrompt( c ) : $"[E]  {f.GetPrompt( c )}") : null;
 
 	/// <summary>The helm's key reminders (right side, see ControlHints). Flight is always strafe mode for now
 	/// (C is disabled), and the map is the ship computer's starmap, so neither has a key here.</summary>

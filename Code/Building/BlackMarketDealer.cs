@@ -34,8 +34,8 @@ public static class BlackMarket
 		} ),
 		Drugs => new Stock( Drugs, "Drug Dealer", new()
 		{
-			new Category( "DRUGS", new() ),
-			new Category( "TOOLS", new() ),
+			new Category( "DRUGS", new() { Items.AlienCloves, Items.SpaceRocks, Items.MoonJuice } ),
+			new Category( "TOOLS", new() { Items.SecurityBypass } ),
 		} ),
 		_ => null,
 	};
@@ -69,6 +69,32 @@ public class BlackMarketDealer : Interactable
 
 	public override bool CanInteract( PlayerCharacter character ) => Active && Open;
 
+	/// <summary>Alive dealers on <paramref name="me"/>'s station, for the HUD's $ badge and the station map.</summary>
+	public static IEnumerable<BlackMarketDealer> Marked( PlayerCharacter me ) =>
+		All.OfType<BlackMarketDealer>().Where( d => d.IsValid() && d.Npc.IsValid() && d.Npc.Health > 0f && me.IsValid() && d.Ship == me.Ship );
+
+	GameObject _ring;
+
+	/// <summary>The yellow ring round the dealer's feet: a local, flat WorldPanel that follows it (<see cref="DealerRing"/>).</summary>
+	protected override void OnStart()
+	{
+		_ring = new GameObject( true, "Dealer Ring" ) { NetworkMode = NetworkMode.Never, Flags = GameObjectFlags.NotSaved };
+		_ring.WorldScale = 4f;
+		var wp = _ring.AddComponent<Sandbox.WorldPanel>();
+		wp.PanelSize = new Vector2( 420, 420 );
+		wp.LookAtCamera = false;
+		wp.HorizontalAlign = Sandbox.WorldPanel.HAlignment.Center;
+		wp.VerticalAlign = Sandbox.WorldPanel.VAlignment.Center;
+		wp.InteractionRange = 0;
+		_ring.AddComponent<DealerRing>().Dealer = this;
+	}
+
+	protected override void OnDestroy()
+	{
+		_ring?.Destroy();
+		_ring = null;
+	}
+
 	public override string Refusal( PlayerCharacter character ) => Npc.IsValid() && Npc.Health > 0f && Npc.NetCrewFighting ? "Not now" : null;
 
 	public override string GetPrompt( PlayerCharacter character ) => character?.OpenDealer == this ? "Close" : "Black Market";
@@ -81,24 +107,32 @@ public class BlackMarketDealer : Interactable
 		character.OpenDealer = open ? this : null;
 	}
 
-	/// <summary>Why <paramref name="inv"/> can't buy <paramref name="item"/> here right now, or null if they can. The host
-	/// checks the same when the request arrives.</summary>
-	public string WhyNot( PlayerInventory inv, ItemDefinition item )
+	/// <summary>What one (or, with <paramref name="stack"/>, a whole stack: a drug's ounce) costs here.</summary>
+	public static int Price( ItemDefinition item, bool stack ) => item is null ? 0 : stack ? item.StackBuyPrice : item.BuyPrice;
+
+	/// <summary>How many a purchase hands over: 1, or a full stack.</summary>
+	public static int Amount( ItemDefinition item, bool stack ) => stack ? Math.Max( 1, item?.MaxStack ?? 1 ) : 1;
+
+	/// <summary>Why <paramref name="inv"/> can't buy <paramref name="item"/> (one, or a whole stack) here right now, or null
+	/// if they can. The host checks the same when the request arrives.</summary>
+	public string WhyNot( PlayerInventory inv, ItemDefinition item, bool stack = false )
 	{
-		if ( !inv.IsValid() || item is null || Stock?.Sells( item ) != true ) return "Unavailable";
+		if ( !inv.IsValid() || item is null || Stock?.Sells( item ) != true || Price( item, stack ) <= 0 ) return "Unavailable";
 		if ( !Open ) return "Not now";
-		if ( inv.Credits < item.BuyPrice ) return "Not enough credits";
-		if ( !inv.CanAdd( item, 1 ) ) return "Inventory full";
+		if ( inv.Credits < Price( item, stack ) ) return "Not enough credits";
+		if ( !inv.CanAdd( item, Amount( item, stack ) ) ) return "Inventory full";
 		return null;
 	}
 
-	/// <summary>Host side: sell one <paramref name="item"/> to <paramref name="inv"/>.</summary>
-	public bool Sell( PlayerInventory inv, ItemDefinition item )
+	/// <summary>Host side: sell one <paramref name="item"/> (or a whole stack) to <paramref name="inv"/>.</summary>
+	public bool Sell( PlayerInventory inv, ItemDefinition item, bool stack = false )
 	{
-		if ( WhyNot( inv, item ) is string why ) { inv?.Notify( why, true ); return false; }
-		if ( !inv.TryAdd( item, 1 ) ) return false;
-		inv.AddCredits( -item.BuyPrice );
-		inv.Notify( $"Bought {item.DisplayName} for {item.BuyPrice:N0} CR" );
+		if ( WhyNot( inv, item, stack ) is string why ) { inv?.Notify( why, true ); return false; }
+		int price = Price( item, stack );
+		if ( !inv.TryAdd( item, Amount( item, stack ) ) ) return false;
+		inv.AddCredits( -price );
+		inv.Notify( item.IsDrug || stack ? $"Bought {item.UnitName( stack )} {item.DisplayName} for {price:N0} CR" : $"Bought {item.DisplayName} for {price:N0} CR" );
+		if ( item == Items.SecurityBypass ) MailServer.Fire( inv.GetComponent<PlayerPilot>(), "bypass_bought" );
 		return true;
 	}
 }

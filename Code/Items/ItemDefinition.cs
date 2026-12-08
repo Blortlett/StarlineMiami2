@@ -16,6 +16,8 @@ public enum ItemKind
 	Cash,
 	/// <summary>Worn by the player in one fixed armor slot (head, torso or legs). See the Armor group.</summary>
 	Armor,
+	/// <summary>Contraband sold by the black market's drug dealer: one item is a gram, a full stack (28) an ounce.</summary>
+	Drug,
 }
 
 /// <summary>The three armor slots, in the order they show beside the character (head on top).</summary>
@@ -42,6 +44,8 @@ public class ItemDefinition : GameResource
 	/// <summary>Placeholder icon until we have art: a coloured tile with a short label.</summary>
 	[Property, Group( "Icon" )] public string ShortName { get; set; } = "?";
 	[Property, Group( "Icon" )] public Color IconColor { get; set; } = Color.Gray;
+	/// <summary>A picture for the slot (e.g. ui/drugs/moon_juice.png). Empty = the coloured tile (armor uses its clothing's icon).</summary>
+	[Property, Group( "Icon" ), ImageAssetPath] public string Icon { get; set; }
 
 	/// <summary>Ship modules: the <see cref="Weapon"/> component type to mount on the hardpoint (e.g. "PulseLaser").</summary>
 	[Property, Group( "Ship Module" )] public string WeaponType { get; set; }
@@ -102,7 +106,10 @@ public class ItemDefinition : GameResource
 	public bool IsArmor => Kind == ItemKind.Armor && ArmorSlot != ArmorSlot.None;
 
 	/// <summary>A picture for the slot: armor uses its first clothing piece's icon. Null = the placeholder tile.</summary>
-	public string IconImage => IsArmor ? ArmorClothing?.FirstOrDefault( c => c is not null )?.Icon.Path : null;
+	public string IconImage => IsArmor ? ArmorClothing?.FirstOrDefault( c => c is not null )?.Icon.Path
+		: string.IsNullOrEmpty( Icon ) ? null : Icon;
+
+	public bool IsDrug => Kind == ItemKind.Drug;
 
 	public bool IsHandWeapon => Kind == ItemKind.HandWeapon;
 	public bool IsMeleeWeapon => Kind == ItemKind.MeleeWeapon;
@@ -132,6 +139,13 @@ public class ItemDefinition : GameResource
 
 	/// <summary>Credits a black market dealer charges for one (<see cref="BlackMarket"/>). 0 = not for sale.</summary>
 	[Property, Group( "Trade" )] public int BuyPrice { get; set; }
+
+	/// <summary>Credits a black market dealer charges for a whole stack (<see cref="MaxStack"/>) at once - drugs' ounce
+	/// (28 g). 0 = only sold one at a time.</summary>
+	[Property, Group( "Trade" )] public int StackBuyPrice { get; set; }
+
+	/// <summary>What one of these is called at the counter: "1 g" for drugs, else "1".</summary>
+	public string UnitName( bool stack ) => IsDrug ? (stack ? "1 oz" : "1 g") : (stack ? $"{MaxStack}" : "1");
 
 	public override string ToString() => DisplayName;
 }
@@ -165,6 +179,13 @@ public static class Items
 	public static ItemDefinition Shells => Get( "items/shotgun_shells.item" );
 	public static ItemDefinition BaseballBat => Get( "items/baseball_bat.item" );
 	public static ItemDefinition Cash => Get( "items/cash.item" );
+
+	/// <summary>Drugs, by tier (1-3), as the drug dealer sells them.</summary>
+	public static ItemDefinition AlienCloves => Get( "items/drug_alien_cloves.item" );
+	public static ItemDefinition SpaceRocks => Get( "items/drug_space_rocks.item" );
+	public static ItemDefinition MoonJuice => Get( "items/drug_moon_juice.item" );
+	/// <summary>Opens a locked front door: hold E at it (<see cref="DoorBypass"/>). Used up.</summary>
+	public static ItemDefinition SecurityBypass => Get( "items/security_bypass.item" );
 
 	/// <summary>Player armor, by slot and tier (1-3), as the black market sells it.</summary>
 	public static ItemDefinition WarHelmet => Get( "items/armor_war_helmet.item" );

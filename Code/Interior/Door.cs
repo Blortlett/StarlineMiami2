@@ -27,8 +27,8 @@ public sealed class Door : Component
 	/// <summary>Between the house and the street or an alley: locks with the house. Doors between rooms never lock.</summary>
 	[Property] public bool Outer { get; set; }
 
-	internal StationHouse HouseRef;   // found by DoorSystem when it regrids
-	internal int DoorIndex = -1;      // which of HouseRef's doorways this is (StationHouse.Doors)
+	public StationHouse HouseRef { get; internal set; }   // found by DoorSystem when it regrids
+	public int DoorIndex { get; internal set; } = -1;      // which of HouseRef's doorways this is (StationHouse.Doors)
 
 	internal Vector3 Spot;          // world position of the doorway's middle (DoorSystem reads it when it regrids)
 	public bool Want { get; internal set; }       // someone is in range this tick
@@ -52,6 +52,7 @@ public sealed class Door : Component
 		Open = 0f;
 		Want = false;
 		Apply( Target );
+		if ( Outer ) GameObject.GetOrAddComponent<DoorBypass>();
 		Scene.GetSystem<DoorSystem>()?.Add( this );
 	}
 
@@ -133,7 +134,12 @@ public sealed class DoorSystem : GameObjectSystem
 
 	/// <summary>Is <paramref name="d"/> shut to <paramref name="c"/> (an outside door of a locked house it isn't let in, and
 	/// it's not already inside)?</summary>
-	bool ShutTo( Door d, CharacterBase c ) =>
+	bool ShutTo( Door d, CharacterBase c ) => ShutTo( d, c, _locks );
+
+	/// <summary>Is <paramref name="d"/> locked to <paramref name="c"/> right now (see <see cref="DoorBypass"/>)?</summary>
+	public bool IsShutTo( Door d, CharacterBase c ) => d.IsValid() && c.IsValid() && ShutTo( d, c, HouseLocks.Of( Scene ) );
+
+	static bool ShutTo( Door d, CharacterBase c, HouseLocks _locks ) =>
 		d.Outer && _locks is not null && d.HouseRef.IsValid() && _locks.IsDoorLocked( d.HouseRef, d.DoorIndex )
 		&& !_locks.AllowsThrough( d.HouseRef, d.DoorIndex, c ) && !HouseLocks.IsInside( d.HouseRef, c );
 
@@ -233,5 +239,43 @@ public sealed class DoorSystem : GameObjectSystem
 			for ( int y = cy - 1; y <= cy + 1; y++ )
 				if ( _grid.TryGetValue( (x, y), out var list ) ) _near.AddRange( list );
 		return _near;
+	}
+}
+
+/// <summary>
+/// Breaking in with a <see cref="Items.SecurityBypass"/>: on a locked outside <see cref="Door"/>, a player carrying one
+/// sees "Hold 'E' to unlock"; holding E for <see cref="Seconds"/> asks the host to unlock that doorway for good (as if
+/// its owner had, see <see cref="HouseLocks.SetDoorLock"/>) and uses the bypass up. Without a bypass the door offers
+/// nothing. Added locally by every outside door (doors are local, streamed visuals); the host checks the house's own
+/// doorway, so it works whether or not the host has that section loaded.
+/// </summary>
+public sealed class DoorBypass : Interactable
+{
+	/// <summary>How long E is held to get through a lock.</summary>
+	public static float Seconds = 2.5f;
+
+	public DoorBypass()
+	{
+		Prompt = "Hold 'E' to unlock";
+		Range = 100f;
+	}
+
+	Door Door => _door.IsValid() ? _door : _door = GetComponent<Door>();
+	Door _door;
+
+	public override float HoldTime => Seconds;
+
+	public override bool CanInteract( PlayerCharacter character ) =>
+		Active && Door is Door d && d.Outer && d.HouseRef.IsValid() && d.DoorIndex >= 0
+		&& character?.Player?.Inventory?.Has( Items.SecurityBypass, 1 ) == true
+		&& Scene.GetSystem<DoorSystem>()?.IsShutTo( d, character ) == true;
+
+	public override string GetPrompt( PlayerCharacter character ) =>
+		character?.HoldProgress > 0f ? $"Unlocking...  {(int)(character.HoldProgress * 100f)}%" : Prompt;
+
+	public override void Interact( PlayerCharacter character )
+	{
+		if ( Door is Door d && d.HouseRef.IsValid() )
+			character.Player?.Inventory?.RequestBypassDoor( d.HouseRef.GameObject, d.DoorIndex );
 	}
 }
