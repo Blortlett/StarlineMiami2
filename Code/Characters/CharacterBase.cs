@@ -195,19 +195,35 @@ public abstract class CharacterBase : Component
 	/// <summary>Dress the body if what it should wear changed (owner and proxies alike; cheap when nothing did).</summary>
 	protected void UpdateOutfit()
 	{
-		var key = $"{NetWardrobe}#{NetOutfitSeed}";
+		var armor = WornArmor.ToList();
+		var key = $"{NetWardrobe}#{NetOutfitSeed}#{string.Join( ",", armor.Select( a => a.ResourcePath ) )}";
 		if ( key == _wornKey ) return;
 		if ( Body?.GetComponent<SkinnedModelRenderer>( true ) is not SkinnedModelRenderer r ) return;
 		_wornKey = key;
 
 		if ( string.IsNullOrEmpty( NetWardrobe ) ) Outfits.Undress( r );
-		else if ( NetWardrobe == AvatarOutfit )
+		else if ( NetWardrobe == AvatarOutfit ) Outfits.Dress( r, Outfits.WithArmor( AvatarClothing(), armor ) );
+		else if ( Wardrobe.Get( NetWardrobe ) is Wardrobe w )
 		{
-			var owner = Network.Owner;
-			var outfit = owner is not null ? ClothingContainer.CreateFromConnection( owner ) : ClothingContainer.CreateFromLocalUser();
-			Outfits.Dress( r, outfit );
+			r.Tint = Color.White;
+			Outfits.Dress( r, Outfits.WithArmor( w.Build( NetOutfitSeed ), armor ) );
 		}
-		else Outfits.Dress( r, Wardrobe.Get( NetWardrobe ), NetOutfitSeed );
+		else Outfits.Undress( r );
+	}
+
+	/// <summary>The owning player's own s&box avatar (owned items only).</summary>
+	public ClothingContainer AvatarClothing()
+	{
+		var owner = Network.Owner;
+		return owner is not null ? ClothingContainer.CreateFromConnection( owner ) : ClothingContainer.CreateFromLocalUser();
+	}
+
+	/// <summary>What this character looks like now, armor included (the inventory's character preview).</summary>
+	public ClothingContainer CurrentOutfit()
+	{
+		if ( string.IsNullOrEmpty( NetWardrobe ) ) return new ClothingContainer();
+		var baseOutfit = NetWardrobe == AvatarOutfit ? AvatarClothing() : Wardrobe.Get( NetWardrobe )?.Build( NetOutfitSeed ) ?? new ClothingContainer();
+		return Outfits.WithArmor( baseOutfit, WornArmor );
 	}
 
 	string _netHeldPath;
@@ -319,6 +335,7 @@ public abstract class CharacterBase : Component
 	{
 		if ( amount <= 0f || Health <= 0f || !CanBeDamaged( attacker ) ) return;
 		if ( !DamageCheck.Allow( attacker, GameObject, amount ) ) return;
+		amount *= 1f - Math.Clamp( ArmorProtection, 0f, MaxArmorProtection ) / 100f;
 		Health = MathF.Max( 0f, Health - amount );
 		SinceDamaged = 0f;
 		Wanted.ReportDamage( GameObject, attacker, killed: Health <= 0f );   // killing a civilian or a cop is a crime
@@ -350,6 +367,15 @@ public abstract class CharacterBase : Component
 		var c = attacker.GetComponent<CharacterBase>();
 		return c.IsValid() && c != this && !c.IsEva && c.Ship == Ship;
 	}
+
+	/// <summary>Most of the damage worn armor can take away, in %.</summary>
+	public const float MaxArmorProtection = 90f;
+
+	/// <summary>Protection of the armor this character wears: the % cut from each hit (players only; host side).</summary>
+	public virtual float ArmorProtection => 0f;
+
+	/// <summary>Armor worn over the outfit (players only), head first. Every machine reads it to dress its copy of the body.</summary>
+	public virtual IEnumerable<ItemDefinition> WornArmor => Enumerable.Empty<ItemDefinition>();
 
 	/// <summary>Damage landed (owner side).</summary>
 	protected virtual void OnDamaged( float amount, GameObject attacker ) { }

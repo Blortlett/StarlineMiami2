@@ -2,10 +2,18 @@
 @namespace SpaceBox
 @inherits Panel
 
-@* Placeholder item icon: a coloured tile with the item's short name, and the stack count when above 1. *@
+@* Item icon: the item's picture when it has one (armor shows its clothing's icon), else a placeholder coloured tile with
+   the item's short name. The stack count shows when above 1. *@
 
-<root style="background-color: @(Item?.IconColor.WithAlpha( 0.85f ).Hex ?? "#555")">
-	<div class="short">@Item?.ShortName</div>
+<root style="background-color: @(Picture is null ? Item?.IconColor.WithAlpha( 0.85f ).Hex ?? "#555" : "transparent")">
+	@if ( Picture is string img )
+	{
+		<div class="picture" style="background-image: url(@img)"></div>
+	}
+	else
+	{
+		<div class="short">@Item?.ShortName</div>
+	}
 	@if ( Count > 1 ) { <div class="count">@Count</div> }
 </root>
 
@@ -13,6 +21,8 @@
 {
 	public ItemDefinition Item { get; set; }
 	public int Count { get; set; } = 1;
+
+	string Picture => string.IsNullOrEmpty( Item?.IconImage ) ? null : Item.IconImage;
 
 	protected override int BuildHash() => System.HashCode.Combine( Item, Count );
 }

@@ -1,0 +1,143 @@
+@using System
+@using Sandbox.UI
+@using Sandbox.Citizen
+@namespace SpaceBox
+@inherits Panel
+
+@* The inventory's character view (like Rust's): your character, dressed as you are now (avatar + armor), rendered from a
+   small private scene of its own. Drag it left/right to turn it round. Nothing here is networked. *@
+
+<root>
+	<ScenePanel @ref="View" class="view"></ScenePanel>
+</root>
+
+@code
+{
+	/// <summary>The character to show (the local player's).</summary>
+	public CharacterBase Character { get; set; }
+
+	ScenePanel View;
+	Scene _scene;
+	SkinnedModelRenderer _body;
+	CitizenAnimationHelper _anim;
+	string _dressedKey;
+
+	/// <summary>Turntable yaw, degrees; 0 faces the camera (which looks down -X).</summary>
+	float _yaw = 0f;
+	bool _dragging;
+	float _lastMouseX;
+
+	const float CameraDistance = 112f;
+
+	/// <summary>Make the preview scene if there isn't one (first frame, or after a hotload threw the old one away).</summary>
+	void EnsureScene()
+	{
+		if ( View is null ) return;
+		if ( _scene is not null && _scene.IsValid() && _body.IsValid() && View.RenderScene == _scene ) return;
+		if ( _scene is not null && _scene.IsValid() ) _scene.Destroy();
+		Build();
+		_dressedKey = null;
+		View.RenderScene = _scene;
+	}
+
+	void Build()
+	{
+		_scene = new Scene();
+		using ( _scene.Push() )
+		{
+			var camGo = new GameObject( true, "Preview Camera" );
+			var cam = camGo.Components.Create<CameraComponent>();
+			cam.FieldOfView = 30f;
+			cam.ZNear = 4f;
+			cam.ZFar = 1000f;
+			cam.BackgroundColor = Color.Transparent;
+			camGo.WorldPosition = new Vector3( CameraDistance, 0f, 37f );
+			camGo.WorldRotation = Rotation.LookAt( new Vector3( 0f, 0f, 37f ) - camGo.WorldPosition );
+
+			var sun = new GameObject( true, "Key Light" ).Components.Create<DirectionalLight>();
+			sun.WorldRotation = Rotation.From( 40f, 150f, 0f );
+			sun.LightColor = new Color( 1f, 0.96f, 0.9f ) * 2.2f;
+			sun.Shadows = false;
+
+			var fill = new GameObject( true, "Fill Light" ).Components.Create<PointLight>();
+			fill.WorldPosition = new Vector3( 120f, -90f, 70f );
+			fill.LightColor = new Color( 0.6f, 0.75f, 1f ) * 1.6f;
+			fill.Radius = 500f;
+			fill.Shadows = false;
+
+			var rim = new GameObject( true, "Rim Light" ).Components.Create<PointLight>();
+			rim.WorldPosition = new Vector3( -110f, 60f, 90f );
+			rim.LightColor = new Color( 1f, 0.85f, 0.6f ) * 1.4f;
+			rim.Radius = 500f;
+			rim.Shadows = false;
+
+			var bodyGo = new GameObject( true, "Body" );
+			_body = bodyGo.Components.Create<SkinnedModelRenderer>();
+			_body.Model = Model.Load( "models/citizen/citizen.vmdl" );
+			_anim = bodyGo.Components.Create<CitizenAnimationHelper>();
+			_anim.Target = _body;
+		}
+	}
+
+	public override void Tick()
+	{
+		base.Tick();
+		EnsureScene();
+		if ( _scene is null || !_body.IsValid() ) return;
+
+		// Dress it as the character is dressed (only when that changes).
+		var key = OutfitKey();
+		if ( key != _dressedKey && Character.IsValid() )
+		{
+			_dressedKey = key;
+			Outfits.Dress( _body, Character.CurrentOutfit() );
+		}
+
+		// Drag to turn. The mouse is captured on press, so the release always arrives here.
+		if ( _dragging )
+		{
+			float x = Mouse.Position.x;
+			_yaw -= (x - _lastMouseX) * 0.6f;
+			_lastMouseX = x;
+		}
+		_body.WorldRotation = Rotation.FromYaw( _yaw );
+
+		using ( _scene.Push() )
+		{
+			_anim.WithVelocity( Vector3.Zero );
+			_anim.IsGrounded = true;
+			_scene.GameTick( RealTime.Delta );
+		}
+	}
+
+	string OutfitKey() => Character.IsValid()
+		? $"{Character.NetWardrobe}#{Character.NetOutfitSeed}#{string.Join( ",", Character.WornArmor.Select( a => a.ResourcePath ) )}"
+		: null;
+
+	protected override void OnMouseDown( MousePanelEvent e )
+	{
+		base.OnMouseDown( e );
+		if ( e.MouseButton != MouseButtons.Left ) return;
+		_dragging = true;
+		_lastMouseX = Mouse.Position.x;
+		SetMouseCapture( true );
+		e.StopPropagation();
+	}
+
+	protected override void OnMouseUp( MousePanelEvent e )
+	{
+		base.OnMouseUp( e );
+		if ( !_dragging ) return;
+		_dragging = false;
+		SetMouseCapture( false );
+	}
+
+	public override void OnDeleted()
+	{
+		base.OnDeleted();
+		_scene?.Destroy();
+		_scene = null;
+	}
+
+	protected override int BuildHash() => 0;
+}

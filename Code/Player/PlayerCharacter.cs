@@ -286,6 +286,25 @@ public class PlayerCharacter : CharacterBase
 	/// <summary>The host settles the cost of dying (the drop, or a knock-out) before our machine plays it out.</summary>
 	protected override void OnHostKilled( GameObject attacker ) => Net.InventoryOf( Scene, Network.OwnerId )?.HostCharacterKilled( this );
 
+	// ───────────────────────────── Armor ─────────────────────────────
+
+	PlayerInventory _ownerInventory;
+
+	/// <summary>Our player's inventory: its armor slots are what we wear. Every machine has the mirror (or the host's copy).</summary>
+	PlayerInventory OwnerInventory
+	{
+		get
+		{
+			if ( Player?.Inventory is PlayerInventory own && own.IsValid() ) return own;
+			if ( !_ownerInventory.IsValid() ) _ownerInventory = Net.InventoryOf( Scene, Network.OwnerId );
+			return _ownerInventory;
+		}
+	}
+
+	public override IEnumerable<ItemDefinition> WornArmor => OwnerInventory?.WornArmor ?? Enumerable.Empty<ItemDefinition>();
+
+	public override float ArmorProtection => OwnerInventory?.ArmorProtection ?? 0f;
+
 	// ───────────────────────────── Host: speed and boarding checks ─────────────────────────────
 
 	MotionCheck _motion;

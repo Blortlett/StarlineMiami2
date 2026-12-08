@@ -1,0 +1,1 @@
+{"DisplayName": "Tactical Vest", "Description": "Plated vest with pouches. The real thing.", "Kind": "Armor", "MaxStack": 1, "ShortName": "VEST", "IconColor": "0.3,0.33,0.3,1", "ArmorSlot": "Torso", "Protection": 35, "ArmorClothing": ["models/citizen_clothes/vest/Tactical_Vest/Models/tactical_vest.clothing"], "SellPrice": 0, "BuyPrice": 1200}

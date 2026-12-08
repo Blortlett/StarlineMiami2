@@ -14,6 +14,17 @@ public enum ItemKind
 	MeleeWeapon,
 	/// <summary>Money lying about (dropped by the homeless): picking it up adds its count to your credits, it never takes a slot.</summary>
 	Cash,
+	/// <summary>Worn by the player in one fixed armor slot (head, torso or legs). See the Armor group.</summary>
+	Armor,
+}
+
+/// <summary>The three armor slots, in the order they show beside the character (head on top).</summary>
+public enum ArmorSlot
+{
+	None,
+	Head,
+	Torso,
+	Legs,
 }
 
 /// <summary>
@@ -80,6 +91,19 @@ public class ItemDefinition : GameResource
 	/// <summary>Melee: seconds from the click to the hit, so it lands when the swing animation connects.</summary>
 	[Property, Group( "Melee" )] public float HitDelay { get; set; } = 0.2f;
 
+	/// <summary>Armor: the one slot it goes in.</summary>
+	[Property, Group( "Armor" )] public ArmorSlot ArmorSlot { get; set; }
+	/// <summary>Armor: protection points. The total of everything worn is the % cut from damage (<see cref="PlayerInventory.ArmorProtection"/>).</summary>
+	[Property, Group( "Armor" )] public float Protection { get; set; }
+	/// <summary>Armor: the s&box clothing put on the body while worn (legs: trousers and shoes). It replaces the avatar's
+	/// clothes for that slot (<see cref="Outfits.WithArmor"/>).</summary>
+	[Property, Group( "Armor" )] public List<Clothing> ArmorClothing { get; set; } = new();
+
+	public bool IsArmor => Kind == ItemKind.Armor && ArmorSlot != ArmorSlot.None;
+
+	/// <summary>A picture for the slot: armor uses its first clothing piece's icon. Null = the placeholder tile.</summary>
+	public string IconImage => IsArmor ? ArmorClothing?.FirstOrDefault( c => c is not null )?.Icon.Path : null;
+
 	public bool IsHandWeapon => Kind == ItemKind.HandWeapon;
 	public bool IsMeleeWeapon => Kind == ItemKind.MeleeWeapon;
 	public bool IsCash => Kind == ItemKind.Cash;
@@ -141,4 +165,14 @@ public static class Items
 	public static ItemDefinition Shells => Get( "items/shotgun_shells.item" );
 	public static ItemDefinition BaseballBat => Get( "items/baseball_bat.item" );
 	public static ItemDefinition Cash => Get( "items/cash.item" );
+
+	/// <summary>Player armor, by slot and tier (1-3), as the black market sells it.</summary>
+	public static ItemDefinition WarHelmet => Get( "items/armor_war_helmet.item" );
+	public static ItemDefinition RacingHelmet => Get( "items/armor_racing_helmet.item" );
+	public static ItemDefinition TrooperHelmet => Get( "items/armor_trooper_helmet.item" );
+	public static ItemDefinition ProtectiveCoat => Get( "items/armor_protective_coat.item" );
+	public static ItemDefinition WinterCoat => Get( "items/armor_winter_coat.item" );
+	public static ItemDefinition TacticalVest => Get( "items/armor_tactical_vest.item" );
+	public static ItemDefinition Trackpants => Get( "items/armor_trackpants.item" );
+	public static ItemDefinition CammoPants => Get( "items/armor_cammo_pants.item" );
 }

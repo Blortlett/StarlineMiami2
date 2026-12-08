@@ -1,0 +1,1 @@
+{"DisplayName": "Winter Coat", "Description": "Heavy padded coat with a lining you could stop a slug with. Almost.", "Kind": "Armor", "MaxStack": 1, "ShortName": "WCT", "IconColor": "0.35,0.4,0.55,1", "ArmorSlot": "Torso", "Protection": 25, "ArmorClothing": ["models/citizen_clothes/jacket/Winter_Coat/winter_coat.clothing"], "SellPrice": 0, "BuyPrice": 700}

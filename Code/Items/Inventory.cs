@@ -103,6 +103,10 @@ public abstract class ItemContainer : Component
 		return true;
 	}
 
+	/// <summary>May <paramref name="item"/> sit in <paramref name="slot"/>? Every slot takes anything, except the player's
+	/// armor slots (<see cref="PlayerInventory.Accepts"/>).</summary>
+	public virtual bool Accepts( int slot, ItemDefinition item ) => true;
+
 	/// <summary>Order in which empty slots are filled by <see cref="Add"/>.</summary>
 	protected virtual IEnumerable<int> FillOrder( bool preferHotbar ) => Enumerable.Range( 0, Slots.Length );
 
@@ -181,6 +185,7 @@ public abstract class ItemContainer : Component
 		if ( from == to || from < 0 || to < 0 || from >= slots.Length || to >= slots.Length ) return;
 		var a = slots[from]; var b = slots[to];
 		if ( a is null ) return;
+		if ( !Accepts( to, a.Item ) || (b is not null && b.Item != a.Item && !Accepts( from, b.Item )) ) return;
 
 		if ( b is not null && b.Item == a.Item && b.Count < b.Item.MaxStack )
 		{
@@ -208,7 +213,7 @@ public abstract class ItemContainer : Component
 	/// <summary>Put a stack into a specific empty slot (or merge). Returns false if it doesn't fit there.</summary>
 	public bool PutInSlot( int slot, ItemStack stack )
 	{
-		if ( !Writable( nameof( PutInSlot ) ) || slot < 0 || slot >= Slots.Length || stack?.Item is null ) return false;
+		if ( !Writable( nameof( PutInSlot ) ) || slot < 0 || slot >= Slots.Length || stack?.Item is null || !Accepts( slot, stack.Item ) ) return false;
 		var cur = Slots[slot];
 		if ( cur is null ) { Slots[slot] = stack; Changed(); return true; }
 		if ( cur.Item == stack.Item && cur.Count + stack.Count <= cur.Item.MaxStack ) { cur.Count += stack.Count; Changed(); return true; }
@@ -248,7 +253,7 @@ public abstract class ItemContainer : Component
 		var st = a.Slots[from];
 		if ( st is null ) return;
 		var there = b.Slots[to];
-		if ( there is null || (there.Item == st.Item && there.Count < st.Item.MaxStack) )
+		if ( b.Accepts( to, st.Item ) && (there is null || (there.Item == st.Item && there.Count < st.Item.MaxStack)) )
 		{
 			int room = there is null ? st.Item.MaxStack : st.Item.MaxStack - there.Count;
 			int n = Math.Min( room, st.Count );
@@ -332,8 +337,30 @@ public partial class PlayerInventory : ItemContainer
 	public const int HotbarSize = 6;
 	public const int BagSize = 24;
 	public const int TotalSlots = HotbarSize + BagSize;
+	/// <summary>The worn armor: three fixed slots after the bag, head, torso, legs (<see cref="ArmorSlotIndex"/>). Kept in
+	/// the same container so they sync, and drop on death, with everything else.</summary>
+	public const int ArmorSlots = 3;
+	public const int ArmorStart = TotalSlots;
 
-	public override int SlotCount => TotalSlots;
+	public override int SlotCount => TotalSlots + ArmorSlots;
+
+	/// <summary>The slot index that holds armor for <paramref name="slot"/>.</summary>
+	public static int ArmorSlotIndex( ArmorSlot slot ) => ArmorStart + (int)slot - 1;
+
+	public static bool IsArmorIndex( int index ) => index >= ArmorStart && index < ArmorStart + ArmorSlots;
+
+	/// <summary>Armor slots take only armor made for that slot; every other slot takes anything.</summary>
+	public override bool Accepts( int slot, ItemDefinition item ) =>
+		!IsArmorIndex( slot ) || (item is not null && item.IsArmor && ArmorSlotIndex( item.ArmorSlot ) == slot);
+
+	/// <summary>What's worn in <paramref name="slot"/>, if anything.</summary>
+	public ItemDefinition Worn( ArmorSlot slot ) => slot == ArmorSlot.None ? null : Slots[ArmorSlotIndex( slot )]?.Item;
+
+	/// <summary>Everything worn, head first.</summary>
+	public IEnumerable<ItemDefinition> WornArmor => Enumerable.Range( ArmorStart, ArmorSlots ).Select( i => Slots[i]?.Item ).Where( i => i is not null );
+
+	/// <summary>Total protection of the worn armor: the % cut from damage taken (capped in <see cref="CharacterBase.ApplyDamage"/>).</summary>
+	public float ArmorProtection => WornArmor.Sum( a => a.Protection );
 
 	/// <summary>The inventory of this machine's player.</summary>
 	public static PlayerInventory Local { get; private set; }

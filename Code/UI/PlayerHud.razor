@@ -70,25 +70,6 @@
 			@if ( Inv.IsOpen )
 			{
 				<div class="bag-row">
-					@if ( Cargo is ShipCargo hold )
-					{
-						@* The Cargo window: the hold's grid next to your bag. Drag either way; Take All empties it into your pockets. *@
-						<div class="cargo panel">
-							<div class="cargo-head">
-								<div class="title">@(Character?.OpenCargo is HouseCrate { IsStorage: true } ? "STORAGE CRATE · HOME" : Character?.OpenCargo is Lootbox ? "CRATE" : $"CARGO HOLD · {hold.GetComponent<Ship>()?.DisplayName}")</div>
-								<div class="craft" onclick=@(() => TakeAll( hold ))>TAKE ALL</div>
-							</div>
-							<div class="grid">
-								@for ( int i = 0; i < hold.SlotCount; i++ )
-								{
-									var r = new SlotRef( SlotKind.Cargo, i );
-									<div class="slot @SlotClass( r )" onmousedown=@(() => SlotDown( r )) onmouseup=@(() => SlotUp( r )) onmouseover=@(() => Over = r) onmouseout=@(() => { if ( Over == r ) Over = null; })>
-										@if ( hold.Slots[r.Index] is ItemStack st && Held != r ) { <ItemIcon Item=@st.Item Count=@st.Count /> }
-									</div>
-								}
-							</div>
-						</div>
-					}
 					<div class="bag panel">
 						@for ( int i = PlayerInventory.HotbarSize; i < PlayerInventory.TotalSlots; i++ )
 						{
@@ -128,6 +109,53 @@
 			}
 		</div>
 
+		@if ( Inv.IsOpen )
+		{
+			@* Right third: whatever you've opened (a ship's hold, a crate, your storage) - always on the right. Drag either way;
+			   Take All empties it into your pockets. *@
+			@if ( Cargo is ShipCargo hold )
+			{
+				<div class="cargo panel right-dock">
+					<div class="cargo-head">
+						<div class="title">@(Character?.OpenCargo is HouseCrate { IsStorage: true } ? "STORAGE CRATE · HOME" : Character?.OpenCargo is Lootbox ? "CRATE" : $"CARGO HOLD · {hold.GetComponent<Ship>()?.DisplayName}")</div>
+						<div class="craft" onclick=@(() => TakeAll( hold ))>TAKE ALL</div>
+					</div>
+					<div class="grid">
+						@for ( int i = 0; i < hold.SlotCount; i++ )
+						{
+							var r = new SlotRef( SlotKind.Cargo, i );
+							<div class="slot @SlotClass( r )" onmousedown=@(() => SlotDown( r )) onmouseup=@(() => SlotUp( r )) onmouseover=@(() => Over = r) onmouseout=@(() => { if ( Over == r ) Over = null; })>
+								@if ( hold.Slots[r.Index] is ItemStack st && Held != r ) { <ItemIcon Item=@st.Item Count=@st.Count /> }
+							</div>
+						}
+					</div>
+				</div>
+			}
+
+			@* Left third: your character, the armor slots beside it (head, torso, legs - always in that order) and the
+			   total protection underneath. *@
+			<div class="character panel">
+				<div class="char-row">
+					<CharacterPreview class="preview" Character=@Character />
+					<div class="armor-slots">
+						@foreach ( var aslot in new[] { ArmorSlot.Head, ArmorSlot.Torso, ArmorSlot.Legs } )
+						{
+							var r = new SlotRef( SlotKind.Inventory, PlayerInventory.ArmorSlotIndex( aslot ) );
+							<div class="slot armor @SlotClass( r ) @(Held is not null && !Inv.Accepts( r.Index, DraggedItem ) ? "refuse" : "")" onmousedown=@(() => SlotDown( r )) onmouseup=@(() => SlotUp( r )) onmouseover=@(() => Over = r) onmouseout=@(() => { if ( Over == r ) Over = null; })>
+								@if ( Inv.Slots[r.Index] is ItemStack st && Held != r ) { <ItemIcon Item=@st.Item Count=@st.Count /> }
+								else { <div class="ghost @aslot.ToString().ToLower()"></div> }
+							</div>
+						}
+					</div>
+				</div>
+				<div class="protection">
+					<i>shield</i>
+					<div class="p-label">PROTECTION</div>
+					<div class="p-value">@Inv.ArmorProtection.CeilToInt()%</div>
+				</div>
+			</div>
+		}
+
 		@if ( OnFoot && Character is not null )
 		{
 			<div class="vitals">
@@ -138,7 +166,7 @@
 			</div>
 		}
 
-		@if ( OnFoot && Character is not null )
+		@if ( OnFoot && Character is not null && !Inv.IsOpen )
 		{
 			<ControlHints Hints=@FootHints />
 		}
@@ -461,7 +489,15 @@
 										<div class="sy-stat"><div class="sy-k">RANGE</div><div class="sy-v">@((di.Range * 0.0254f).CeilToInt()) m</div></div>
 									</div>
 								}
-								<div class="qb-d-obj dim">No questions asked. Ammo not included.</div>
+								@if ( di.IsArmor )
+								{
+									<div class="qb-d-label">SPECS</div>
+									<div class="sy-stats">
+										<div class="sy-stat"><div class="sy-k">SLOT</div><div class="sy-v">@di.ArmorSlot.ToString().ToUpper()</div></div>
+										<div class="sy-stat"><div class="sy-k">PROTECTION</div><div class="sy-v">@di.Protection.CeilToInt()%</div></div>
+									</div>
+								}
+								<div class="qb-d-obj dim">@(di.IsArmor ? "No questions asked. Worn ones come off when you die." : "No questions asked. Ammo not included.")</div>
 								<div class="qb-spacer"></div>
 								<div class="qb-foot">
 									<div class="qb-pay">

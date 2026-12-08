@@ -25,7 +25,12 @@ public static class BlackMarket
 		Weapons => new Stock( Weapons, "Weapons Dealer", new()
 		{
 			new Category( "WEAPONS", new() { Items.RustyPistol, Items.RustyShotgun, Items.RustyRifle } ),
-			new Category( "ARMOR", new() ),
+			new Category( "ARMOR", new()
+			{
+				Items.WarHelmet, Items.RacingHelmet, Items.TrooperHelmet,
+				Items.ProtectiveCoat, Items.WinterCoat, Items.TacticalVest,
+				Items.Trackpants, Items.CammoPants,
+			} ),
 		} ),
 		Drugs => new Stock( Drugs, "Drug Dealer", new()
 		{

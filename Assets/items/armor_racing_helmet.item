@@ -1,0 +1,1 @@
+{"DisplayName": "Racing Helmet", "Description": "A full-face racing lid. Built to survive a crash at speed.", "Kind": "Armor", "MaxStack": 1, "ShortName": "HLM2", "IconColor": "0.8,0.3,0.25,1", "ArmorSlot": "Head", "Protection": 20, "ArmorClothing": ["models/citizen_clothes/hat/Racer_Helmet/racer_helmet.clothing"], "SellPrice": 0, "BuyPrice": 550}

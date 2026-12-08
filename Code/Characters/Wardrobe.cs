@@ -125,6 +125,55 @@ public static class Outfits
 		MarkLocal( body );
 	}
 
+	/// <summary>Clothing categories each armor slot takes off the outfit underneath (the torso keeps shirts and t-shirts,
+	/// so a vest or an open coat isn't worn on bare skin). Anything else that can't be worn with the armor goes too.</summary>
+	static readonly Dictionary<ArmorSlot, HashSet<Clothing.ClothingCategory>> Replaces = new()
+	{
+		[ArmorSlot.Head] = new()
+		{
+			Clothing.ClothingCategory.Hat, Clothing.ClothingCategory.HatCap, Clothing.ClothingCategory.HatBeanie,
+			Clothing.ClothingCategory.HatFormal, Clothing.ClothingCategory.HatCostume, Clothing.ClothingCategory.HatUniform,
+			Clothing.ClothingCategory.HatSpecial, Clothing.ClothingCategory.Headwear, Clothing.ClothingCategory.HeadTech,
+			Clothing.ClothingCategory.HeadBand,
+		},
+		[ArmorSlot.Torso] = new()
+		{
+			Clothing.ClothingCategory.Tops, Clothing.ClothingCategory.Sweatshirt, Clothing.ClothingCategory.Hoodie,
+			Clothing.ClothingCategory.Vest, Clothing.ClothingCategory.Knitwear, Clothing.ClothingCategory.Jacket,
+			Clothing.ClothingCategory.Cardigan, Clothing.ClothingCategory.Coat, Clothing.ClothingCategory.Gilet,
+		},
+		[ArmorSlot.Legs] = new()
+		{
+			Clothing.ClothingCategory.Bottoms, Clothing.ClothingCategory.Shorts, Clothing.ClothingCategory.Trousers,
+			Clothing.ClothingCategory.Jeans, Clothing.ClothingCategory.Skirt, Clothing.ClothingCategory.Dress,
+			Clothing.ClothingCategory.Footwear, Clothing.ClothingCategory.Heels, Clothing.ClothingCategory.Sandals,
+			Clothing.ClothingCategory.Shoes, Clothing.ClothingCategory.Trainers, Clothing.ClothingCategory.Boots,
+			Clothing.ClothingCategory.Slippers,
+		},
+	};
+
+	/// <summary><paramref name="outfit"/> with <paramref name="armor"/> worn over it: each piece's clothing goes on, and
+	/// what it replaces comes off (its slot's categories, and anything it can't be worn with). Returns a new container.</summary>
+	public static ClothingContainer WithArmor( ClothingContainer outfit, IEnumerable<ItemDefinition> armor )
+	{
+		var pieces = (armor ?? Enumerable.Empty<ItemDefinition>()).Where( a => a is not null && a.IsArmor ).ToList();
+		if ( outfit is null || pieces.Count == 0 ) return outfit;
+		var worn = pieces.SelectMany( a => a.ArmorClothing.Where( c => c is not null ) ).ToList();
+		var gone = pieces.SelectMany( a => Replaces.GetValueOrDefault( a.ArmorSlot ) ?? new() ).ToHashSet();
+
+		// A copy (the serialized form keeps tint, height and face shape), minus what the armor replaces.
+		var result = ClothingContainer.CreateFromJson( outfit.Serialize() );
+		result.Clothing.RemoveAll( e =>
+		{
+			var c = e.Clothing;
+			if ( c is null ) return true;
+			if ( c.Type == Clothing.ClothingType.PlayerModel || c.Category == Clothing.ClothingCategory.Skin ) return false;
+			return gone.Contains( c.Category ) || worn.Any( w => !w.CanBeWornWith( c ) );
+		} );
+		foreach ( var w in worn ) result.Add( w );
+		return result;
+	}
+
 	/// <summary>Take the clothes off (the plain citizen).</summary>
 	public static void Undress( SkinnedModelRenderer body )
 	{

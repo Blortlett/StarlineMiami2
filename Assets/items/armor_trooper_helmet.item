@@ -1,0 +1,1 @@
+{"DisplayName": "Trooper Helmet", "Description": "Sealed military-grade helmet. Nobody asks where it came from.", "Kind": "Armor", "MaxStack": 1, "ShortName": "HLM3", "IconColor": "0.85,0.85,0.9,1", "ArmorSlot": "Head", "Protection": 30, "ArmorClothing": ["models/citizen_clothes/hat/Scifi_Trooper_Helmet/scifi_trooper_helmet.clothing"], "SellPrice": 0, "BuyPrice": 1100}

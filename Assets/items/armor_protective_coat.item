@@ -1,0 +1,1 @@
+{"DisplayName": "Protective Coat", "Description": "Thick waxed coat. Takes the edge off knives and stray pellets.", "Kind": "Armor", "MaxStack": 1, "ShortName": "COAT", "IconColor": "0.95,0.8,0.2,1", "ArmorSlot": "Torso", "Protection": 15, "ArmorClothing": ["models/citizen_clothes/jacket/Raincoat/raincoat.clothing"], "SellPrice": 0, "BuyPrice": 220}
