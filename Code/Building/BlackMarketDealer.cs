@@ -1,0 +1,99 @@
+using System;
+
+namespace SpaceBox;
+
+/// <summary>
+/// What a black market dealer sells (<see cref="BlackMarketDealer"/>). One stock per dealer kind, split into categories
+/// (the tabs in the shop panel). Prices are each item's <see cref="ItemDefinition.BuyPrice"/>, tuned on the .item.
+/// Built on every call (cheap) so a hotload picks up changes - a static list would keep the old one.
+/// </summary>
+public static class BlackMarket
+{
+	public const string Weapons = "weapons";
+	public const string Drugs = "drugs";
+
+	public sealed record Category( string Name, List<ItemDefinition> Items );
+
+	public sealed record Stock( string Kind, string Title, List<Category> Categories )
+	{
+		public bool Sells( ItemDefinition item ) => item is not null && item.BuyPrice > 0 && Categories.Any( c => c.Items.Contains( item ) );
+	}
+
+	/// <summary>The stock for a dealer kind (<see cref="Weapons"/> / <see cref="Drugs"/>), or null.</summary>
+	public static Stock For( string kind ) => kind switch
+	{
+		Weapons => new Stock( Weapons, "Weapons Dealer", new()
+		{
+			new Category( "WEAPONS", new() { Items.RustyPistol, Items.RustyShotgun, Items.RustyRifle } ),
+			new Category( "ARMOR", new() ),
+		} ),
+		Drugs => new Stock( Drugs, "Drug Dealer", new()
+		{
+			new Category( "DRUGS", new() ),
+			new Category( "TOOLS", new() ),
+		} ),
+		_ => null,
+	};
+}
+
+/// <summary>
+/// An alley gang member who sells under the counter (one per alley block, see <see cref="CivilianSpawner"/>). E opens the
+/// black market panel (PlayerHud draws it): category tabs, items on the left, the selected one's details on the right with
+/// a Buy button. Buy only for now. Buying is a host request (<see cref="PlayerInventory.RequestBuyItem"/>).
+///
+/// Not networked itself: every machine adds it locally to an NPC whose synced <see cref="NpcCharacter.NetDealer"/> is set.
+/// No trade while its crew is fighting, or once it's dead.
+/// </summary>
+[Title( "Black Market Dealer" ), Category( "SpaceBox/Building" ), Icon( "local_mall" )]
+public class BlackMarketDealer : Interactable
+{
+	public BlackMarketDealer()
+	{
+		Prompt = "Black Market";
+		Range = 130f;
+	}
+
+	NpcCharacter Npc => _npc.IsValid() ? _npc : _npc = GetComponent<NpcCharacter>();
+	NpcCharacter _npc;
+
+	/// <summary>What this dealer sells (from the NPC's synced kind).</summary>
+	public BlackMarket.Stock Stock => BlackMarket.For( Npc?.NetDealer );
+
+	/// <summary>Alive, calm and selling.</summary>
+	public bool Open => Npc.IsValid() && Npc.Health > 0f && !Npc.NetCrewFighting && Stock is not null;
+
+	public override bool CanInteract( PlayerCharacter character ) => Active && Open;
+
+	public override string Refusal( PlayerCharacter character ) => Npc.IsValid() && Npc.Health > 0f && Npc.NetCrewFighting ? "Not now" : null;
+
+	public override string GetPrompt( PlayerCharacter character ) => character?.OpenDealer == this ? "Close" : "Black Market";
+
+	public override void Interact( PlayerCharacter character )
+	{
+		bool open = character.OpenDealer != this;
+		character.CloseMenus();
+		if ( character.Player?.Inventory is PlayerInventory inv ) inv.IsOpen = false;
+		character.OpenDealer = open ? this : null;
+	}
+
+	/// <summary>Why <paramref name="inv"/> can't buy <paramref name="item"/> here right now, or null if they can. The host
+	/// checks the same when the request arrives.</summary>
+	public string WhyNot( PlayerInventory inv, ItemDefinition item )
+	{
+		if ( !inv.IsValid() || item is null || Stock?.Sells( item ) != true ) return "Unavailable";
+		if ( !Open ) return "Not now";
+		if ( inv.Credits < item.BuyPrice ) return "Not enough credits";
+		if ( !inv.CanAdd( item, 1 ) ) return "Inventory full";
+		return null;
+	}
+
+	/// <summary>Host side: sell one <paramref name="item"/> to <paramref name="inv"/>.</summary>
+	public bool Sell( PlayerInventory inv, ItemDefinition item )
+	{
+		if ( WhyNot( inv, item ) is string why ) { inv?.Notify( why, true ); return false; }
+		if ( !inv.TryAdd( item, 1 ) ) return false;
+		inv.AddCredits( -item.BuyPrice );
+		inv.Notify( $"Bought {item.DisplayName} for {item.BuyPrice:N0} CR" );
+		return true;
+	}
+}

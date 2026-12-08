@@ -135,6 +135,16 @@ public partial class PlayerInventory
 		trader.Sell( this, ResourceLibrary.Get<ItemDefinition>( itemPath ), count );
 	}
 
+	/// <summary>Buy one item from a black market dealer you're standing at.</summary>
+	[Rpc.Host]
+	public void RequestBuyItem( GameObject dealerObject, string itemPath )
+	{
+		if ( !Net.CallerOwns( this ) ) return;
+		var dealer = dealerObject?.GetComponent<BlackMarketDealer>();
+		if ( !Near( Body, dealer ) ) return;
+		dealer.Sell( this, ResourceLibrary.Get<ItemDefinition>( itemPath ) );
+	}
+
 	/// <summary>Craft at a bench (Smeltery / Crafting Station) you're standing at.</summary>
 	[Rpc.Host]
 	public void RequestCraft( GameObject benchObject, string recipePath )

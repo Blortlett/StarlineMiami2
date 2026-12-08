@@ -27,6 +27,7 @@ public class QuestBoard : Interactable
 			character.OpenBench = null;
 			character.OpenShipyard = null;
 			character.OpenBlackjack = null;
+			character.OpenDealer = null;
 			if ( character.Player?.Inventory is PlayerInventory inv ) inv.IsOpen = false;
 		}
 	}

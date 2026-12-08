@@ -106,6 +106,9 @@ public class ItemDefinition : GameResource
 	/// <summary>Credits a trader pays for one.</summary>
 	[Property, Group( "Trade" )] public int SellPrice { get; set; } = 1;
 
+	/// <summary>Credits a black market dealer charges for one (<see cref="BlackMarket"/>). 0 = not for sale.</summary>
+	[Property, Group( "Trade" )] public int BuyPrice { get; set; }
+
 	public override string ToString() => DisplayName;
 }
 

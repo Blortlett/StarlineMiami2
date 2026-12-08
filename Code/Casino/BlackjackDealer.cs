@@ -102,6 +102,7 @@ public class BlackjackDealer : Interactable
 		character.OpenBench = null;
 		character.OpenQuestBoard = null;
 		character.OpenShipyard = null;
+		character.OpenDealer = null;
 		if ( character.Player?.Inventory is PlayerInventory inv )
 		{
 			inv.IsOpen = false;

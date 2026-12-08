@@ -409,6 +409,88 @@
 			</div>
 		}
 
+		@if ( Character?.OpenDealer is BlackMarketDealer dealer && dealer.Stock is BlackMarket.Stock bm )
+		{
+			if ( _dealerShown != dealer ) { _dealerShown = dealer; DealerCategory = 0; DealerItem = null; }
+			var cat = bm.Categories.ElementAtOrDefault( DealerCategory ) ?? bm.Categories.FirstOrDefault();
+			var goods = cat?.Items.Where( i => i is not null && i.BuyPrice > 0 ).ToList() ?? new();
+			<div class="quest-backdrop" onmousedown=@(() => CloseDealer()) onmouseover=@(() => BuildMode.MouseOverUi = true) onmouseout=@(() => BuildMode.MouseOverUi = false)>
+				<div class="quest-board black-market" onmousedown=@((PanelEvent e) => e.StopPropagation())>
+					<div class="qb-head">
+						<div class="qb-title-wrap">
+							<div class="qb-kicker">@($"{bm.Title.ToUpper()} · BACK ALLEY")</div>
+							<div class="qb-title">BLACK MARKET</div>
+						</div>
+						<div class="qb-credits">@Inv.Credits.ToString( "N0" ) CR</div>
+						<div class="qb-close" onclick=@(() => CloseDealer())>✕</div>
+					</div>
+					<div class="qb-body">
+						<div class="qb-list">
+							<div class="bm-tabs">
+								@for ( int c = 0; c < bm.Categories.Count; c++ )
+								{
+									int cc = c;
+									<div class="bm-tab @(bm.Categories[cc] == cat ? "selected" : "")" onclick=@(() => { DealerCategory = cc; DealerItem = null; })>@bm.Categories[cc].Name</div>
+								}
+							</div>
+							@foreach ( var it in goods )
+							{
+								var ii = it;
+								<div class="qb-card @(DealerItem == ii ? "selected" : "")" onclick=@(() => DealerItem = ii)>
+									<div class="qb-card-top">
+										<div class="qb-card-title">@ii.DisplayName</div>
+										<div class="qb-card-pay">@ii.BuyPrice.ToString( "N0" ) CR</div>
+									</div>
+								</div>
+							}
+							@if ( goods.Count == 0 ) { <div class="qb-none">Nothing in stock.</div> }
+						</div>
+						<div class="qb-detail">
+							@if ( DealerItem is ItemDefinition di && goods.Contains( di ) )
+							{
+								var why = dealer.WhyNot( Inv, di );
+								<div class="qb-d-title">@di.DisplayName</div>
+								<div class="qb-d-desc">@di.Description</div>
+								@if ( di.IsHandWeapon )
+								{
+									<div class="qb-d-label">SPECS</div>
+									<div class="sy-stats">
+										<div class="sy-stat"><div class="sy-k">DAMAGE</div><div class="sy-v">@(di.Pellets > 1 ? $"{di.Damage:0} x{di.Pellets}" : $"{di.Damage:0}")</div></div>
+										<div class="sy-stat"><div class="sy-k">FIRE RATE</div><div class="sy-v">@((1f / MathF.Max( 0.01f, di.FireInterval )).ToString( "0.#" ))/s</div></div>
+										<div class="sy-stat"><div class="sy-k">MAGAZINE</div><div class="sy-v">@di.MagazineSize</div></div>
+										<div class="sy-stat"><div class="sy-k">RANGE</div><div class="sy-v">@((di.Range * 0.0254f).CeilToInt()) m</div></div>
+									</div>
+								}
+								<div class="qb-d-obj dim">No questions asked. Ammo not included.</div>
+								<div class="qb-spacer"></div>
+								<div class="qb-foot">
+									<div class="qb-pay">
+										<div class="qb-d-label">PRICE</div>
+										<div class="qb-pay-amt">@di.BuyPrice.ToString( "N0" ) CR</div>
+									</div>
+									@if ( why is not null )
+									{
+										<div class="qb-btn disabled">@why.ToUpper()</div>
+									}
+									else
+									{
+										<div class="qb-btn accept" onclick=@(() => Inv.RequestBuyItem( dealer.GameObject, di.ResourcePath ))>BUY</div>
+									}
+								</div>
+							}
+							else
+							{
+								<div class="qb-empty">
+									<div class="qb-empty-icon">◎</div>
+									<div>@(goods.Count == 0 ? "Come back later" : "Select an item to see the details")</div>
+								</div>
+							}
+						</div>
+					</div>
+				</div>
+			</div>
+		}
+
 		@if ( Character?.OpenBlackjack is BlackjackDealer bj )
 		{
 			<BlackjackPanel Dealer=@bj />
@@ -638,6 +720,18 @@
 		CloseShipyard();   // the new quest (and its marker) takes it from here
 	}
 
+	// ── Black market dealer.
+
+	BlackMarketDealer _dealerShown;
+	int DealerCategory;
+	ItemDefinition DealerItem;
+
+	void CloseDealer()
+	{
+		if ( Character is PlayerCharacter c ) c.OpenDealer = null;
+		BuildMode.MouseOverUi = false;
+	}
+
 	void CloseBoard()
 	{
 		if ( Character is PlayerCharacter c ) c.OpenQuestBoard = null;
@@ -777,7 +871,7 @@
 		hash = HashCode.Combine( hash, Character?.LoadedRounds( Character?.HeldWeapon ), Character?.IsReloading );
 		hash = HashCode.Combine( hash, Character?.OpenQuestBoard, Quests?.Version, Quests?.Remaining, QuestMarker, NavMarker, HomeMarker, _targetHash );
 		hash = HashCode.Combine( hash, QuestLogOpen, SelectedKey, Quests?.TrackedKey, Character?.OpenShipyard, SelectedShip, ShipyardTrader.OwnedShip( PlayerPilot.Local ) );
-		hash = HashCode.Combine( hash, Character?.OpenBlackjack, Character?.OpenComputer, Character?.MapOpen );
+		hash = HashCode.Combine( hash, Character?.OpenBlackjack, Character?.OpenComputer, Character?.MapOpen, Character?.OpenDealer, DealerCategory, DealerItem );
 		if ( DraggedItem is not null || (Inv?.IsOpen == true && Hovered is not null) ) hash = HashCode.Combine( hash, Mouse.Position );
 		return hash;
 	}

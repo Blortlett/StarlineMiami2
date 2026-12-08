@@ -46,6 +46,22 @@ public partial class NpcCharacter
 	/// <summary>Fighting with its crew (fair game, like <see cref="IsAggressive"/>).</summary>
 	public bool IsCrewFighting => Crew is not null && _crewTarget is not null;
 
+	/// <summary>Black market kind (<see cref="BlackMarket.Weapons"/> / <see cref="BlackMarket.Drugs"/>) if this crew member
+	/// deals, else empty. Synced so every machine adds its own <see cref="BlackMarketDealer"/>.</summary>
+	[Sync( SyncFlags.FromHost )] public string NetDealer { get; set; }
+
+	/// <summary>Its crew is fighting (the dealer won't trade). Synced for the clients' Use prompt.</summary>
+	[Sync( SyncFlags.FromHost )] public bool NetCrewFighting { get; set; }
+
+	BlackMarketDealer _dealer;
+
+	/// <summary>Every machine: give a dealer its (local, unnetworked) shop counter.</summary>
+	void UpdateDealer()
+	{
+		if ( string.IsNullOrEmpty( NetDealer ) || _dealer.IsValid() ) return;
+		_dealer = GetComponent<BlackMarketDealer>() ?? Components.Create<BlackMarketDealer>();
+	}
+
 	/// <summary>How far from its alley it will chase (units; ~30 m).</summary>
 	[Property, Group( "Alley Gang" )] public float CrewLeash { get; set; } = 1200f;
 
@@ -54,9 +70,10 @@ public partial class NpcCharacter
 	bool _crewReturning;
 
 	/// <summary>Turn this (freshly spawned) NPC into a member of <paramref name="crew"/>, hanging out at <paramref name="spot"/>.</summary>
-	public void MakeAlleyGang( AlleyCrew crew, Vector2 spot, ItemDefinition weapon, CivStreet street )
+	public void MakeAlleyGang( AlleyCrew crew, Vector2 spot, ItemDefinition weapon, CivStreet street, string dealer = null )
 	{
 		Crew = crew;
+		NetDealer = dealer;
 		crew.Members.Add( this );
 		Street = street;
 		_crewSpot = spot;
@@ -65,7 +82,7 @@ public partial class NpcCharacter
 		Rounds = gun ? 8 : 0;             // what it drops
 		MaxHealth = DefaultMaxHealth;
 		Health = MaxHealth;
-		GameObject.Name = gun ? "Alley Gang (Pistol)" : "Alley Gang (Bat)";
+		GameObject.Name = !string.IsNullOrEmpty( dealer ) ? $"Alley Gang (Dealer, {dealer})" : gun ? "Alley Gang (Pistol)" : "Alley Gang (Bat)";
 		Tint = Color.White;
 		Wear( Outfits.Gang, Random.Shared.Next() );
 
@@ -107,6 +124,7 @@ public partial class NpcCharacter
 
 	void CrewUpdate( float dt )
 	{
+		NetCrewFighting = Crew.Members.Any( m => m.IsValid() && m._crewTarget is not null );
 		if ( _crewTarget is not null ) { CrewFightUpdate( dt ); return; }
 
 		// Hanging out: asleep with nobody around, checked about once a second.

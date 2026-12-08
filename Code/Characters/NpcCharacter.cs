@@ -117,6 +117,7 @@ public partial class NpcCharacter : CharacterBase
 
 	protected override void OnUpdate()
 	{
+		UpdateDealer();
 		if ( IsProxy ) { ProxyUpdate(); return; }
 
 		if ( IsDead )

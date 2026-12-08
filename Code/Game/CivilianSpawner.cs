@@ -117,6 +117,7 @@ public class CivilianSpawner : Component
 		public AlleyCrew Crew;           // alley gang member: its gang, spot and weapon
 		public Vector2 Spot;
 		public ItemDefinition Weapon;
+		public string Dealer;            // alley gang member who runs the block's black market (BlackMarket kind), or null
 		public bool Police;              // police officer: its beat (angles relative to the road's Mid) and, for the pair, the other's slot
 		public float BeatLo, BeatHi;
 		public Slot Pair;
@@ -254,8 +255,10 @@ public class CivilianSpawner : Component
 		{
 			var alleys = AlleysOf( houses, street );
 			if ( alleys.Count == 0 ) Log.Warning( $"CivilianSpawner: no alleys found in {hall.Name}" );
+			var dealers = DealerAlleys( alleys, street );
 			for ( int k = 0; k < alleys.Count; k++ )
 			{
+				dealers.TryGetValue( k, out var dealerKind );
 				var crew = new AlleyCrew { Name = $"{hall.Name} Alley {k + 1}", Center = alleys[k] };
 				int n = Random.Shared.Next( CrewMin, Math.Max( CrewMin, CrewMax ) + 1 );
 				for ( int i = 0; i < n; i++ )
@@ -263,7 +266,7 @@ public class CivilianSpawner : Component
 					// A loose ring round the middle of the alley, facing in.
 					float a = (i + Random.Shared.Float( -0.2f, 0.2f )) * MathF.Tau / n;
 					var spot = crew.Center + new Vector2( MathF.Cos( a ), MathF.Sin( a ) ) * Random.Shared.Float( 70f, 110f );
-					var slot = new Slot { Hall = hall.Name, Role = NpcCharacter.CivRole.None, Street = street, Interior = interior, Crew = crew, Spot = spot, Weapon = i == 0 ? Items.RustyPistol : Items.BaseballBat };
+					var slot = new Slot { Hall = hall.Name, Role = NpcCharacter.CivRole.None, Street = street, Interior = interior, Crew = crew, Spot = spot, Weapon = i == 0 ? Items.RustyPistol : Items.BaseballBat, Dealer = i == 1 ? dealerKind : null };
 					_slots.Add( slot );
 					_toSpawn.Enqueue( (slot, float.NaN) );
 					people++;
@@ -383,7 +386,7 @@ public class CivilianSpawner : Component
 		{
 			s.Crew.Members.RemoveAll( m => !m.IsValid() || m.IsDead );
 			var gm = NpcCharacter.Spawn( s.Interior, new Vector3( s.Spot.x, s.Spot.y, 0 ) );
-			gm.MakeAlleyGang( s.Crew, s.Spot, s.Weapon, s.Street );
+			gm.MakeAlleyGang( s.Crew, s.Spot, s.Weapon, s.Street, s.Dealer );
 			s.Npc = gm;
 			s.Gone = false;
 			return;
@@ -551,6 +554,27 @@ public class CivilianSpawner : Component
 				reach = MathF.Max( reach, ordered[i].A1 );
 			}
 		}
+		return result;
+	}
+
+	/// <summary>
+	/// Which alleys (indices into <paramref name="alleys"/>) get a black market dealer: one per alley block - the two alleys
+	/// facing each other across the road - picking one of the pair at random. Blocks in order along the road alternate
+	/// weapons/armor and drugs/tools (weapons first).
+	/// </summary>
+	static Dictionary<int, string> DealerAlleys( List<Vector2> alleys, CivStreet street )
+	{
+		var result = new Dictionary<int, string>();
+		var order = Enumerable.Range( 0, alleys.Count ).OrderBy( i => street.AngleOf( alleys[i] ) ).ToList();
+		float join = (street.Hi - street.Lo) * 0.08f;     // across-the-road partners line up; blocks are much further apart
+		var blocks = new List<List<int>>();
+		foreach ( var i in order )
+		{
+			if ( blocks.Count > 0 && street.AngleOf( alleys[i] ) - street.AngleOf( alleys[blocks[^1][^1]] ) <= join ) blocks[^1].Add( i );
+			else blocks.Add( new List<int> { i } );
+		}
+		for ( int b = 0; b < blocks.Count; b++ )
+			result[blocks[b][Random.Shared.Next( blocks[b].Count )]] = b % 2 == 0 ? BlackMarket.Weapons : BlackMarket.Drugs;
 		return result;
 	}
 

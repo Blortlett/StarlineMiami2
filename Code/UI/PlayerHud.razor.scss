@@ -530,3 +530,34 @@ ItemIcon {
 		}
 	}
 }
+
+// Black market dealer: the quest board panel in a shadier red, with category tabs over the list.
+.quest-board.black-market {
+	border-color: rgba(255, 110, 90, 0.3);
+	.qb-kicker { color: #ff8a70; }
+	.qb-d-label { color: #ff8a70; }
+	.qb-card { border-left-color: rgba(255, 138, 112, 0.5); }
+	.qb-card:hover { background-color: rgba(255, 138, 112, 0.10); border-color: rgba(255, 138, 112, 0.4); }
+	.qb-card.selected { background-color: rgba(255, 138, 112, 0.16); border-color: #ff8a70; }
+}
+
+.bm-tabs {
+	flex-direction: row;
+	flex-shrink: 0;
+	gap: 6px;
+	padding-bottom: 6px;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+	.bm-tab {
+		flex-grow: 1;
+		justify-content: center;
+		padding: 8px 10px;
+		border-radius: 5px;
+		font-size: 12px; font-weight: 800; letter-spacing: 2px;
+		color: rgba(255, 255, 255, 0.6);
+		background-color: rgba(255, 255, 255, 0.04);
+		border: 1px solid rgba(255, 255, 255, 0.08);
+		cursor: pointer;
+		&:hover { background-color: rgba(255, 138, 112, 0.10); color: white; }
+		&.selected { background-color: rgba(255, 138, 112, 0.18); border-color: #ff8a70; color: white; }
+	}
+}
