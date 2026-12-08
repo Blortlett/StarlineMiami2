@@ -201,6 +201,9 @@ rng = random.Random(1979)
 def A(phi): return 15 + phi
 
 
+DOORS = []      # every doorway made by Walls: (station-local x, y, half-width), for the dressing to keep clear
+
+
 class Walls:
     """Wall pieces for one zone, named '<prefix> W<n>'. Doors are (centre, half-width in units)."""
     def __init__(self, prefix): self.prefix, self.n = prefix, 0
@@ -221,6 +224,7 @@ class Walls:
 
     def arc(self, r, p0, p1, doors=()):
         """Wall at radius r from phi p0 to p1; doors = (phi, half-width in units)."""
+        DOORS.extend((*polar(A(d), r, 0), h) for d, h in doors)
         for b0, b1 in self._solid(p0, p1, [(d, math.degrees(h / r)) for d, h in doors]):
             n = max(1, math.ceil((b1 - b0) / WALL_STEP))
             pts = [polar(A(b0 + (b1 - b0) * i / n), r, 0) for i in range(n + 1)]
@@ -228,6 +232,7 @@ class Walls:
 
     def radial(self, p, r0, r1, doors=()):
         """Wall at phi p from radius r0 to r1; doors = (radius, half-width)."""
+        DOORS.extend((*polar(A(p), d, 0), h) for d, h in doors)
         for b0, b1 in self._solid(r0, r1, doors):
             self._seg(*polar(A(p), b0, 0), *polar(A(p), b1, 0))
 
@@ -269,36 +274,36 @@ houses = []                 # (hall name, house) for the dressing, in the shape 
 house_no = [0]
 
 
-def house_split(w, h, a0, a1, r0, r1, rdoors, adoors, lv):
+def house_split(w, h, a0, a1, r0, r1, rdoors, adoors, lv, rnd=None, m=HOUSE_ROOM_MIN):
     """Split a house (phi a0..a1, radius r0..r1) into rooms with a doorway in every new wall, keeping new walls clear
     of the doorways already in its sides: rdoors (radius, half) in radial walls, adoors (phi, half) in arc walls."""
     rm = (r0 + r1) / 2
     width, depth = math.radians(a1 - a0) * rm, r1 - r0
     clear = 50                  # a new wall's end stays this far past the edge of a doorway in the wall it meets
-    m = HOUSE_ROOM_MIN
+    rnd = rnd or hrng
     for attempt in range(40 if lv > 0 else 0):
         radial_first = (width >= depth) != (attempt >= 24)     # the long way first, then across
         mid = attempt % 24 < 12                                 # near the middle first, then anywhere that fits
         if radial_first and width >= 2 * m:
             lo, hi = a0 + math.degrees(m / rm), a1 - math.degrees(m / rm)
-            at = hrng.uniform(max(lo, a0 + (a1 - a0) * 0.3), min(hi, a0 + (a1 - a0) * 0.7)) if mid else hrng.uniform(lo, hi)
+            at = rnd.uniform(max(lo, a0 + (a1 - a0) * 0.3), min(hi, a0 + (a1 - a0) * 0.7)) if mid else rnd.uniform(lo, hi)
             if any(abs(math.radians(at - p)) * rm < clear + hh for p, hh in adoors): continue
-            d = hrng.uniform(r0 + DOOR / 2 + 60, r1 - DOOR / 2 - 60)
+            d = rnd.uniform(r0 + DOOR / 2 + 60, r1 - DOOR / 2 - 60)
             w.radial(at, r0, r1, [(d, DOOR / 2)])
             h["doors"].append(("r", A(at), d))
-            house_split(w, h, a0, at, r0, r1, rdoors + [(d, DOOR / 2)], [x for x in adoors if x[0] < at], lv - 1)
-            house_split(w, h, at, a1, r0, r1, rdoors + [(d, DOOR / 2)], [x for x in adoors if x[0] > at], lv - 1)
+            house_split(w, h, a0, at, r0, r1, rdoors + [(d, DOOR / 2)], [x for x in adoors if x[0] < at], lv - 1, rnd, m)
+            house_split(w, h, at, a1, r0, r1, rdoors + [(d, DOOR / 2)], [x for x in adoors if x[0] > at], lv - 1, rnd, m)
             return
         if not radial_first and depth >= 2 * m:
-            at = (hrng.uniform(max(r0 + m, r0 + depth * 0.3), min(r1 - m, r0 + depth * 0.7)) if mid
-                  else hrng.uniform(r0 + m, r1 - m))
+            at = (rnd.uniform(max(r0 + m, r0 + depth * 0.3), min(r1 - m, r0 + depth * 0.7)) if mid
+                  else rnd.uniform(r0 + m, r1 - m))
             if any(abs(at - p) < clear + hh for p, hh in rdoors): continue
             half = math.degrees((DOOR / 2 + 60) / at)
-            d = hrng.uniform(a0 + half, a1 - half)
+            d = rnd.uniform(a0 + half, a1 - half)
             w.arc(at, a0, a1, [(d, DOOR / 2)])
             h["doors"].append(("a", A(d), at))
-            house_split(w, h, a0, a1, r0, at, [x for x in rdoors if x[0] < at], adoors + [(d, DOOR / 2)], lv - 1)
-            house_split(w, h, a0, a1, at, r1, [x for x in rdoors if x[0] > at], adoors + [(d, DOOR / 2)], lv - 1)
+            house_split(w, h, a0, a1, r0, at, [x for x in rdoors if x[0] < at], adoors + [(d, DOOR / 2)], lv - 1, rnd, m)
+            house_split(w, h, a0, a1, at, r1, [x for x in rdoors if x[0] > at], adoors + [(d, DOOR / 2)], lv - 1, rnd, m)
             return
     h["rooms"].append((A(a0), A(a1), r0, r1))
 
@@ -434,7 +439,10 @@ def maze(name, p0, p1, bands, enter_r, exit_r):
     links |= set(closed[:3])                                        # a few loops
     opened = set(rng.sample(sorted((e for e in links if edges[e][0] == "r"), key=sorted), 3))   # knocked through
     for e, k in edges.items():
-        if e in opened: continue
+        if e in opened:         # knocked right through: a doorway as wide as the wall, for the dressing to keep clear
+            _, p, b = k
+            DOORS.append((*polar(A(p), (rs[b] + rs[b + 1]) / 2, 0), (rs[b + 1] - rs[b]) / 2))
+            continue
         door = e in links
         if k[0] == "r":
             _, p, b = k
@@ -445,11 +453,10 @@ def maze(name, p0, p1, bands, enter_r, exit_r):
             w.arc(r, a0, a1, [(rng.uniform(a0 + half, a1 - half), DOOR / 2)] if door else [])
     for b, a0, a1 in cells:
         room("maze", a0, a1, rs[b], rs[b + 1])
-    exit_cell = next(c for c in cells if c[0] == band_of(exit_r) and abs(c[2] - p1) < 1e-9)
-    return rs
+    return [(a0, a1, rs[b], rs[b + 1]) for b, a0, a1 in cells]
 
 
-def cluster(name, p0, p1, doors0, doors1, levels=5):
+def cluster(name, p0, p1, doors0, doors1, levels=5, leaves=None):
     """Closed rooms from phi p0 to p1, split at random with a door in every new wall (so all of them connect).
     doors0 / doors1: (radius, half) doorways in the end walls, which new walls keep clear of."""
     w = Walls(name)
@@ -480,6 +487,7 @@ def cluster(name, p0, p1, doors0, doors1, levels=5):
                 split(a0, a1, at, r1, [x for x in rdoors if x[0] > at], adoors + [(d, DOOR / 2)], lv - 1)
                 return
         room("rooms", a0, a1, r0, r1)
+        if leaves is not None: leaves.append((a0, a1, r0, r1))
 
     split(p0, p1, R_IN, R_OUT, list(doors0) + list(doors1), [], levels)
 
@@ -499,12 +507,13 @@ L0 = math.degrees(math.asin((W + T) / R_IN)) + LOBBY - 9    # the lobby walls' p
 halls = [("Hall 1", *hallway("Hall 1", L0, L0 + HALL)), ("Hall 2", *hallway("Hall 2", 180 - L0 - HALL, 180 - L0))]
 ends.radial(L0 + HALL, R_IN, R_OUT, [(COR_MID, DOOR / 2)])
 ends.radial(180 - L0 - HALL, R_IN, R_OUT, [(COR_MID, DOOR / 2)])
-maze("Maze", L0 + HALL, 180 - L0 - HALL, 3, COR_MID, COR_MID)
+lab_cells = maze("Maze", L0 + HALL, 180 - L0 - HALL, 3, COR_MID, COR_MID)
 
 # Right side: rooms, the battle area, rooms.
 B0, B1 = 245, 295
-cluster("Rooms 2", 180 + L0, B0, [(COR_MID, DOOR / 2)], [(3850, WIDE / 2), (4950, DOOR / 2)])
-cluster("Rooms 1", B1, 360 - L0, [(3800, DOOR / 2), (4700, WIDE / 2)], [(COR_MID, DOOR / 2)])
+work_rooms = {"Rooms 2": [], "Rooms 1": []}
+cluster("Rooms 2", 180 + L0, B0, [(COR_MID, DOOR / 2)], [(3850, WIDE / 2), (4950, DOOR / 2)], leaves=work_rooms["Rooms 2"])
+cluster("Rooms 1", B1, 360 - L0, [(3800, DOOR / 2), (4700, WIDE / 2)], [(COR_MID, DOOR / 2)], leaves=work_rooms["Rooms 1"])
 ends.radial(B0, R_IN, R_OUT, [(3850, WIDE / 2), (4950, DOOR / 2)])
 ends.radial(B1, R_IN, R_OUT, [(3800, DOOR / 2), (4700, WIDE / 2)])
 
@@ -524,12 +533,390 @@ for i, (p, r, s) in enumerate(((258, 4500, 420), (268, 3800, 520), (279, 4700, 3
                      color=",".join(f"{c:.3f}" for c in TINTS["scorch"]) + ",1", z=FLOOR - 2))
 
 
+# ── Workshops (the right side's room clusters): long rooms cut across, now and then a small room walled off in a corner
+# of a big one, then each room gets a role: storage hall (crate groups in rows with aisles between), workshop, or for
+# the small ones an office or a store cupboard. Own random stream (wrng), so the housing above stays as it is.
+wrng = random.Random(5150)
+PALLET = "0.36,0.28,0.18,1"
+
+
+def to_polar(x, y):
+    """(phi, r) of a station-local point."""
+    return (math.degrees(math.atan2(y, x)) - 15) % 360, math.hypot(x, y)
+
+
+def doors_of(a0, a1, r0, r1, pad=40):
+    """The doorways in a polar box's walls: (rdoors, adoors, points) - rdoors (radius, half) in its radial sides,
+    adoors (phi, half) in its arc sides, points (x, y) of all of them (wide ones as three points across)."""
+    rd, ad, pts = [], [], []
+    for x, y, h in DOORS:
+        p, r = to_polar(x, y)
+        e = math.degrees(pad / r)
+        if not (a0 - e <= p <= a1 + e and r0 - pad <= r <= r1 + pad): continue
+        if abs(r - r0) < 5 or abs(r - r1) < 5:
+            ad.append((p, h))
+            more = [polar(A(p + s * math.degrees(h * 0.7 / r)), r, 0) for s in (-1, 1)] if h > 100 else []
+        else:
+            rd.append((r, h))
+            more = [polar(A(p), r + s * h * 0.7, 0) for s in (-1, 1)] if h > 100 else []
+        pts += [(x, y)] + more
+    return rd, ad, pts
+
+
+def long_stack(rnd, n):     # a pallet of big crates two wide and n long, some stacked two high
+    gp = dk.Grp(116, 58 * n).box(0, 0, 116, 58 * n, 6, PALLET)
+    for x in (-29, 29):
+        for j in range(n):
+            y = (j - (n - 1) / 2) * 58
+            if rnd.random() < 0.88:
+                gp.add("crate_01", x=x, y=y, z=6, yaw=rnd.choice((0, 90, 180, 270)), s=2.0)
+                if rnd.random() < 0.4: gp.add("crate_01", x=x, y=y, z=54, yaw=rnd.choice((0, 90)), s=1.8)
+    if rnd.random() < 0.35:
+        gp.add(rnd.choice(("crate_ammo_01", "crate_health_01", "crate_shield_01")), y=(rnd.random() - 0.5) * 58 * (n - 1),
+               z=54, yaw=rnd.uniform(0, 360), s=1.6)
+    return gp
+
+
+def place_at(fill, gp, x, y, yaw, name, margin):
+    """Put a group at (x, y) in the room's frame if it fits (walls, other groups, clear of the doorways). Racks stand
+    100 off the walls, so each is an island with a walkway all round: they can't cut a room in two."""
+    ex, ey = (gp.fx / 2, gp.fy / 2) if yaw % 180 == 0 else (gp.fy / 2, gp.fx / 2)
+    if not fill._ok(x, y, ex, ey, margin, False): return False
+    fill.rects.append((x, y, ex, ey))
+    (wx, wy), ang = fill.world(x, y)
+    fill.out.append(gp.build(name, wx, wy, ang + yaw))
+    return True
+
+
+def storage_hall(fill, rnd, name):
+    rows_hall(fill, rnd, name, long_stack, 116, 58)
+
+
+def rows_hall(fill, rnd, name, make, depth, unit, label="Rack", walkway=100, aisles=(105, 140)):
+    """Groups standing in rows with aisles between (crate racks, specimen jars, cryo beds...), the room in one or two
+    blocks (each its own way round, like the user's sketch). make(rnd, n) builds a row n units long, depth deep."""
+    hx, hy = fill.hx - walkway, fill.hy - walkway       # keep a walkway round the walls
+    if min(hx, hy) < 60: return
+    halves = [(-hy, hy)] if hy < 1.3 * hx or hy < 400 else [(-hy, -15), (15, hy)]
+    k = 0
+    for y0, y1 in halves:
+        along_y = rnd.random() < 0.5 if len(halves) == 1 else (y1 - y0) < 2 * hx    # racks lie the region's long way
+        span_l, span_a = ((y1 - y0), 2 * hx) if along_y else (2 * hx, (y1 - y0))      # along the racks / across them
+        aisle = rnd.uniform(*aisles)
+        n = max(2, min(6, int((span_l - 20) // unit)))
+        rows = max(1, int((span_a + aisle) // (depth + aisle)))
+        total = rows * depth + (rows - 1) * aisle
+        for i in range(rows):
+            c = -total / 2 + depth / 2 + i * (depth + aisle)
+            m0 = n if rnd.random() < 0.7 else max(2, n - 1)
+            k += 1
+            done = False
+            for m in range(m0, 1, -1):          # shorter, and slid to either end, until it's clear of the doorways' paths
+                slack = (n - m) * unit / 2
+                for off in sorted({0.0, slack, -slack}, key=abs):
+                    yc = (y0 + y1) / 2 + (off if along_y else 0)
+                    x, y = (c, yc) if along_y else (off, (y0 + y1) / 2 + c)
+                    if place_at(fill, make(rnd, m), x, y, 0 if along_y else 90, f"{name} {label} {k}", 30):
+                        done = True; break
+                if done: break
+
+
+def back_room(w, room, rnd):
+    """Wall off a small room in one corner of a big room, against walls with no doorway in that stretch. Returns
+    (main room, small room) or None."""
+    a0, a1, r0, r1 = room
+    rm = (r0 + r1) / 2
+    width, depth = math.radians(a1 - a0) * rm, r1 - r0
+    opts = []
+    for side in ("in", "out", "lo", "hi"):
+        for end in (0, 1):
+            dd, ll = rnd.uniform(300, 380), rnd.uniform(380, 560)
+            if side in ("in", "out"):       # against an arc wall: ll along it, dd deep
+                if ll > width - 320 or dd > depth - 320: continue
+                q0, q1 = (r0, r0 + dd) if side == "in" else (r1 - dd, r1)
+                da = math.degrees(ll / rm)
+                b0, b1 = (a0, a0 + da) if end == 0 else (a1 - da, a1)
+            else:                           # against a radial wall: ll along it (radially), dd across
+                if ll > depth - 320 or dd > width - 320: continue
+                q0, q1 = (r0, r0 + ll) if end == 0 else (r1 - ll, r1)
+                da = math.degrees(dd / rm)
+                b0, b1 = (a0, a0 + da) if side == "lo" else (a1 - da, a1)
+            if doors_of(b0, b1, q0, q1, pad=110)[2]: continue     # a doorway along that stretch
+            opts.append((side, end, b0, b1, q0, q1))
+    if not opts: return None
+    side, end, b0, b1, q0, q1 = rnd.choice(opts)
+    # Two new walls: the one facing into the big room (with the doorway) and the short end wall back to the outer wall.
+    if side in ("in", "out"):
+        face_r = q1 if side == "in" else q0
+        half = math.degrees((DOOR / 2 + 60) / face_r)
+        w.arc(face_r, b0, b1, [(rnd.uniform(b0 + half, b1 - half), DOOR / 2)])
+        w.radial(b1 if end == 0 else b0, q0, q1)
+    else:
+        face_p = b1 if side == "lo" else b0
+        w.radial(face_p, q0, q1, [(rnd.uniform(q0 + DOOR / 2 + 60, q1 - DOOR / 2 - 60), DOOR / 2)])
+        w.arc(q1 if end == 0 else q0, b0, b1)
+    return room, (b0, b1, q0, q1)
+
+
+def dress_room(name, room, role, rnd, holes=()):
+    """Furnish one workshop-quarter room (phi box) for its role; holes = phi boxes inside it to keep out of."""
+    a0, a1, r0, r1 = room
+    pts = doors_of(*room)[2]
+    fill = dk.RoomFill((A(a0), A(a1), r0, r1), pts, rnd)
+    for h in holes:
+        c = [fill.local(polar(A(p), r, 0)) for p in (h[0], h[1]) for r in (h[2], h[3])]
+        xs, ys = [q[0] for q in c], [q[1] for q in c]
+        fill.rects.append(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, (max(xs) - min(xs)) / 2 + 14,
+                           (max(ys) - min(ys)) / 2 + 14))
+    k = 0
+    if role == "storage":
+        storage_hall(fill, rnd, name)
+        kit = [(dk.long_crates, "wall"), (dk.oxygen, "corner"), (dk.cart, "wall"), (dk.tank, "wall"), (dk.battery, "wall")]
+        extras = (0.0, [])
+    elif role == "workshop":
+        kit = dk.ROOM_KIT["workshop"]
+        extras = dk.ROOM_FILL["workshop"]
+    elif role == "office":
+        kit, extras = dk.ROOM_KIT["office"], dk.ROOM_FILL["office"]
+    else:   # a store cupboard
+        kit = [(dk.long_crates, "wall"), (dk.oxygen, "corner"), (dk.crate_stack, "middle"), (dk.tank, "wall")]
+        extras = (0.2, [(dk.junk, "wall"), (dk.cart, "wall"), (dk.oxygen, "corner")])
+    for build, where in kit:
+        k += 1
+        fill.place(build(rnd), where.rstrip("+"), f"{name} {build.__name__} {k}")
+    target, more = extras
+    fails = 0
+    while more and fails < 6 and sum(4 * ex * ey for _, _, ex, ey in fill.rects) < target * 4 * fill.hx * fill.hy:
+        build, where = rnd.choice(more)
+        k += 1
+        if not fill.place(build(rnd), where, f"{name} {build.__name__} {k}"): fails += 1
+    (cx, cy), ang = fill.world(0, 0)
+    out = list(fill.out)
+    tile = {"workshop": "0.24,0.25,0.27,1", "office": "0.36,0.34,0.30,1"}.get(role)
+    if tile:
+        out.append(ibox(f"{name} Tiles", "Floor", cx, cy, ang, 2 * fill.hx, 2 * fill.hy, color=tile,
+                        z=FLOOR - 2.5 + (0.2 if holes == () else 0)))
+    out.append(go(f"{name} Light", [{"__type": "Sandbox.PointLight", "__guid": g(name + "/light"), "__enabled": True,
+                                     "LightColor": "0.85,0.92,1,1", "Radius": round(1.4 * max(fill.hx, fill.hy, 200)),
+                                     "Attenuation": 1.4, "Shadows": False}], pos=f"{cx:.1f},{cy:.1f},{FLOOR + 190}"))
+    return out
+
+
+def workshops():
+    out = []
+    for zone, leaves in work_rooms.items():
+        w = Walls(f"{zone} Split")
+        rooms = []
+        for leaf in leaves:     # cut the long rooms across (rooms at least 380 deep), off-centre now and then
+            a0, a1, r0, r1 = leaf
+            rm = (r0 + r1) / 2
+            long_side = max(math.radians(a1 - a0) * rm, r1 - r0)
+            if long_side < 1300:
+                rooms.append(leaf); continue
+            rd, ad, _ = doors_of(*leaf)
+            h = {"rooms": [], "doors": []}
+            house_split(w, h, a0, a1, r0, r1, rd, ad, 1, wrng, 420)
+            rooms += [(p0 - 15, p1 - 15, q0, q1) for p0, p1, q0, q1 in h["rooms"]]
+        for i, room in enumerate(rooms):
+            a0, a1, r0, r1 = room
+            rm = (r0 + r1) / 2
+            width, depth = math.radians(a1 - a0) * rm, r1 - r0
+            area = width * depth
+            name = f"{zone} Room {i}"
+            holes = ()
+            if area > 380000 and min(width, depth) >= 640 and wrng.random() < 0.6:
+                got = back_room(w, room, wrng)
+                if got:
+                    holes = (got[1],)
+                    out += dress_room(f"{name} Back", got[1], wrng.choice(("office", "store", "store")), wrng)
+            if area > 330000 and min(width, depth) >= 520:
+                role = "storage" if wrng.random() < 0.55 else "workshop"
+            elif area > 200000:
+                role = "workshop" if wrng.random() < 0.7 else "storage"
+            else:
+                role = wrng.choice(("store", "office", "workshop"))
+            out += dress_room(name, room, role, wrng, holes)
+    return out
+
+
+work_dressing = workshops()
+
+# ── The lab (the left side's maze): research labs with benches of glassware, specimen halls (rows of big glass jars),
+# surgeries (an operating table under a scanner arch with a dead alien on it, a ring scanner), cryo wards (rows of cryo
+# beds), control rooms of consoles, and small lab stores and offices. A big cell may get a small room walled off in a
+# corner. Own random stream (lrng).
+lrng = random.Random(8086)
+dk.MB.update({      # lab models, measured in the editor: size x, size y, min x, min y, min z, back (see dress_kit.MB)
+    "testtubes_01": (20, 20, -10, -10, 0, 0), "test_tube_01": (21, 20, -11, -10, 0, 0),
+    "test_tube_02": (21, 20, -11, -10, 0, 0), "medical_isolator_01": (46, 32, -23, -15, 0, 180),
+    "medical_machine_01": (185, 116, -93, -58, 0, 0), "medical_scanner_01": (24, 118, -12, -59, 0, 0),
+    "medical_tube_01": (78, 103, -39, -51, 0, 180), "medical_cart_01": (67, 41, -33, -20, 0, 0),
+    "medical_cart_02": (22, 22, -11, -11, 0, 0), "bed_medical_01": (145, 33, -73, -17, 0, 0),
+    "cryobed_01": (136, 68, -68, -34, 0, 0), "centertube_01": (149, 149, -74, -74, 0, 0),
+    "centertube_02": (149, 149, -74, -74, 0, 0), "controlpanel_02": (101, 368, -1, -184, 0, 0),
+    "controlpanel_03": (100, 209, 0, -209, 0, 0), "controlpanel_04": (84, 144, -51, -72, 0, 0),
+    "screen_03": (9, 16, -5, -8, 0, 0), "deadzub_01": (68, 33, -39, -17, -1, 0),
+    "oxygen_tank_small": (13, 13, -7, -7, 0, 0),
+})
+dk.FLAT |= {"screen_03"}
+LAB_WHITE, LAB_TRIM = "0.74,0.78,0.80,1", "0.20,0.62,0.70,1"
+JAR = 3.4                   # specimen jars: test_tube_02 at this scale is ~71 across and 88 tall
+
+
+def lab_bench(rnd, double=False):
+    """A white bench (one-sided against a wall, or a double island) with glassware, isolators and screens on top."""
+    length = rnd.choice((130, 170, 210))
+    depth = 100 if double else 52
+    gp = dk.Grp(depth, length).box(0, 0, depth, length, 36, LAB_WHITE)
+    for fx in ((-depth / 2 + 3, depth / 2 - 3) if double else (depth / 2 - 3,)):     # a coloured strip on the working edge
+        gp.box(fx, 0, 6, length, 1, LAB_TRIM, z=36)
+    for side in ((-25, 25) if double else (0,)):
+        y = -length / 2 + 18
+        while y < length / 2 - 18:
+            pick = rnd.random()
+            if pick < 0.3:   gp.add("testtubes_01", x=side, y=y + 6, z=38, yaw=rnd.choice((0, 90)), s=1.6, solid=False); y += 40
+            elif pick < 0.5: gp.add("test_tube_01", x=side, y=y + 6, z=38, yaw=0, s=1.1, solid=False); y += 34
+            elif pick < 0.7: gp.add("medical_isolator_01", x=side, y=y + 18, z=38, yaw=90 if not double else rnd.choice((90, 270)), s=0.9, solid=False); y += 50
+            elif pick < 0.85: gp.add("screen_03", x=side, y=y + 14, z=38.5, yaw=0, s=(2.6, 2.6, 1)); y += 44
+            else: y += 30
+    return gp
+
+
+def lab_island(rnd): return lab_bench(rnd, double=True)
+
+
+def jar_row(rnd, n):
+    """A row of big specimen jars on a dark plinth."""
+    gp = dk.Grp(80, 78 * n).box(0, 0, 80, 78 * n, 8, dk.DARK)
+    for j in range(n):
+        gp.add(rnd.choice(("test_tube_01", "test_tube_02")), y=(j - (n - 1) / 2) * 78, z=8, yaw=rnd.choice((0, 90)), s=JAR)
+    return gp
+
+
+def jar_wall(rnd): return jar_row(rnd, rnd.choice((2, 3)))
+
+
+def cryo_row(rnd, n):
+    """Cryo beds side by side, heads to one end."""
+    gp = dk.Grp(136, 74 * n)
+    for j in range(n): gp.add("cryobed_01", y=(j - (n - 1) / 2) * 74, yaw=0)
+    return gp
+
+
+def stasis(rnd): return dk.single("medical_tube_01", 1.0)
+def vat(rnd): return dk.single(rnd.choice(("centertube_01", "centertube_02")), 1.0)
+def mri(rnd): return dk.single("medical_machine_01", 1.0)
+def med_cart(rnd): return dk.single(rnd.choice(("medical_cart_01", "medical_cart_02", "medical_cart_01")), 1.2)
+
+
+def console(rnd):
+    m = rnd.choice(("controlpanel_03", "controlpanel_04", "controlpanel_04", "controlpanel_01"))
+    return dk.single(m, 0.9)
+
+
+def surgery_table(rnd):
+    """An operating table along X with a scanner arch over it and, usually, a dead alien on it."""
+    gp = dk.Grp(145, 118).add("bed_medical_01", yaw=0, s=(1, 1.5, 1)).add("medical_scanner_01", x=30, yaw=0)
+    if rnd.random() < 0.75: gp.add("deadzub_01", x=-20, z=42, yaw=rnd.choice((0, 180)) + rnd.uniform(-8, 8), s=1.1, solid=False)
+    return gp
+
+
+def small_tanks(rnd):
+    gp = dk.Grp(44, 44)
+    for _ in range(rnd.randint(3, 5)):
+        for _ in range(12):
+            x, y = rnd.uniform(-14, 14), rnd.uniform(-14, 14)
+            if gp.free(x, y, 8, 8): gp.add("oxygen_tank_small", x=x, y=y, s=1.2); break
+    return gp
+
+
+LAB_KIT = {     # (builder, where) most important first, then extras added until the floor is about this full
+    "research": ([(lab_bench, "wall"), (lab_bench, "wall"), (console, "wall"), (lab_island, "middle"), (med_cart, "wall"),
+                  (stasis, "corner")], (0.22, [(lab_bench, "wall"), (jar_wall, "wall"), (med_cart, "wall"),
+                                              (small_tanks, "corner"), (dk.cabinet, "wall")])),
+    "specimens": ([(stasis, "corner"), (stasis, "corner"), (console, "wall")],
+                  (0.22, [(stasis, "wall"), (jar_wall, "wall"), (lab_bench, "wall")])),
+    "surgery": ([(surgery_table, "middle"), (med_cart, "wall"), (mri, "middle"), (console, "wall"), (lab_bench, "wall"),
+                 (stasis, "corner")], (0.18, [(med_cart, "wall"), (lab_bench, "wall"), (dk.cabinet, "wall"), (small_tanks, "corner")])),
+    "cryo": ([(console, "wall"), (stasis, "corner")],
+             (0.24, [(stasis, "wall"), (med_cart, "wall"), (console, "wall"), (lab_bench, "wall")])),
+    "control": ([(console, "wall"), (console, "wall"), (console, "wall"), (vat, "middle"), (dk.desk, "wall")],
+                (0.18, [(console, "wall"), (dk.cabinet, "wall"), (small_tanks, "corner")])),
+    "labstore": ([(dk.cabinet, "wall"), (small_tanks, "corner"), (jar_wall, "wall"), (med_cart, "wall")],
+                 (0.22, [(dk.cabinet, "wall"), (dk.long_crates, "wall"), (small_tanks, "corner"), (jar_wall, "wall")])),
+    "office": (dk.ROOM_KIT["office"], dk.ROOM_FILL["office"]),
+}
+LAB_FLOOR = {"research": "0.62,0.66,0.68,1", "surgery": "0.52,0.66,0.64,1", "cryo": "0.42,0.52,0.62,1",
+             "specimens": "0.36,0.44,0.42,1", "control": "0.22,0.24,0.28,1", "labstore": "0.46,0.48,0.50,1"}
+
+
+def dress_lab(name, room, role, rnd, holes=()):
+    a0, a1, r0, r1 = room
+    fill = dk.RoomFill((A(a0), A(a1), r0, r1), doors_of(*room)[2], rnd)
+    for h in holes:
+        c = [fill.local(polar(A(p), r, 0)) for p in (h[0], h[1]) for r in (h[2], h[3])]
+        xs, ys = [q[0] for q in c], [q[1] for q in c]
+        fill.rects.append(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, (max(xs) - min(xs)) / 2 + 14,
+                           (max(ys) - min(ys)) / 2 + 14))
+    if role == "specimens": rows_hall(fill, rnd, name, jar_row, 80, 78, "Jars", 85, (90, 120))
+    if role == "cryo": rows_hall(fill, rnd, name, cryo_row, 136, 74, "Beds", 85, (90, 120))
+    kit, (target, more) = LAB_KIT[role]
+    k = 0
+    for build, where in kit:
+        k += 1
+        fill.place(build(rnd), where, f"{name} {build.__name__} {k}")
+    fails = 0
+    while more and fails < 6 and sum(4 * ex * ey for _, _, ex, ey in fill.rects) < target * 4 * fill.hx * fill.hy:
+        build, where = rnd.choice(more)
+        k += 1
+        if not fill.place(build(rnd), where, f"{name} {build.__name__} {k}"): fails += 1
+    (cx, cy), ang = fill.world(0, 0)
+    out = list(fill.out)
+    if role in LAB_FLOOR:
+        out.append(ibox(f"{name} Tiles", "Floor", cx, cy, ang, 2 * fill.hx, 2 * fill.hy, color=LAB_FLOOR[role],
+                        z=FLOOR - 2.5 + (0 if holes else 0.2)))
+    out.append(go(f"{name} Light", [{"__type": "Sandbox.PointLight", "__guid": g(name + "/light"), "__enabled": True,
+                                     "LightColor": "0.75,0.95,1,1" if role != "control" else "0.45,0.85,1,1",
+                                     "Radius": round(1.4 * max(fill.hx, fill.hy, 200)), "Attenuation": 1.4,
+                                     "Shadows": False}], pos=f"{cx:.1f},{cy:.1f},{FLOOR + 190}"))
+    return out
+
+
+def lab():
+    out = []
+    w = Walls("Maze Split")
+    for i, room in enumerate(lab_cells):
+        a0, a1, r0, r1 = room
+        rm = (r0 + r1) / 2
+        width, depth = math.radians(a1 - a0) * rm, r1 - r0
+        area = width * depth
+        name = f"Lab Room {i}"
+        holes = ()
+        if area > 420000 and width >= 800 and lrng.random() < 0.55:
+            got = back_room(w, room, lrng)
+            if got:
+                holes = (got[1],)
+                out += dress_lab(f"{name} Back", got[1], lrng.choice(("labstore", "office", "labstore")), lrng)
+        if area > 420000:
+            role = lrng.choice(("specimens", "cryo", "surgery", "research", "research"))
+        elif area > 260000:
+            role = lrng.choice(("research", "research", "surgery", "control", "specimens"))
+        else:
+            role = lrng.choice(("labstore", "office", "control"))
+        out += dress_lab(name, room, role, lrng, holes)
+    return out
+
+
+lab_dressing = lab()
+
 # ── Dressing (the housing quarter so far): every house furnished room by room, and the hallways' street furniture.
 dressing = []
 for hall, h in houses:
     dressing += dk.dress_house(hall, h, hrng)
 for name, span, fronts in halls:
     dressing += hallway_dressing(name, span, fronts)
+dressing += work_dressing
+dressing += lab_dressing
 kids.append(go("Dressing", children=dressing))
 
 interior = go("Interior", [{"__type": "SpaceBox.ShipInterior", "__guid": g("interior/si"), "__enabled": True,

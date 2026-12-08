@@ -64,7 +64,15 @@ FURNITURE = ["SM_Prop_CornerSeat_01", "SM_Prop_Pillar_Detail_01", "SM_Prop_Barre
              "SM_Env_Rubble_Pile_01", "SM_Env_Rubble_Pile_02", "SM_Env_Rubble_Pebbles_01", "SM_Env_Rubble_Pebbles_02",
              "SM_Prop_FoodPacket_01", "SM_Prop_FoodPacket_02", "SM_Prop_FoodPacket_03", "SM_Prop_FoodPacket_04",
              "SM_Prop_Detail_Pipe_Broken_01", "SM_Prop_Detail_Panel_Broken_01", "SM_Prop_Wires_01", "SM_Prop_Wires_03",
-             "SM_Prop_Detail_Box_03", "SM_Prop_Detail_Box_04", "SM_Prop_Battery_02", "SM_Prop_Crate_Ammo_02"]
+             "SM_Prop_Detail_Box_03", "SM_Prop_Detail_Box_04", "SM_Prop_Battery_02", "SM_Prop_Crate_Ammo_02",
+             # pirate station lab: research benches, specimens, medical and cryo kit
+             "SM_Prop_TestTubes_01", "SM_Prop_Test_Tube_01", "SM_Prop_Test_Tube_02", "SM_Prop_Medical_Isolator_01",
+             "SM_Prop_Medical_Machine_01", "SM_Prop_Medical_Scanner_01", "SM_Prop_Medical_Tube_01",
+             "SM_Prop_Medical_Cart_01", "SM_Prop_Medical_Cart_02", "SM_Prop_MedicalArms_01", "SM_Prop_Bed_Medical_01",
+             "SM_Prop_CryoBed_01", "SM_Prop_Chr_Male_Cryo_01", "SM_Prop_Chr_Female_Cryo_01", "SM_Prop_CenterTube_01",
+             "SM_Prop_CenterTube_02", "SM_Prop_ControlPanel_02", "SM_Prop_ControlPanel_03", "SM_Prop_ControlPanel_04",
+             "SM_Prop_Screen_03", "SM_Prop_Screen_Small_01", "SM_Prop_DeadZub_01", "SM_Prop_Radar_Panel_01",
+             "SM_Prop_Detail_Tank_02", "SM_Prop_Oxygen_Tank_Small"]
 # Planets: backdrops far below a sector's flight plane (see Code/World/SectorDefinition.cs). Tinted per sector.
 PLANETS = [f"SM_Env_Planet_{i:02d}" for i in range(1, 15)]
 # Effect meshes (from FBX/FX_Meshes). Weapons scale these to size in code.
