@@ -28,6 +28,6 @@
     "PerMapRanking": false,
     "LeaderboardType": "None",
     "CsProjName": "",
-    "StartupScene": "scenes/space.scene"
+    "StartupScene": "scenes/menu.scene"
   }
 }

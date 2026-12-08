@@ -1,0 +1,190 @@
+@using System
+@using System.Linq
+@using System.Threading
+@using System.Threading.Tasks
+@using System.Collections.Generic
+@using Sandbox.UI
+@using Sandbox.Network
+@namespace SpaceBox
+@inherits PanelComponent
+
+@* The main menu (menu.scene, the startup scene). Play solo, host a lobby, or pick one from the server browser
+   (player-hosted lobbies and dedicated servers both show up there). Leaving the menu is GameLauncher's job. *@
+
+<root>
+	<div class="mm-side">
+		<div class="mm-title-wrap">
+			<div class="mm-title">SPACEBOX</div>
+		</div>
+
+		<div class="mm-nav">
+			<div class="mm-btn" onclick=@(() => GameLauncher.PlaySolo())>PLAY SOLO</div>
+			<div class="mm-btn @(_page == Page.Host ? "on" : "")" onclick=@(() => Show( Page.Host ))>HOST GAME</div>
+			<div class="mm-btn @(_page == Page.Browse ? "on" : "")" onclick=@(() => Show( Page.Browse ))>FIND GAME</div>
+			<div class="mm-btn quit" onclick=@(() => Game.Close())>QUIT</div>
+		</div>
+
+		<div class="mm-foot">@(Connection.Local?.DisplayName ?? "")</div>
+	</div>
+
+	@if ( _page == Page.Host )
+	{
+		<div class="mm-page">
+			<div class="mm-head">HOST GAME</div>
+
+			<div class="mm-field">
+				<div class="mm-label">SERVER NAME</div>
+				<TextEntry @ref="NameEntry" class="mm-input" Placeholder=@DefaultName />
+			</div>
+
+			<div class="mm-field">
+				<div class="mm-label">MAX PLAYERS</div>
+				<div class="mm-row">
+					<div class="mm-step" onclick=@(() => _maxPlayers = Math.Max( 2, _maxPlayers - 1 ))>−</div>
+					<div class="mm-value">@_maxPlayers</div>
+					<div class="mm-step" onclick=@(() => _maxPlayers = Math.Min( MaxPlayersCap, _maxPlayers + 1 ))>+</div>
+				</div>
+			</div>
+
+			<div class="mm-field">
+				<div class="mm-label">WHO CAN JOIN</div>
+				<div class="mm-row">
+					@foreach ( var p in Privacies )
+					{
+						var pp = p;
+						<div class="mm-chip @(_privacy == pp.Value ? "on" : "")" onclick=@(() => _privacy = pp.Value)>@pp.Label</div>
+					}
+				</div>
+			</div>
+
+			<div class="mm-go" onclick=@StartHost>START HOSTING</div>
+		</div>
+	}
+	else if ( _page == Page.Browse )
+	{
+		<div class="mm-page">
+			<div class="mm-head-row">
+				<div class="mm-head">FIND GAME</div>
+				<div class="mm-small @(_refreshing ? "off" : "")" onclick=@(() => _ = Refresh())>@(_refreshing ? "SEARCHING…" : "REFRESH")</div>
+			</div>
+
+			<div class="mm-list">
+				<div class="mm-list-head">
+					<div class="c-name">NAME</div>
+					<div class="c-players">PLAYERS</div>
+					<div class="c-ping">PING</div>
+				</div>
+
+				@if ( _lobbies.Count == 0 )
+				{
+					<div class="mm-empty">@(_refreshing ? "Looking for games…" : "No games found. Host one, or refresh.")</div>
+				}
+
+				@foreach ( var l in _lobbies )
+				{
+					var lobby = l;
+					var bad = lobby.IsFull || lobby.IsOutdated;
+					<div class="mm-lobby @(bad ? "off" : "")" onclick=@(() => { if ( !bad ) GameLauncher.Join( lobby.LobbyId ); })>
+						<div class="c-name">
+							@(string.IsNullOrEmpty( lobby.Name ) ? "Unnamed game" : lobby.Name)
+							@if ( lobby.IsPasswordProtected ) { <span class="tag">LOCKED</span> }
+							@if ( lobby.IsOutdated ) { <span class="tag">OTHER VERSION</span> }
+						</div>
+						<div class="c-players">@lobby.Members / @lobby.MaxMembers</div>
+						<div class="c-ping">@(lobby.Ping < 0 ? "?" : $"{(lobby.IsPingEstimated ? "~" : "")}{lobby.Ping}")</div>
+					</div>
+				}
+			</div>
+
+			<div class="mm-field">
+				<div class="mm-label">DIRECT CONNECT (LOBBY ID)</div>
+				<div class="mm-row">
+					<TextEntry @ref="DirectEntry" class="mm-input grow" Placeholder="e.g. 109775241234567890" />
+					<div class="mm-small" onclick=@(() => GameLauncher.Join( DirectEntry?.Text ))>JOIN</div>
+				</div>
+			</div>
+		</div>
+	}
+</root>
+
+@code
+{
+	enum Page { None, Host, Browse }
+
+	static readonly (string Label, LobbyPrivacy Value)[] Privacies =
+	{
+		("PUBLIC", LobbyPrivacy.Public),
+		("FRIENDS", LobbyPrivacy.FriendsOnly),
+		("INVITE ONLY", LobbyPrivacy.Private),
+	};
+
+	/// <summary>Upper limit on the Max Players stepper.</summary>
+	[Property] public int MaxPlayersCap { get; set; } = 32;
+
+	Page _page = Page.None;
+	int _maxPlayers = 8;
+	LobbyPrivacy _privacy = LobbyPrivacy.Public;
+
+	List<LobbyInformation> _lobbies = new();
+	bool _refreshing;
+	CancellationTokenSource _query;
+
+	TextEntry NameEntry;
+	TextEntry DirectEntry;
+
+	string DefaultName => $"{Connection.Local?.DisplayName ?? "Someone"}'s game";
+
+	protected override void OnStart()
+	{
+		// A dedicated server never shows a menu: straight into the world with a lobby.
+		if ( Application.IsDedicatedServer )
+		{
+			GameLauncher.HostDedicated();
+			return;
+		}
+
+		// Already in a game (joined or hosting through the launcher before this scene loaded): the menu is in the way.
+		if ( Networking.IsActive && Networking.IsHost )
+			Game.ActiveScene.LoadFromFile( GameLauncher.GameScene );
+	}
+
+	protected override void OnDestroy()
+	{
+		_query?.Cancel();
+	}
+
+	void Show( Page page )
+	{
+		_page = _page == page ? Page.None : page;
+		if ( _page == Page.Browse ) _ = Refresh();
+	}
+
+	void StartHost()
+	{
+		var name = NameEntry?.Text;
+		GameLauncher.Host( string.IsNullOrWhiteSpace( name ) ? DefaultName : name, _maxPlayers, _privacy );
+	}
+
+	async Task Refresh()
+	{
+		if ( _refreshing ) return;
+		_refreshing = true;
+		_query?.Cancel();
+		_query = new CancellationTokenSource();
+		try
+		{
+			var found = await Networking.QueryLobbies( _query.Token );
+			if ( !this.IsValid() ) return;
+			_lobbies = (found ?? new())
+				.Where( l => !l.IsHidden )
+				.OrderBy( l => l.IsOutdated || l.IsFull )
+				.ThenBy( l => l.Ping < 0 ? int.MaxValue : l.Ping )
+				.ToList();
+		}
+		catch ( OperationCanceledException ) { }
+		catch ( Exception e ) { Log.Warning( $"Lobby search failed: {e.Message}" ); }
+		finally { _refreshing = false; StateHasChanged(); }
+	}
+
+	protected override int BuildHash() => HashCode.Combine( _page, _maxPlayers, _privacy, _refreshing, _lobbies.Count );
+}

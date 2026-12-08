@@ -1,0 +1,59 @@
+{
+  "__guid": "9b1f0c52-6a7e-4d1e-9a43-2f6c1e0d7a10",
+  "GameObjects": [
+    {
+      "__guid": "2c8e4b61-3f0a-4a8e-b6d2-71a5e9c40b21",
+      "Flags": 0,
+      "Name": "Camera",
+      "Enabled": true,
+      "Components": [
+        {
+          "__type": "Sandbox.CameraComponent",
+          "__guid": "5d7a3e92-8b14-4c6f-a0e1-93b2d4f61c32",
+          "BackgroundColor": "0.024,0.02,0.055,1",
+          "ClearFlags": "All",
+          "FieldOfView": 60,
+          "IsMainCamera": true,
+          "Priority": 1,
+          "ZFar": 10000,
+          "ZNear": 10
+        }
+      ]
+    },
+    {
+      "__guid": "7e4f2a13-c95b-4d8a-8f37-04b6e1a2d543",
+      "Flags": 0,
+      "Name": "Main Menu",
+      "Enabled": true,
+      "Components": [
+        {
+          "__type": "Sandbox.ScreenPanel",
+          "__guid": "a1c3e5f7-2b4d-4e6f-8a0c-1e3d5f7b9c54",
+          "AutoScreenScale": true,
+          "Opacity": 1,
+          "Scale": 1,
+          "ZIndex": 100
+        },
+        {
+          "__type": "SpaceBox.MainMenu",
+          "__guid": "b2d4f6a8-3c5e-4f70-9b1d-2f4e6a8c0d65",
+          "MaxPlayersCap": 32
+        }
+      ]
+    }
+  ],
+  "SceneProperties": {
+    "FixedUpdateFrequency": 50,
+    "MaxFixedUpdates": 5,
+    "NetworkFrequency": 60,
+    "NetworkInterpolation": true,
+    "ThreadedAnimation": true,
+    "TimeScale": 1,
+    "UseFixedUpdate": true
+  },
+  "Title": "menu",
+  "Description": "Main menu: play solo, host, or find a game.",
+  "ResourceVersion": 1,
+  "__references": [],
+  "__version": 1
+}

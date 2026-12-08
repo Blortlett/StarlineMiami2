@@ -1,0 +1,150 @@
+MainMenu {
+	position: absolute;
+	top: 0; left: 0; right: 0; bottom: 0;
+	flex-direction: row;
+	align-items: center;
+	padding: 0 7%;
+	gap: 48px;
+	pointer-events: all;
+	font-family: Poppins;
+	color: white;
+	background: radial-gradient(circle at 75% 40%, rgba(70, 40, 120, 0.55), rgba(6, 5, 14, 0.96) 70%);
+}
+
+// ── Left column: title + nav
+
+.mm-side {
+	flex-direction: column;
+	width: 420px;
+	flex-shrink: 0;
+	height: 72%;
+	justify-content: space-between;
+}
+
+.mm-title-wrap { flex-direction: column; }
+.mm-kicker { font-size: 13px; font-weight: 700; letter-spacing: 6px; color: #c79bff; opacity: 0.85; }
+.mm-title { font-size: 64px; font-weight: 800; letter-spacing: 8px; white-space: nowrap; }
+
+.mm-nav { flex-direction: column; gap: 10px; }
+
+.mm-btn {
+	font-size: 20px;
+	font-weight: 700;
+	letter-spacing: 4px;
+	padding: 14px 22px;
+	border-left: 3px solid rgba(255, 255, 255, 0);
+	color: rgba(255, 255, 255, 0.75);
+	cursor: pointer;
+	transition: all 0.12s ease;
+
+	&:hover { color: white; background-color: rgba(255, 255, 255, 0.06); border-left: 3px solid #c79bff; }
+	&.on { color: white; background-color: rgba(199, 155, 255, 0.14); border-left: 3px solid #c79bff; }
+	&.quit { margin-top: 18px; color: rgba(255, 255, 255, 0.45); }
+}
+
+.mm-foot { font-size: 12px; letter-spacing: 2px; color: rgba(255, 255, 255, 0.4); }
+
+// ── Right page
+
+.mm-page {
+	flex-direction: column;
+	flex-grow: 1;
+	max-width: 900px;
+	height: 72%;
+	padding: 28px 32px;
+	gap: 22px;
+	background: linear-gradient(to bottom, rgba(26, 20, 36, 0.92), rgba(11, 9, 16, 0.92));
+	border: 1px solid rgba(196, 140, 255, 0.3);
+	border-radius: 14px;
+	box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7);
+}
+
+.mm-head { font-size: 26px; font-weight: 800; letter-spacing: 6px; flex-shrink: 0; }
+.mm-head-row { flex-direction: row; align-items: center; flex-shrink: 0; .mm-head { flex-grow: 1; } }
+
+.mm-field { flex-direction: column; gap: 8px; }
+.mm-label { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: rgba(255, 255, 255, 0.55); }
+.mm-row { flex-direction: row; align-items: center; gap: 10px; }
+
+.mm-input {
+	font-size: 18px;
+	padding: 10px 14px;
+	min-width: 360px;
+	background-color: rgba(255, 255, 255, 0.06);
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	border-radius: 6px;
+	color: white;
+	&.grow { flex-grow: 1; }
+	&:focus { border: 1px solid #c79bff; }
+}
+
+.mm-step, .mm-chip, .mm-small {
+	font-weight: 700;
+	letter-spacing: 2px;
+	padding: 8px 16px;
+	border: 1px solid rgba(255, 255, 255, 0.16);
+	border-radius: 6px;
+	cursor: pointer;
+	color: rgba(255, 255, 255, 0.8);
+	&:hover { background-color: rgba(255, 255, 255, 0.08); color: white; }
+	&.on { background-color: rgba(199, 155, 255, 0.22); border: 1px solid #c79bff; color: white; }
+	&.off { opacity: 0.45; pointer-events: none; }
+}
+.mm-step { font-size: 20px; width: 44px; justify-content: center; }
+.mm-small { font-size: 12px; }
+.mm-value { font-size: 22px; font-weight: 700; width: 48px; justify-content: center; }
+
+.mm-go {
+	margin-top: auto;
+	align-self: flex-start;
+	font-size: 18px;
+	font-weight: 800;
+	letter-spacing: 4px;
+	padding: 14px 30px;
+	border-radius: 8px;
+	background-color: #8f5cff;
+	cursor: pointer;
+	&:hover { background-color: #a57bff; }
+}
+
+// ── Server list
+
+.mm-list {
+	flex-direction: column;
+	flex-grow: 1;
+	overflow-y: scroll;
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	border-radius: 8px;
+}
+
+.mm-list-head, .mm-lobby {
+	flex-direction: row;
+	align-items: center;
+	padding: 10px 16px;
+	flex-shrink: 0;
+	.c-name { flex-grow: 1; flex-direction: row; align-items: center; gap: 8px; }
+	.c-players { width: 110px; }
+	.c-ping { width: 70px; justify-content: flex-end; }
+}
+
+.mm-list-head {
+	font-size: 11px; font-weight: 700; letter-spacing: 2px;
+	color: rgba(255, 255, 255, 0.5);
+	background-color: rgba(255, 255, 255, 0.04);
+}
+
+.mm-lobby {
+	font-size: 16px;
+	border-top: 1px solid rgba(255, 255, 255, 0.05);
+	cursor: pointer;
+	&:hover { background-color: rgba(199, 155, 255, 0.12); }
+	&.off { opacity: 0.4; cursor: default; &:hover { background-color: rgba(0, 0, 0, 0); } }
+
+	.tag {
+		font-size: 10px; font-weight: 700; letter-spacing: 1px;
+		padding: 2px 6px; border-radius: 4px;
+		background-color: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.7);
+	}
+}
+
+.mm-empty { padding: 30px 16px; color: rgba(255, 255, 255, 0.45); font-size: 15px; }
