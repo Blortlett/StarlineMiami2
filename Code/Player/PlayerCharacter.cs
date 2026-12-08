@@ -794,6 +794,24 @@ public class PlayerCharacter : CharacterBase
 
 	public override int RoundsLeft( ItemDefinition ammo ) => Player?.Inventory?.Count( ammo ) ?? 0;
 
+	// A magazine gun's rounds live on its inventory stack (ItemStack.Loaded), so they go wherever the gun goes.
+	protected override int MagazineSlot => Player?.Inventory?.ActiveHotbar ?? -1;
+
+	protected override int StoredMagazine( ItemDefinition gun ) =>
+		Player?.Inventory?.ActiveItem is ItemStack s && s.Item == gun ? s.Loaded : -1;
+
+	protected override void StoreMagazine( ItemDefinition gun, int rounds )
+	{
+		if ( Net.IsAuthority ) Player?.Inventory?.SetMagazine( MagazineSlot, gun, rounds );
+	}
+
+	protected override void HostMagazineChanged( int slot, ItemDefinition gun, int delta )
+	{
+		var inv = Net.InventoryOf( Scene, Network.OwnerId );
+		if ( inv is null || slot < 0 || slot >= inv.Slots.Length || inv.Slots[slot] is not ItemStack s || s.Item != gun ) return;
+		inv.SetMagazine( slot, gun, ItemStack.Magazine( gun, s.Loaded ) + delta );
+	}
+
 	TimeSince _sinceDryToast = 999f;
 
 	protected override void OnDryFire( ItemDefinition gun )

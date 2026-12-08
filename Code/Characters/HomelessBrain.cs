@@ -112,7 +112,7 @@ public partial class NpcCharacter
 		var me = Me2;
 		if ( _crumbs.Count == 0 || (me - _crumbs[^1]).LengthSquared > 60f * 60f ) { if ( _crumbs.Count < 400 ) _crumbs.Add( me ); }
 		var them = new Vector2( t.LocalPosition.x, t.LocalPosition.y );
-		bool los = !Interior.ClipSegment( me, them ).Hit;
+		bool los = !Interior.ClipShot( me, them ).Hit;
 
 		if ( los )
 		{

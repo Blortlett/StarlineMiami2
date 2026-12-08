@@ -41,7 +41,7 @@ public sealed class HouseLocks : GameObjectSystem
 	readonly record struct Box( StationHouse House, Vector2 Min, Vector2 Max );
 
 	readonly Dictionary<Guid, Info> _info = new();
-	readonly Dictionary<ShipInterior, (List<Gate> Gates, List<Box> Boxes)> _byInterior = new();
+	readonly Dictionary<ShipInterior, (List<Gate> Gates, List<Box> Boxes, List<Gate> Doorways)> _byInterior = new();
 	float _poll;
 
 	public const float PollInterval = 1f;
@@ -257,11 +257,12 @@ public sealed class HouseLocks : GameObjectSystem
 
 	// ───────────────────────────── Walls in locked doorways ─────────────────────────────
 
-	(List<Gate> Gates, List<Box> Boxes) Layout( ShipInterior interior )
+	(List<Gate> Gates, List<Box> Boxes, List<Gate> Doorways) Layout( ShipInterior interior )
 	{
 		if ( _byInterior.TryGetValue( interior, out var cached ) && cached.Boxes.All( b => b.House.IsValid() ) ) return cached;
 		var gates = new List<Gate>();
 		var boxes = new List<Box>();
+		var doorways = new List<Gate>();
 		foreach ( var h in StationHouse.In( interior.Ship ) )
 		{
 			if ( !h.Lockable || h.Rooms.Count == 0 ) continue;
@@ -271,15 +272,17 @@ public sealed class HouseLocks : GameObjectSystem
 			{
 				var d = h.DoorPoint( i );
 				min = Vector2.Min( min, d ); max = Vector2.Max( max, d );
-				if ( !h.IsOutsideDoor( i ) || i >= h.DoorAlong.Count ) continue;
+				if ( i >= h.DoorAlong.Count ) continue;
 				float a = h.DoorAlong[i].DegreeToRadian();
 				var along = new Vector2( MathF.Cos( a ), MathF.Sin( a ) );
 				var across = new Vector2( -along.y, along.x );
-				gates.Add( new Gate( h, i, new ShipInterior.WallRect( d, across, along, GateHalfDepth, GateHalfWidth ) ) );
+				var gate = new Gate( h, i, new ShipInterior.WallRect( d, across, along, GateHalfDepth, GateHalfWidth ) );
+				doorways.Add( gate );
+				if ( h.IsOutsideDoor( i ) ) gates.Add( gate );
 			}
 			boxes.Add( new Box( h, min - 150f, max + 150f ) );
 		}
-		var layout = (gates, boxes);
+		var layout = (gates, boxes, doorways);
 		_byInterior[interior] = layout;
 		return layout;
 	}
@@ -289,7 +292,7 @@ public sealed class HouseLocks : GameObjectSystem
 	public bool PushOutOfGates( ShipInterior interior, CharacterBase who, ref Vector2 p, float radius )
 	{
 		if ( _info.Count == 0 ) return false;
-		var (gates, _) = Layout( interior );
+		var (gates, _, _) = Layout( interior );
 		bool moved = false;
 		float reach = GateHalfWidth + radius + 10f;
 		foreach ( var g in gates )
@@ -299,6 +302,49 @@ public sealed class HouseLocks : GameObjectSystem
 			moved |= ShipInterior.PushOut( ref p, g.Rect, radius );
 		}
 		return moved;
+	}
+
+	/// <summary>
+	/// Shots and sight lines: clip a segment (ship-local XY) against the closed doors of the lockable houses (the slum
+	/// houses with real doors, inside and outside ones). Door models are local visuals that may not be loaded on this machine
+	/// (a dedicated host, or a section off this camera), so the door's state is worked out from the same rule
+	/// <see cref="DoorSystem"/> uses: a doorway is open while a character it opens for stands within
+	/// <see cref="DoorSystem.StayOpen"/>, otherwise shut. Lowers <paramref name="best"/> (0..1) to where it stops; true if it did.
+	/// </summary>
+	public bool ClipClosedDoors( ShipInterior interior, Vector2 from, Vector2 to, ref float best )
+	{
+		var doorways = Layout( interior ).Doorways;
+		if ( doorways.Count == 0 ) return false;
+		var d = to - from;
+		var min = Vector2.Min( from, to ) - GateHalfWidth; var max = Vector2.Max( from, to ) + GateHalfWidth;
+		bool hit = false;
+		foreach ( var g in doorways )
+		{
+			var c = g.Rect.Center;
+			if ( c.x < min.x || c.y < min.y || c.x > max.x || c.y > max.y ) continue;
+			float t = best;
+			if ( !ShipInterior.ClipRect( from, d, g.Rect, ref t ) || t >= best ) continue;
+			if ( IsDoorOpen( interior, g ) ) continue;
+			best = t; hit = true;
+		}
+		return hit;
+	}
+
+	/// <summary>Is doorway <paramref name="g"/> standing open: someone it opens for is close by (see <see cref="DoorSystem"/>)?</summary>
+	bool IsDoorOpen( ShipInterior interior, in Gate g )
+	{
+		float r = DoorSystem.StayOpen;
+		float z = g.House.Doors[g.Door].z;
+		foreach ( var c in CharacterBase.All )
+		{
+			if ( !c.IsValid() || c.Health <= 0f || c.IsEva || c.Interior != interior ) continue;
+			var p = c.LocalPosition;
+			if ( MathF.Abs( p.z - z ) > 150f || (new Vector2( p.x, p.y ) - g.Rect.Center).LengthSquared > r * r ) continue;
+			if ( g.House.IsOutsideDoor( g.Door ) && IsDoorLocked( g.House, g.Door )
+				&& !AllowsThrough( g.House, g.Door, c ) && !IsInside( g.House, c ) ) continue;     // locked to them: stays shut
+			return true;
+		}
+		return false;
 	}
 
 	/// <summary>The lockable house a ship-local point is in, or null.</summary>

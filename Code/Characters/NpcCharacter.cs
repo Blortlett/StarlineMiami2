@@ -16,10 +16,18 @@ namespace SpaceBox;
 public partial class NpcCharacter : CharacterBase
 {
 	/// <summary>The gun it carries (and drops). Default: a Rusty Pistol (a Pistol for ship captains).</summary>
-	[Property, Group( "Gear" )] public ItemDefinition Weapon { get; set; }
+	[Property, Group( "Gear" )] public ItemDefinition Weapon
+	{
+		get => _weapon;
+		set { if ( value != _weapon ) WeaponLoaded = -1; _weapon = value; }   // a different gun comes full
+	}
+	ItemDefinition _weapon;
 
 	/// <summary>Rounds carried for it (and dropped).</summary>
 	[Property, Group( "Gear" )] public int Rounds { get; set; } = 12;
+
+	/// <summary>Rounds in <see cref="Weapon"/>'s magazine (-1 = never fired, full). Dropped with the gun.</summary>
+	public int WeaponLoaded { get; set; } = -1;
 
 	[Property, Group( "Look" )] public Color Tint { get; set; } = new Color( 1f, 0.62f, 0.5f );
 
@@ -189,6 +197,7 @@ public partial class NpcCharacter : CharacterBase
 	void DropGear()
 	{
 		var drops = new List<ItemStack>();
+		int loaded = Weapon?.HasMagazine == true ? WeaponLoaded : -1;
 		if ( IsHomeless )
 		{
 			if ( HomelessCash > 0 && Items.Cash is not null ) drops.Add( new ItemStack( Items.Cash, HomelessCash ) );   // just cash, not the bat
@@ -198,9 +207,9 @@ public partial class NpcCharacter : CharacterBase
 			// Ordinary civilians: a bit of pocket cash.
 			int cash = Random.Shared.Next( CivilianCashMin, Math.Max( CivilianCashMin, CivilianCashMax ) + 1 );
 			if ( cash > 0 && Items.Cash is not null ) drops.Add( new ItemStack( Items.Cash, cash ) );
-			if ( Weapon is not null ) drops.Add( new ItemStack( Weapon, 1 ) );
+			if ( Weapon is not null ) drops.Add( new ItemStack( Weapon, 1, loaded ) );
 		}
-		else if ( Weapon is not null ) drops.Add( new ItemStack( Weapon, 1 ) );
+		else if ( Weapon is not null ) drops.Add( new ItemStack( Weapon, 1, loaded ) );
 		if ( Weapon?.AmmoItem is not null && Rounds > 0 ) drops.Add( new ItemStack( Weapon.AmmoItem, Rounds ) );
 		Rounds = 0;
 
@@ -211,9 +220,9 @@ public partial class NpcCharacter : CharacterBase
 			if ( !IsEva && Ship.IsValid() )
 			{
 				var p = Interior.IsValid() ? Interior.ResolveCircle( new Vector2( LocalPosition.x + off.x, LocalPosition.y + off.y ), 12f ) : new Vector2( LocalPosition.x + off.x, LocalPosition.y + off.y );
-				Pickup.SpawnInterior( Ship, new Vector3( p.x, p.y, 0 ), drops[i].Item, drops[i].Count );
+				Pickup.SpawnInterior( Ship, new Vector3( p.x, p.y, 0 ), drops[i].Item, drops[i].Count, drops[i].Loaded );
 			}
-			else Pickup.Spawn( Scene, WorldPosition + off, drops[i].Item, drops[i].Count, off.Normal * 60f );
+			else Pickup.Spawn( Scene, WorldPosition + off, drops[i].Item, drops[i].Count, off.Normal * 60f, drops[i].Loaded );
 		}
 	}
 
@@ -228,6 +237,10 @@ public partial class NpcCharacter : CharacterBase
 	}
 
 	public override int RoundsLeft( ItemDefinition ammo ) => Rounds;
+
+	protected override int StoredMagazine( ItemDefinition gun ) => gun == Weapon ? WeaponLoaded : -1;
+
+	protected override void StoreMagazine( ItemDefinition gun, int rounds ) { if ( gun == Weapon ) WeaponLoaded = rounds; }
 
 	// ───────────────────────────── Test hooks ─────────────────────────────
 

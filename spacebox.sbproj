@@ -1,12 +1,12 @@
 {
   "Title": "SpaceBox",
   "Type": "game",
-  "Org": "local",
+  "Org": "bigcity",
   "OrgTitle": null,
   "Ident": "spacebox",
   "Schema": 1,
   "IncludeSourceFiles": false,
-  "Resources": null,
+  "Resources": "scenes/space.scene\nsectors/*\nitems/*.item\nloot/*\nwardrobes/*.wardrobe\ndialogue/*\nmail/*\nrecipes/*\nsounds/music/*.sound\nsounds/ambience/*.sound\nsounds/casino/*.sound\nprefabs/placeables/*\nmodels/fx/sm_misslebody.vmdl\nmaterials/scifi_space/glow.vmat\nui/map/*",
   "PublishUsedAssetsOnly": true,
   "PackageReferences": [],
   "EditorReferences": null,
@@ -28,6 +28,18 @@
     "PerMapRanking": false,
     "LeaderboardType": "None",
     "CsProjName": "",
-    "StartupScene": "scenes/menu.scene"
+    "StartupScene": "scenes/menu.scene",
+    "RecommendedMinPlayers": 0,
+    "RecommendedMaxPlayers": 16,
+    "Coop": true,
+    "Versus": true,
+    "WorkshopTags": [
+      "Action",
+      "Adventure",
+      "Exploration",
+      "Simulation",
+      "Social"
+    ],
+    "WorkshopId": 3852826765
   }
 }

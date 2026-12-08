@@ -32,7 +32,7 @@ public static class CargoLoss
 				? (rng.NextDouble() < keep ? 1 : 0)
 				: (int)MathF.Floor( st.Count * keep + 0.0001f );   // epsilon: 50 × 0.6 must give 30, not 29
 
-			if ( n > 0 ) kept.Add( new ItemStack( st.Item, n ) );
+			if ( n > 0 ) kept.Add( new ItemStack( st.Item, n, st.Loaded ) );
 		}
 		return kept;
 	}
@@ -44,7 +44,7 @@ public static class CargoLoss
 		{
 			if ( s?.Item is null || s.Count <= 0 ) continue;
 			var dir = Rotation.FromYaw( Game.Random.Float( 0f, 360f ) ).Forward;
-			Pickup.Spawn( scene, at + dir * Game.Random.Float( 40f, 220f ), s.Item, s.Count, dir * Game.Random.Float( 150f, 450f ) );
+			Pickup.Spawn( scene, at + dir * Game.Random.Float( 40f, 220f ), s.Item, s.Count, dir * Game.Random.Float( 150f, 450f ), s.Loaded );
 		}
 	}
 }

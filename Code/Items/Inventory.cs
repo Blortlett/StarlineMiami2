@@ -7,8 +7,15 @@ public sealed class ItemStack
 {
 	public ItemDefinition Item { get; set; }
 	public int Count { get; set; }
-	public ItemStack( ItemDefinition item, int count ) { Item = item; Count = count; }
-	public ItemStack Clone() => new( Item, Count );
+	/// <summary>A magazine gun's rounds in its magazine; -1 = never used, which reads as full (<see cref="Magazine"/>).
+	/// It belongs to the gun, so it goes wherever the gun goes: a crate, a pickup, another player.</summary>
+	public int Loaded { get; set; } = -1;
+	public ItemStack( ItemDefinition item, int count, int loaded = -1 ) { Item = item; Count = count; Loaded = loaded; }
+	public ItemStack Clone() => new( Item, Count, Loaded );
+
+	/// <summary>Rounds in <paramref name="gun"/>'s magazine for a stored <paramref name="loaded"/> value (-1 = full).</summary>
+	public static int Magazine( ItemDefinition gun, int loaded ) =>
+		gun is null || !gun.HasMagazine ? 0 : loaded < 0 ? gun.MagazineSize : Math.Min( loaded, gun.MagazineSize );
 }
 
 /// <summary>
@@ -66,9 +73,10 @@ public abstract class ItemContainer : Component
 		if ( Networking.IsActive ) NetContents = Encode( _slots );
 	}
 
-	/// <summary>Slots as text: "path,count" per slot, empty slots blank, separated by ';'.</summary>
+	/// <summary>Slots as text: "path,count" per slot (",loaded" added for a used magazine gun), empty slots blank,
+	/// separated by ';'.</summary>
 	static string Encode( ItemStack[] slots ) =>
-		slots is null ? "" : string.Join( ";", slots.Select( s => s?.Item is null ? "" : $"{s.Item.ResourcePath},{s.Count}" ) );
+		slots is null ? "" : string.Join( ";", slots.Select( s => s?.Item is null ? "" : s.Loaded >= 0 ? $"{s.Item.ResourcePath},{s.Count},{s.Loaded}" : $"{s.Item.ResourcePath},{s.Count}" ) );
 
 	void Decode()
 	{
@@ -80,10 +88,11 @@ public abstract class ItemContainer : Component
 		for ( int i = 0; i < parts.Length && i < _slots.Length; i++ )
 		{
 			if ( parts[i].Length == 0 ) continue;
-			int comma = parts[i].LastIndexOf( ',' );
-			if ( comma <= 0 || !int.TryParse( parts[i][(comma + 1)..], out int count ) ) continue;
-			var item = ResourceLibrary.Get<ItemDefinition>( parts[i][..comma] );
-			if ( item is not null && count > 0 ) _slots[i] = new ItemStack( item, count );
+			var f = parts[i].Split( ',' );
+			if ( f.Length < 2 || !int.TryParse( f[1], out int count ) ) continue;
+			int loaded = f.Length > 2 && int.TryParse( f[2], out int l ) ? l : -1;
+			var item = ResourceLibrary.Get<ItemDefinition>( f[0] );
+			if ( item is not null && count > 0 ) _slots[i] = new ItemStack( item, count, loaded );
 		}
 		Version++;
 	}
@@ -142,11 +151,12 @@ public abstract class ItemContainer : Component
 
 	// ───────────────────────────── Changes ─────────────────────────────
 
-	/// <summary>Adds what fits; returns how many didn't.</summary>
-	public int Add( ItemDefinition item, int count, bool preferHotbar = false )
+	/// <summary>Adds what fits; returns how many didn't. <paramref name="loaded"/>: a magazine gun's rounds
+	/// (<see cref="ItemStack.Loaded"/>; -1 = a fresh, full one).</summary>
+	public int Add( ItemDefinition item, int count, bool preferHotbar = false, int loaded = -1 )
 	{
 		if ( !Writable( nameof( Add ) ) ) return count;
-		int left = AddTo( Slots, item, count, FillOrder( preferHotbar ) );
+		int left = AddTo( Slots, item, count, FillOrder( preferHotbar ), loaded );
 		Changed();
 		return left;
 	}
@@ -200,6 +210,20 @@ public abstract class ItemContainer : Component
 		Changed();
 	}
 
+	/// <summary>Host: set the magazine of the gun <paramref name="gun"/> in <paramref name="slot"/> to
+	/// <paramref name="rounds"/> (clamped to its magazine). False if that slot doesn't hold that gun.</summary>
+	public bool SetMagazine( int slot, ItemDefinition gun, int rounds )
+	{
+		if ( !Writable( nameof( SetMagazine ) ) || gun is null || !gun.HasMagazine || slot < 0 || slot >= Slots.Length ) return false;
+		var s = Slots[slot];
+		if ( s?.Item != gun ) return false;
+		rounds = Math.Clamp( rounds, 0, gun.MagazineSize );
+		if ( s.Loaded == rounds ) return true;
+		s.Loaded = rounds;
+		Changed();
+		return true;
+	}
+
 	/// <summary>Take a whole slot out (e.g. to equip it on the ship).</summary>
 	public ItemStack TakeSlot( int slot )
 	{
@@ -229,7 +253,7 @@ public abstract class ItemContainer : Component
 		if ( !Writable( nameof( TransferSlot ) ) || slot < 0 || slot >= Slots.Length ) return 0;
 		var s = Slots[slot];
 		if ( s is null || other is null || other == this ) return 0;
-		int left = other.Add( s.Item, s.Count );
+		int left = other.Add( s.Item, s.Count, loaded: s.Loaded );
 		int moved = s.Count - left;
 		s.Count = left;
 		if ( s.Count <= 0 ) Slots[slot] = null;
@@ -259,8 +283,8 @@ public abstract class ItemContainer : Component
 			int n = Math.Min( room, st.Count );
 			var moving = a.TakeSlot( from );
 			if ( moving is null ) return;
-			if ( n < moving.Count ) a.PutInSlot( from, new ItemStack( moving.Item, moving.Count - n ) );
-			if ( !b.PutInSlot( to, new ItemStack( moving.Item, n ) ) ) a.PutInSlot( from, new ItemStack( moving.Item, n ) );
+			if ( n < moving.Count ) a.PutInSlot( from, new ItemStack( moving.Item, moving.Count - n, moving.Loaded ) );
+			if ( !b.PutInSlot( to, new ItemStack( moving.Item, n, moving.Loaded ) ) ) a.PutInSlot( from, new ItemStack( moving.Item, n, moving.Loaded ) );
 			return;
 		}
 		a.TransferSlot( from, b );
@@ -287,7 +311,7 @@ public abstract class ItemContainer : Component
 		return space;
 	}
 
-	static int AddTo( ItemStack[] slots, ItemDefinition item, int count, IEnumerable<int> order )
+	static int AddTo( ItemStack[] slots, ItemDefinition item, int count, IEnumerable<int> order, int loaded = -1 )
 	{
 		if ( item is null || count <= 0 ) return count;
 
@@ -306,7 +330,7 @@ public abstract class ItemContainer : Component
 			if ( count <= 0 ) break;
 			if ( i < 0 || i >= slots.Length || slots[i] is not null ) continue;
 			int n = Math.Min( count, item.MaxStack );
-			slots[i] = new ItemStack( item, n ); count -= n;
+			slots[i] = new ItemStack( item, n, loaded ); count -= n;
 		}
 		return count;
 	}

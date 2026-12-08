@@ -312,8 +312,8 @@ public partial class PlayerInventory
 		var overflow = new List<ItemStack>();
 		foreach ( var st in Clear() )
 		{
-			int left = cargo.Add( st.Item, st.Count );
-			if ( left > 0 ) overflow.Add( new ItemStack( st.Item, left ) );
+			int left = cargo.Add( st.Item, st.Count, loaded: st.Loaded );
+			if ( left > 0 ) overflow.Add( new ItemStack( st.Item, left, st.Loaded ) );
 		}
 		if ( overflow.Count > 0 )
 			CargoLoss.Scatter( Scene, ship.GetComponentInChildren<Airlock>()?.OutsidePoint ?? ship.WorldPosition, overflow );

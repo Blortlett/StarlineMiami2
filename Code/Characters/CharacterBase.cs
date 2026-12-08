@@ -467,13 +467,49 @@ public abstract class CharacterBase : Component
 
 	TimeSince _sinceShot = 999f;
 
-	/// <summary>Rounds sitting in each magazine gun this character has used (per gun type; see <see cref="ItemDefinition.MagazineSize"/>).</summary>
-	readonly Dictionary<ItemDefinition, int> _loaded = new();
 	ItemDefinition _reloading;
 	TimeSince _sinceLoad;
 
-	/// <summary>Rounds loaded in <paramref name="gun"/>'s magazine (0 for a gun without one).</summary>
-	public int LoadedRounds( ItemDefinition gun ) => gun is not null && _loaded.TryGetValue( gun, out var n ) ? n : 0;
+	// The rounds in a magazine belong to the gun (ItemStack.Loaded, NpcCharacter.WeaponLoaded), not to whoever holds it,
+	// and a gun nobody has used yet comes full. The holder's machine keeps its own count of what it fired and loaded
+	// (_mags, by MagazineSlot) because its inventory is the host's mirror and lags a shot or two behind. An entry is
+	// trusted for a couple of seconds after it last changed; after that the stored value has caught up and wins.
+	readonly Dictionary<int, (ItemDefinition Gun, int Rounds, TimeSince Since)> _mags = new();
+	const float MagazineTrust = 2f;
+
+	/// <summary>Rounds loaded in <paramref name="gun"/>'s magazine, the held gun (0 for a gun without one).</summary>
+	public int LoadedRounds( ItemDefinition gun )
+	{
+		if ( gun is null || !gun.HasMagazine ) return 0;
+		if ( _mags.TryGetValue( MagazineSlot, out var m ) && m.Gun == gun && m.Since < MagazineTrust ) return m.Rounds;
+		return ItemStack.Magazine( gun, StoredMagazine( gun ) );
+	}
+
+	/// <summary>Set the held <paramref name="gun"/>'s magazine: this machine's count now, and the stored one where this
+	/// machine owns it (the host, or offline); a client's change reaches the host through the shot or reload broadcast.</summary>
+	void SetLoadedRounds( ItemDefinition gun, int rounds )
+	{
+		rounds = Math.Clamp( rounds, 0, gun.MagazineSize );
+		_mags[MagazineSlot] = (gun, rounds, 0f);
+		StoreMagazine( gun, rounds );
+	}
+
+	/// <summary>Test hook: empty (or fill) the held gun's magazine.</summary>
+	public void SetLoadedRoundsForTest( int rounds ) { if ( HeldWeapon is { HasMagazine: true } g ) SetLoadedRounds( g, rounds ); }
+
+	/// <summary>Which of this character's guns the held one is (a player's hotbar slot), for <see cref="_mags"/> and the
+	/// host's copy. -1 = no slot (an NPC's one gun).</summary>
+	protected virtual int MagazineSlot => -1;
+
+	/// <summary>The held <paramref name="gun"/>'s stored rounds (-1 = never used, full).</summary>
+	protected virtual int StoredMagazine( ItemDefinition gun ) => -1;
+
+	/// <summary>Store the held <paramref name="gun"/>'s rounds, where this machine may (see <see cref="SetLoadedRounds"/>).</summary>
+	protected virtual void StoreMagazine( ItemDefinition gun, int rounds ) { }
+
+	/// <summary>Host: a remote player's gun in hotbar <paramref name="slot"/> gained (or lost) <paramref name="delta"/>
+	/// rounds on their machine.</summary>
+	protected virtual void HostMagazineChanged( int slot, ItemDefinition gun, int delta ) { }
 
 	/// <summary>Loading rounds into the held gun's magazine right now.</summary>
 	public bool IsReloading => _reloading is not null;
@@ -520,8 +556,8 @@ public abstract class CharacterBase : Component
 			int got = 0;
 			while ( got < want && (gun.AmmoItem is null || TakeRound( gun.AmmoItem )) ) got++;
 			if ( got <= 0 ) return;
-			_loaded[gun] = LoadedRounds( gun ) + got;
-			ReloadEffects( gun.AmmoItem?.ResourcePath, got, false );
+			SetLoadedRounds( gun, LoadedRounds( gun ) + got );
+			ReloadEffects( gun.ResourcePath, MagazineSlot, gun.AmmoItem?.ResourcePath, got, false );
 			PlayWeaponSound( gun.RackSound );
 			return;
 		}
@@ -530,9 +566,9 @@ public abstract class CharacterBase : Component
 		_sinceLoad = 0f;
 
 		if ( LoadedRounds( gun ) >= gun.MagazineSize || (gun.AmmoItem is not null && !TakeRound( gun.AmmoItem )) ) { FinishRoundReload( gun ); return; }
-		_loaded[gun] = LoadedRounds( gun ) + 1;
+		SetLoadedRounds( gun, LoadedRounds( gun ) + 1 );
 		_reloadLoaded++;
-		ReloadEffects( gun.AmmoItem?.ResourcePath, 1, true );
+		ReloadEffects( gun.ResourcePath, MagazineSlot, gun.AmmoItem?.ResourcePath, 1, true );
 		PlayWeaponSound( gun.MagInSound );
 		if ( LoadedRounds( gun ) >= gun.MagazineSize ) FinishRoundReload( gun );
 	}
@@ -545,13 +581,17 @@ public abstract class CharacterBase : Component
 	}
 
 	/// <summary>Rounds loaded, on every machine: the hold type's reload animation (<paramref name="animate"/>; a whole-magazine
-	/// reload played it at the start instead), and on the host a remote player's rounds come out of their inventory (the owner
-	/// only predicted it).</summary>
+	/// reload played it at the start instead), and on the host a remote player's rounds come out of their inventory and go
+	/// into the gun in hotbar <paramref name="slot"/> (the owner only predicted it).</summary>
 	[Rpc.Broadcast]
-	void ReloadEffects( string ammoPath, int count, bool animate )
+	void ReloadEffects( string gunPath, int slot, string ammoPath, int count, bool animate )
 	{
-		if ( Net.IsAuthority && IsProxy && this is PlayerCharacter && !string.IsNullOrEmpty( ammoPath ) )
-			Net.InventoryOf( Scene, Network.OwnerId )?.Remove( ResourceLibrary.Get<ItemDefinition>( ammoPath ), count );
+		if ( Net.IsAuthority && IsProxy && this is PlayerCharacter )
+		{
+			if ( !string.IsNullOrEmpty( ammoPath ) )
+				Net.InventoryOf( Scene, Network.OwnerId )?.Remove( ResourceLibrary.Get<ItemDefinition>( ammoPath ), count );
+			HostMagazineChanged( slot, ResourceLibrary.Get<ItemDefinition>( gunPath ), count );
+		}
 		if ( animate ) Anim?.Target?.Set( "b_reload", true );
 	}
 
@@ -594,7 +634,7 @@ public abstract class CharacterBase : Component
 				if ( !StartReload() && !IsReloading ) DryFire( gun );
 				return ShotResult.Empty;
 			}
-			_loaded[gun] = LoadedRounds( gun ) - 1;
+			SetLoadedRounds( gun, LoadedRounds( gun ) - 1 );
 			_reloading = null;
 		}
 		else if ( gun.AmmoItem is not null && !TakeRound( gun.AmmoItem ) )
@@ -608,13 +648,15 @@ public abstract class CharacterBase : Component
 		var ship = !IsEva && Ship.IsValid() ? Ship.GameObject : null;
 		// A magazine gun's round left the bag when it was loaded (ReloadEffects), so the shot takes nothing more.
 		var ammoPath = gun.HasMagazine ? null : gun.AmmoItem?.ResourcePath;
+		// ...it comes out of the magazine instead, which the host takes from the gun in this hotbar slot.
+		var magGun = gun.HasMagazine ? gun.ResourcePath : null;
 		for ( int i = 0; i < Math.Max( 1, gun.Pellets ); i++ )
 		{
 			var shot = HandWeapon.Fire( this, gun, aim );
 			var from = ship is null ? shot.From : ship.WorldTransform.PointToLocal( shot.From );
 			var to = ship is null ? shot.To : ship.WorldTransform.PointToLocal( shot.To );
 			var impact = shot.Victim.IsValid() ? ShotImpact.Flesh : shot.Blocked ? ShotImpact.Wall : ShotImpact.None;
-			ShotEffects( ship, ship is not null, from, to, gun.TracerColor, impact, i == 0 ? ammoPath : null );
+			ShotEffects( ship, ship is not null, from, to, gun.TracerColor, impact, i == 0 ? ammoPath : null, i == 0 ? magGun : null, MagazineSlot );
 		}
 		PlayWeaponSound( gun.FireSound );
 		return ShotResult.Fired;
@@ -697,13 +739,17 @@ public abstract class CharacterBase : Component
 
 	/// <summary>A hand-weapon shot's visuals on every machine: the recoil animation, the tracer and the impact.
 	/// <paramref name="inShip"/>: the points are local to <paramref name="ship"/> and the tracer rides along with it.
-	/// On the host, a remote player's shot also takes its round from their inventory (<paramref name="ammoPath"/>; the
-	/// shooter only predicted it).</summary>
+	/// On the host, a remote player's shot also takes its round from their inventory (<paramref name="ammoPath"/>) or from
+	/// the magazine of the gun <paramref name="magGun"/> in hotbar <paramref name="magSlot"/> (the shooter only predicted it).</summary>
 	[Rpc.Broadcast]
-	void ShotEffects( GameObject ship, bool inShip, Vector3 from, Vector3 to, Color color, ShotImpact impact, string ammoPath )
+	void ShotEffects( GameObject ship, bool inShip, Vector3 from, Vector3 to, Color color, ShotImpact impact, string ammoPath, string magGun, int magSlot )
 	{
-		if ( Net.IsAuthority && IsProxy && this is PlayerCharacter && !string.IsNullOrEmpty( ammoPath ) )
-			Net.InventoryOf( Scene, Network.OwnerId )?.Remove( ResourceLibrary.Get<ItemDefinition>( ammoPath ), 1 );
+		if ( Net.IsAuthority && IsProxy && this is PlayerCharacter )
+		{
+			if ( !string.IsNullOrEmpty( ammoPath ) )
+				Net.InventoryOf( Scene, Network.OwnerId )?.Remove( ResourceLibrary.Get<ItemDefinition>( ammoPath ), 1 );
+			if ( !string.IsNullOrEmpty( magGun ) ) HostMagazineChanged( magSlot, ResourceLibrary.Get<ItemDefinition>( magGun ), -1 );
+		}
 
 		if ( inShip && !ship.IsValid() ) return;   // that ship doesn't exist here
 		if ( Net.IsAuthority && inShip ) NpcCharacter.HeardGunshot( this, ship.GetComponent<Ship>(), from );   // scientists run, pirates come

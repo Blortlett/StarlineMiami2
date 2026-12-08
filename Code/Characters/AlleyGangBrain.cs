@@ -171,7 +171,7 @@ public partial class NpcCharacter
 		var t = _crewTarget;
 		var me = Me2;
 		var them = new Vector2( t.IsValid() ? t.LocalPosition.x : 0f, t.IsValid() ? t.LocalPosition.y : 0f );
-		bool los = t.IsValid() && !Interior.ClipSegment( me, them ).Hit;
+		bool los = t.IsValid() && !Interior.ClipShot( me, them ).Hit;
 		if ( los ) _sinceSeen = 0f;
 		if ( !t.IsValid() || t.Health <= 0f || t.Ship != Ship || t.IsEva || !t.IsOnFoot || _sinceSeen > GiveUpTime
 			|| (me - Crew.Center).Length > CrewLeash || (them - Crew.Center).Length > CrewLeash )

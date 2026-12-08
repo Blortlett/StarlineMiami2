@@ -15,6 +15,8 @@ public class Pickup : Component
 {
 	[Property] public ItemDefinition Item { get; set; }
 	[Sync( SyncFlags.FromHost )] public int Count { get; set; }
+	/// <summary>A magazine gun's rounds in its magazine (<see cref="ItemStack.Loaded"/>; -1 = full). Kept when picked up.</summary>
+	[Sync( SyncFlags.FromHost )] public int Loaded { get; set; } = -1;
 	public Vector3 Velocity;
 	/// <summary>Interior mode: the ship whose floor this lies on (null = floating in space). Host side.</summary>
 	public Ship Ship;
@@ -29,7 +31,7 @@ public class Pickup : Component
 	protected override void OnStart() => _age = 0f;
 
 	/// <summary>Host side: a floating pickup. Null (and nothing spawned) on a client.</summary>
-	public static Pickup Spawn( Scene scene, Vector3 position, ItemDefinition item, int count, Vector3 velocity )
+	public static Pickup Spawn( Scene scene, Vector3 position, ItemDefinition item, int count, Vector3 velocity, int loaded = -1 )
 	{
 		if ( !Net.IsAuthority ) { Log.Warning( "Pickup.Spawn on a client: pickups are made by the host" ); return null; }
 		var go = new GameObject( true, $"Pickup ({item?.DisplayName} x{count})" );
@@ -37,7 +39,7 @@ public class Pickup : Component
 		go.WorldPosition = position;
 		go.WorldRotation = Rotation.Random;
 		var p = go.Components.Create<Pickup>();
-		p.Item = item; p.Count = count; p.Velocity = velocity.WithZ( 0 );
+		p.Item = item; p.Count = count; p.Loaded = loaded; p.Velocity = velocity.WithZ( 0 );
 		Effects.CreateGlow( go, (item?.IconColor ?? Color.White) * 1.6f, new Vector3( 34, 34, 34 ) );
 		Effects.CreateLight( go, item?.IconColor ?? Color.White, 140f );
 		go.Components.GetOrCreate<SectorVisibility>();   // only sent to players with its sector loaded
@@ -46,7 +48,7 @@ public class Pickup : Component
 	}
 
 	/// <summary>Host side: a pickup lying on a ship's floor at a ship-local point (z is set to the floor).</summary>
-	public static Pickup SpawnInterior( Ship ship, Vector3 localPosition, ItemDefinition item, int count )
+	public static Pickup SpawnInterior( Ship ship, Vector3 localPosition, ItemDefinition item, int count, int loaded = -1 )
 	{
 		if ( !Net.IsAuthority ) { Log.Warning( "Pickup.SpawnInterior on a client: pickups are made by the host" ); return null; }
 		var interior = ship.GetComponentInChildren<ShipInterior>();
@@ -55,7 +57,7 @@ public class Pickup : Component
 		go.Flags |= GameObjectFlags.NotSaved;
 		go.LocalPosition = localPosition.WithZ( floor + 10f );
 		var p = go.Components.Create<Pickup>();
-		p.Item = item; p.Count = count; p.Ship = ship;
+		p.Item = item; p.Count = count; p.Loaded = loaded; p.Ship = ship;
 		Effects.CreateGlow( go, (item?.IconColor ?? Color.White) * 1.6f, new Vector3( 22, 22, 10 ) );
 		Effects.CreateLight( go, item?.IconColor ?? Color.White, 70f );
 		go.Components.Create<NetParent>();   // its parent (a station) may not be built yet on a joining client
@@ -127,7 +129,7 @@ public class Pickup : Component
 			GameObject.Destroy();
 			return true;
 		}
-		int left = inv.Add( Item, Count );
+		int left = inv.Add( Item, Count, loaded: Loaded );
 		if ( left < Count ) inv.Notify( $"+{Count - left} {Item.DisplayName}" );
 		Count = left;
 		if ( Count > 0 ) return false;

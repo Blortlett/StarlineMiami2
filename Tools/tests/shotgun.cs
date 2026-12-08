@@ -3,6 +3,7 @@
 // Expect:
 //  - kit: Shotgun 1, Shells 40; craft_shotgun true (14 Metal), craft_shotgun_shells true (+12);
 //  - held: hold type Shotgun, model shown;
+//  - fresh: a new shotgun reads 5 loaded (emptied for the rest);
 //  - empty pull: Empty, starts a reload; after ~2.7 s Loaded 5, shells down by 5, IsReloading false;
 //  - close shot at the dummy: several pellets land (damage > 9), Loaded 4, shells unchanged by firing;
 //  - partial reload stops when fired: R-load 1 shell then fire -> IsReloading false.
@@ -20,11 +21,14 @@ r["kit"] = new { Shotgun = inv.Count( SpaceBox.Items.Shotgun ), Shells = inv.Cou
 inv.Add( SpaceBox.Items.Metal, 20 );
 r["craft"] = new { Gun = SpaceBox.Recipes.Get( "craft_shotgun" ).TryCraft( inv ), Shells = SpaceBox.Recipes.Get( "craft_shotgun_shells" ).TryCraft( inv ), Shotguns = inv.Count( SpaceBox.Items.Shotgun ), ShellsNow = inv.Count( SpaceBox.Items.Shells ) };
 
-inv.ActiveHotbar = Array.FindIndex( inv.Slots, s => s?.Item == SpaceBox.Items.Shotgun );
+inv.Move( Array.FindIndex( inv.Slots, s => s?.Item == SpaceBox.Items.Shotgun ), 0 );   // into the hotbar
+inv.ActiveHotbar = 0;
 await Task.Delay( 300 );
 var gun = ch.HeldWeapon;
 r["held"] = new { Gun = gun?.DisplayName, Hold = ch.ShownWeapon?.HoldType.ToString(), Model = ch.HeldModelObject.IsValid(), ActiveHotbar = inv.ActiveHotbar };
 
+r["fresh"] = ch.LoadedRounds( gun );   // a gun nobody has used comes full (5)
+ch.SetLoadedRoundsForTest( 0 );
 int shells0 = inv.Count( SpaceBox.Items.Shells );
 var aimAway = ch.WorldPosition + ch.WorldRotation.Forward * 300f;
 var res = ch.FireHandWeapon( aimAway );

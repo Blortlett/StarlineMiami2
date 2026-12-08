@@ -75,7 +75,7 @@ public partial class NpcCharacter
 	{
 		var me = new Vector2( LocalPosition.x, LocalPosition.y );
 		var them = new Vector2( p.LocalPosition.x, p.LocalPosition.y );
-		return (them - me).Length <= SightRange && !Interior.ClipSegment( me, them ).Hit;
+		return (them - me).Length <= SightRange && !Interior.ClipShot( me, them ).Hit;
 	}
 
 	void GangUpdate( float dt )

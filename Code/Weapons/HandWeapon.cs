@@ -19,7 +19,7 @@ public enum ShotResult
 /// The hand-weapon shot, shared by the player and NPC characters (called from
 /// <see cref="CharacterBase.FireHandWeapon"/>, which handles the fire rate and ammo). Hitscan, flattened to the play plane:
 ///  - <b>Inside a ship</b>: the shot is worked out in ship-local 2D. It stops at the first interior wall
-///    (<see cref="ShipInterior.ClipSegment"/>; walls aren't colliders), then hits the nearest character aboard the same ship.
+///    (<see cref="ShipInterior.ClipShot"/>: walls and closed house doors; neither is a collider), then hits the nearest character aboard the same ship.
 ///  - <b>Outside</b> (spacewalk): a scene trace, so asteroids and hulls block it, then the nearest spacewalker.
 /// Bolts only ever hurt characters, never ships or asteroids. Damage goes through
 /// <see cref="CharacterBase.ApplyDamage"/> with the shooter as attacker, which is what lets it land inside a ship.
@@ -62,7 +62,7 @@ public static class HandWeapon
 		var d3 = ship.WorldRotation.Inverse * dirWorld;
 		var dir = Rotate( new Vector2( d3.x, d3.y ).Normal, spread );
 		var from = new Vector2( shooter.LocalPosition.x, shooter.LocalPosition.y ) + dir * (shooter.Radius + 2f);
-		var clip = interior.ClipSegment( from, from + dir * gun.Range );
+		var clip = interior.ClipShot( from, from + dir * gun.Range );
 
 		CharacterBase victim = null; float bestT = float.MaxValue; var end = clip.End;
 		foreach ( var c in CharacterBase.All )

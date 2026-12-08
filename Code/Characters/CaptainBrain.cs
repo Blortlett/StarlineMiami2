@@ -177,7 +177,7 @@ public partial class NpcCharacter
 		// Face them.
 		if ( dist > 0.1f ) LocalRotation = Rotation.FromYaw( MathF.Atan2( dir.y, dir.x ).RadianToDegree() );
 
-		bool los = !Interior.ClipSegment( me, them ).Hit;
+		bool los = !Interior.ClipShot( me, them ).Hit;
 		Vector2 wish;
 		if ( los )
 		{

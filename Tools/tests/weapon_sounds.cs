@@ -2,6 +2,7 @@
 // PLAY MODE (the player on foot inside something with an interior). Returns a JSON summary.
 // Expect:
 //  - sounds: every weapon item's sound slots resolve to a SoundEvent whose sound files load;
+//  - fresh: a new pistol reads 12 loaded (emptied for the rest);
 //  - pistol: empty pull starts a reload (Empty, IsReloading); firing mid-swap is refused (Cooldown, still 0 loaded);
 //    after ~1.4 s Loaded 12, 12 Small Rounds used, IsReloading false; a shot leaves 11;
 //  - R on 11/12 tops up to 12 using 1 round.
@@ -27,11 +28,14 @@ r["sounds"] = sounds;
 inv.Clear();
 pilot.GiveAdminKit();
 await Task.Delay( 100 );
-inv.ActiveHotbar = Array.FindIndex( inv.Slots, s => s?.Item == SpaceBox.Items.Pistol );
+inv.Move( Array.FindIndex( inv.Slots, s => s?.Item == SpaceBox.Items.Pistol ), 0 );   // into the hotbar
+inv.ActiveHotbar = 0;
 await Task.Delay( 300 );
 var gun = ch.HeldWeapon;
 r["held"] = gun?.DisplayName;
 
+r["fresh"] = ch.LoadedRounds( gun );   // a gun nobody has used comes full (12)
+ch.SetLoadedRoundsForTest( 0 );
 int rounds0 = inv.Count( SpaceBox.Items.SmallRounds );
 var aimAway = ch.WorldPosition + ch.WorldRotation.Forward * 300f;
 var res = ch.FireHandWeapon( aimAway );

@@ -126,7 +126,7 @@ public partial class NpcCharacter
 			_nextPoliceLook = 0.25f;
 			var me = Me2;
 			var seen = Players.Where( p => IsWanted( p ) && !Hidden( p ) ).Select( p => (p, at: new Vector2( p.LocalPosition.x, p.LocalPosition.y )) )
-				.Where( x => (x.at - me).Length <= PoliceSight && !Interior.ClipSegment( me, x.at ).Hit )
+				.Where( x => (x.at - me).Length <= PoliceSight && !Interior.ClipShot( me, x.at ).Hit )
 				.OrderBy( x => (x.at - me).LengthSquared ).Select( x => x.p ).FirstOrDefault();
 			if ( seen is not null ) { SpottedBy( seen ); PoliceChase( seen, true ); return; }
 		}
@@ -214,7 +214,7 @@ public partial class NpcCharacter
 		{
 			var them = new Vector2( t.LocalPosition.x, t.LocalPosition.y );
 			bool hidden = Hidden( t );
-			los = !hidden && (them - me).Length <= PoliceSight * 1.5f && !Interior.ClipSegment( me, them ).Hit;
+			los = !hidden && (them - me).Length <= PoliceSight * 1.5f && !Interior.ClipShot( me, them ).Hit;
 			// Out on the street they know where you are; in a house only if you've just hurt them.
 			if ( !hidden || _sinceProvoked < 10f ) _sinceSeen = 0f;
 			else if ( _sinceSeen < PoliceGiveUp - PoliceLoseIndoors ) _sinceSeen = PoliceGiveUp - PoliceLoseIndoors;

@@ -315,16 +315,35 @@ public class ShipInterior : Component
 		return new SegmentClip( best < 1f, from + d * best, best );
 	}
 
-	static void Clip( Vector2 from, Vector2 d, in WallRect w, ref float best )
+	static void Clip( Vector2 from, Vector2 d, in WallRect w, ref float best ) => ClipRect( from, d, w, ref best );
+
+	/// <summary>Segment from + d·t (t 0..1) against one box: lowers <paramref name="best"/> to where it enters; true if it did.
+	/// A start point inside the box doesn't count.</summary>
+	internal static bool ClipRect( Vector2 from, Vector2 d, in WallRect w, ref float best )
 	{
 		// Into the box's own frame, then a slab test on each axis.
 		var o = from - w.Center;
 		float ox = Vector2.Dot( o, w.AxisX ), oy = Vector2.Dot( o, w.AxisY );
-		if ( MathF.Abs( ox ) <= w.HalfX && MathF.Abs( oy ) <= w.HalfY ) return;
+		if ( MathF.Abs( ox ) <= w.HalfX && MathF.Abs( oy ) <= w.HalfY ) return false;
 		float dx = Vector2.Dot( d, w.AxisX ), dy = Vector2.Dot( d, w.AxisY );
 		float tMin = 0f, tMax = 1f;
-		if ( !Slab( ox, dx, w.HalfX, ref tMin, ref tMax ) || !Slab( oy, dy, w.HalfY, ref tMin, ref tMax ) ) return;
-		if ( tMin < best ) best = tMin;
+		if ( !Slab( ox, dx, w.HalfX, ref tMin, ref tMax ) || !Slab( oy, dy, w.HalfY, ref tMin, ref tMax ) ) return false;
+		if ( tMin >= best ) return false;
+		best = tMin;
+		return true;
+	}
+
+	/// <summary>
+	/// <see cref="ClipSegment(Vector2, Vector2)"/> for shots and sight lines: walls, and also the closed doors of houses
+	/// (<see cref="HouseLocks.ClipClosedDoors"/>). Walking uses the plain one: doors open for whoever walks up.
+	/// </summary>
+	public SegmentClip ClipShot( Vector2 from, Vector2 to )
+	{
+		var clip = ClipSegment( from, to );
+		float best = clip.Fraction;
+		if ( HouseLocks.Of( Scene ) is HouseLocks locks && locks.ClipClosedDoors( this, from, to, ref best ) )
+			return new SegmentClip( true, from + (to - from) * best, best );
+		return clip;
 	}
 
 	/// <summary>Ship-local 3D points (z ignored).</summary>
