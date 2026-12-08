@@ -1,6 +1,6 @@
 namespace SpaceBox;
 
-public enum QuestKind { EvictHomeless, LocalGang, GangHideout }
+public enum QuestKind { EvictHomeless, LocalGang, PirateRaid }
 
 /// <summary>A job on the Station Security bounty board. <see cref="Available"/> = can be accepted (the others are placeholders
 /// shown as "coming soon").</summary>
@@ -22,6 +22,17 @@ public static class QuestCatalog
 	/// editor (or copy <see cref="Build"/>'s result over it, as Tools/tests/evict_homeless.cs does).</summary>
 	public static readonly QuestListing[] Listings = Build();
 
+	/// <summary>The pirate raid's steps (<see cref="QuestLog"/> works out which one you're on from the taxi).</summary>
+	public static string[] RaidObjectives => new[]
+	{
+		"Board the taxi at the dock",
+		"Tell the pilot to fly to the pirate station",
+		"Ride to the pirate station",
+		$"Kill {QuestLog.RaidKillTarget} pirates",
+		"Return to the taxi when you're ready",
+		"Tell the pilot to take you home",
+	};
+
 	public static QuestListing[] Build() => new QuestListing[]
 	{
 		new( QuestKind.EvictHomeless,
@@ -38,12 +49,12 @@ public static class QuestCatalog
 			new[] { "Find the gang's house in the housing ring", "Kill every gang member" },
 			"Housing ring", "Medium", 1000, true ),
 
-		new( QuestKind.GangHideout,
-			"Raid Off-Station Hideout",
-			"Hit a gang hideout on another station.",
-			"The gang's bosses run things from a hideout on another station. Fly out there, board it, and wipe them out. Bring a ship and plenty of rounds.",
-			new[] { "Fly to the hideout", "Board and clear it" },
-			"Off-station", "Hard", 3000, false ),
+		new( QuestKind.PirateRaid,
+			"Raid the Pirate Station",
+			"Ride out to the pirate station at Blight and thin their numbers.",
+			"The pirates running out of the station at Blight have been hitting our freighters. Station Security has hired a ship to take you there - it'll be waiting at the nearest free dock. Board it, tell the pilot to go, and once you're docked, go in and kill twelve of them. The pilot waits for you; come back aboard when you're done and leave. Anyone aboard rides along, so bring friends and plenty of rounds.",
+			RaidObjectives,
+			"Blight · Pirate station", "Hard", 3000, true ),
 	};
 }
 

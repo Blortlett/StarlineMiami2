@@ -35,6 +35,22 @@ public class QuestLog : Component
 	[Sync( SyncFlags.FromHost )] string HouseId { get; set; }
 	[Sync( SyncFlags.FromHost )] int SyncedTotal { get; set; }
 	[Sync( SyncFlags.FromHost )] int SyncedRemaining { get; set; }
+	/// <summary>Pirate raid: the taxi's object id.</summary>
+	[Sync( SyncFlags.FromHost )] string TaxiId { get; set; }
+	/// <summary>Pirate raid: pirates killed on the station so far (stops at <see cref="RaidKillTarget"/>).</summary>
+	[Sync( SyncFlags.FromHost )] public int RaidKills { get; private set; }
+
+	/// <summary>Pirates to kill on the raid.</summary>
+	public const int RaidKillTarget = 12;
+
+	/// <summary>Pirate raid: the ride (<see cref="RaidTaxi"/>).</summary>
+	public RaidTaxi Taxi
+	{
+		get => Net.IsAuthority ? _taxi : (Guid.TryParse( TaxiId, out var id ) ? Scene.Directory.FindByGuid( id )?.GetComponent<RaidTaxi>() : null);
+		private set { _taxi = value; TaxiId = value?.GameObject.Id.ToString(); }
+	}
+	RaidTaxi _taxi;
+
 	/// <summary>Object ids of the living targets, comma separated (the HUD's markers over their heads).</summary>
 	[Sync( SyncFlags.FromHost )] string TargetIds { get; set; }
 
@@ -100,6 +116,10 @@ public class QuestLog : Component
 			case QuestKind.EvictHomeless:
 				if ( !StartEviction( station ) ) { Tell( "No squatters to evict on this station", true ); return false; }
 				break;
+			case QuestKind.PirateRaid:
+				if ( RaidTaxi.PirateSector is null ) { Tell( "Nobody knows where the pirates are", true ); return false; }
+				if ( !StartRaid( station ) ) { Tell( "Every dock is full - no room for your ride", true ); return false; }
+				break;
 			default:
 				return false;
 		}
@@ -164,8 +184,52 @@ public class QuestLog : Component
 		return true;
 	}
 
+	/// <summary>Park a taxi on the free dock pad nearest the player.</summary>
+	bool StartRaid( Ship station )
+	{
+		var ch = Net.CharacterOf( Scene, Network.OwnerId );
+		var pilot = GetComponent<PlayerPilot>() ?? Scene.GetAllComponents<PlayerPilot>().FirstOrDefault( p => p.Network.OwnerId == Network.OwnerId );
+		var taxi = RaidTaxi.Spawn( station, ch.IsValid() ? ch.WorldPosition : station.WorldPosition, pilot?.ShipPrefabs, Network.OwnerId );
+		if ( !taxi.IsValid() ) return false;
+		taxi.Quest = this;
+		Taxi = taxi;
+		RaidKills = 0;
+		return true;
+	}
+
+	protected override void OnEnabled() => NpcCharacter.PirateKilled += OnPirateKilled;
+	protected override void OnDisabled() => NpcCharacter.PirateKilled -= OnPirateKilled;
+
+	/// <summary>Host: a pirate died. Counts if it was on the station the taxi brought us to (anyone's kill: friends help).</summary>
+	void OnPirateKilled( NpcCharacter npc, GameObject attacker )
+	{
+		if ( !Net.IsAuthority || Current?.Kind != QuestKind.PirateRaid || _taxi is not RaidTaxi taxi || !taxi.IsValid() ) return;
+		if ( taxi.Cleared || !taxi.TargetStation.IsValid() || npc.Ship != taxi.TargetStation ) return;
+		RaidKills = Math.Min( RaidKillTarget, RaidKills + 1 );
+		Version++;
+		if ( RaidKills < RaidKillTarget ) { Tell( $"Pirate down - {RaidKills} / {RaidKillTarget}" ); return; }
+		taxi.Cleared = true;
+		Tell( "That's twelve. Head back to the taxi when you're ready to leave" );
+	}
+
+	/// <summary>Host: the taxi is leaving the pirate station with the hirer aboard. Job done = paid; not done = failed.</summary>
+	public void RaidLeft( RaidTaxi taxi )
+	{
+		if ( Current?.Kind != QuestKind.PirateRaid || taxi != _taxi ) return;
+		if ( taxi.Cleared ) Complete();
+		else
+		{
+			var title = Current.Title;
+			Cleanup( despawn: false );
+			Tell( $"Quest failed: {title} - you left before the job was done", true );
+		}
+	}
+
 	void Cleanup( bool despawn )
 	{
+		if ( _taxi.IsValid() ) _taxi.Release();
+		Taxi = null;
+		RaidKills = 0;
 		bool gang = Current?.Kind == QuestKind.LocalGang;
 		if ( despawn )
 			foreach ( var n in Gang )
@@ -237,6 +301,7 @@ public class QuestLog : Component
 
 	PersonalQuest BoardQuest( QuestListing q )
 	{
+		if ( q.Kind == QuestKind.PirateRaid ) return RaidQuest( q );
 		var house = House;
 		var status = new List<string>();
 		if ( house.IsValid() ) status.Add( house.DisplayName );
@@ -258,6 +323,46 @@ public class QuestLog : Component
 			Targets = q.Kind == QuestKind.EvictHomeless ? TargetPositions : null,
 			Target = () => House is StationHouse h && h.IsValid() && h.Ship.IsValid() ? h.Ship.WorldTransform.PointToWorld( h.Center ) : null,
 			Arrived = me => House is StationHouse h && h.IsValid() && me.Ship == h.Ship && !me.IsEva && h.Contains( new Vector2( me.LocalPosition.x, me.LocalPosition.y ) ),
+		};
+	}
+
+	/// <summary>The pirate raid, step by step from where the taxi is and who's aboard.</summary>
+	PersonalQuest RaidQuest( QuestListing q )
+	{
+		var taxi = Taxi;
+		var me = PlayerCharacter.Local;
+		bool aboard = taxi.IsValid() && me.IsValid() && !me.IsEva && me.Ship == taxi.Ship;
+		int step = !taxi.IsValid() ? 0
+			: taxi.State == TaxiState.Waiting ? (aboard ? 1 : 0)
+			: taxi.State == TaxiState.Outbound ? 2
+			: !taxi.Cleared ? 3
+			: aboard ? 5 : 4;
+		var status = new List<string>();
+		if ( taxi.IsValid() && !string.IsNullOrEmpty( taxi.Where ) ) status.Add( $"Taxi parked at {taxi.Where}" );
+		else if ( taxi.IsValid() ) status.Add( "Taxi in flight" );
+		if ( step >= 3 ) status.Add( $"Pirates killed: {RaidKills} / {RaidKillTarget}" );
+
+		Vector3? TaxiAt() => Taxi is RaidTaxi t && t.IsValid() ? t.WorldPosition : null;
+		Vector3? PilotAt() => Taxi?.Driver is NpcCharacter d && d.IsValid() ? d.WorldPosition : TaxiAt();
+		bool OnTaxi( PlayerCharacter c ) => Taxi is RaidTaxi t && t.IsValid() && c.IsValid() && !c.IsEva && c.Ship == t.Ship;
+		bool AtPilot( PlayerCharacter c ) => OnTaxi( c ) && Taxi.Driver is NpcCharacter d && d.IsValid()
+			&& Net.Distance2D( c.WorldPosition, d.WorldPosition ) < 220f;
+
+		return new PersonalQuest
+		{
+			Key = $"board:{q.Kind}",
+			Giver = "STATION SECURITY",
+			Title = q.Title,
+			Summary = q.Summary,
+			Description = q.Description,
+			Objectives = q.Objectives,
+			Step = step,
+			Location = q.Location,
+			Reward = $"{q.Payout:N0} CR",
+			Status = status.ToArray(),
+			Pips = step >= 3 ? (RaidKillTarget - RaidKills, RaidKillTarget) : null,
+			Target = step switch { 0 or 4 => TaxiAt, 1 or 5 => PilotAt, _ => () => null },
+			Arrived = step switch { 0 or 4 => OnTaxi, 1 or 5 => AtPilot, _ => _ => true },
 		};
 	}
 
@@ -336,7 +441,7 @@ public class QuestLog : Component
 	protected override void OnUpdate()
 	{
 		// Everyone: the HUD watches Version, so bump it when the host's synced state changes.
-		int seen = HashCode.Combine( CurrentIndex, HouseId, SyncedTotal, SyncedRemaining, Completed );
+		int seen = HashCode.Combine( CurrentIndex, HouseId, SyncedTotal, SyncedRemaining, Completed, TaxiId, RaidKills );
 		if ( seen != _seen ) { _seen = seen; Version++; }
 		if ( !IsProxy ) RebuildActive();
 
@@ -367,6 +472,7 @@ public class QuestLog : Component
 
 	protected override void OnDestroy()
 	{
+		if ( _taxi.IsValid() ) _taxi.Release();
 		if ( House.IsValid() ) { if ( Current?.Kind == QuestKind.LocalGang ) House.Occupied = false; House.Evicting = false; }
 	}
 }

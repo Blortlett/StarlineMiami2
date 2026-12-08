@@ -33,7 +33,14 @@ public partial class NpcCharacter : CharacterBase
 	public override ItemDefinition HeldWeapon => Weapon;
 
 	/// <summary>Alive, and not tucked away at the helm (a captain there is hidden and seated).</summary>
-	public override bool CanBeShot => !IsDead && Health > 0f && !(IsCaptain && State == CaptainState.AtHelm);
+	public override bool CanBeShot => !IsDead && Health > 0f && !(IsCaptain && State == CaptainState.AtHelm) && !IsTaxiDriver;
+
+	/// <summary>A raid taxi's pilot (<see cref="RaidTaxi"/>): stands at the helm, can't be hurt, talks with the taxi
+	/// conversation (Assets/dialogue/taxi.convo).</summary>
+	[Sync( SyncFlags.FromHost )] public bool IsTaxiDriver { get; set; }
+
+	/// <summary>Host: a pirate died (<paramref name="attacker"/> may be null). The raid quest counts these.</summary>
+	public static event Action<NpcCharacter, GameObject> PirateKilled;
 
 	TimeSince _sinceDeath;
 
@@ -99,7 +106,7 @@ public partial class NpcCharacter : CharacterBase
 	protected override void OnStart()
 	{
 		if ( IsProxy ) return;
-		if ( !IsCivilian && !IsScientist ) Weapon ??= IsCaptain ? Items.Pistol : Items.RustyPistol;
+		if ( !IsCivilian && !IsScientist && !IsTaxiDriver ) Weapon ??= IsCaptain ? Items.Pistol : Items.RustyPistol;
 		if ( !Body.IsValid() )
 		{
 			CreateBody();
@@ -171,6 +178,7 @@ public partial class NpcCharacter : CharacterBase
 		_sinceDeath = 0f;
 		State = CaptainState.Dead;
 		if ( Body.IsValid() ) Body.Enabled = true;
+		if ( IsPirate ) PirateKilled?.Invoke( this, attacker );
 
 		// The body falls over (no ragdoll yet).
 		if ( Body.IsValid() ) Body.LocalRotation = Rotation.FromPitch( -90f );

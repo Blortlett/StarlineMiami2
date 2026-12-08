@@ -268,6 +268,14 @@ public partial class Ship : Component
 			return;
 		}
 
+		// Flown from code (a taxi's autopilot, RaidTaxi): it moves the ship itself, kinematic.
+		if ( Autopiloted )
+		{
+			LastInput = ShipInput.None;
+			NetYawRate = YawRate;
+			return;
+		}
+
 		// A disabled pilot component means "hands off the controls".
 		bool piloted = Pilot.IsValid() && Pilot.Active;
 		var input = piloted ? Pilot.BuildInput( this ) : ShipInput.None;
@@ -301,7 +309,7 @@ public partial class Ship : Component
 		// Dead ships vanish and stop colliding until they respawn (runs on every client from synced IsDead).
 		if ( Visual.IsValid() && Visual.Enabled == IsDead ) Visual.Enabled = !IsDead;
 		// ... and stop colliding while on a jump's travel.
-		bool solid = !IsDead && JumpPhase != JumpPhase.Travel;
+		bool solid = !IsDead && JumpPhase != JumpPhase.Travel && !Autopiloted;
 		if ( GetComponent<BoxCollider>( true ) is BoxCollider col && col.Enabled != solid ) col.Enabled = solid;
 		if ( _engineLight.IsValid() && _engineLight.Enabled == IsDead ) _engineLight.Enabled = !IsDead;
 

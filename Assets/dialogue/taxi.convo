@@ -1,0 +1,53 @@
+{
+  "Speaker": "Custom",
+  "Weight": 0.0,
+  "Nodes": [
+    {
+      "Id": "start",
+      "Text": "Station Security's paying for this ride, so I fly when whoever took the contract says so. Nobody else.\n\nWell? What'll it be?",
+      "Choices": [
+        {
+          "Text": "Take us to the pirate station.",
+          "Next": "go",
+          "Condition": "taxi_out",
+          "Action": "taxi",
+          "HideIfUnavailable": true
+        },
+        {
+          "Text": "Job's done. Get us out of here.",
+          "Next": "home",
+          "Condition": "taxi_done",
+          "Action": "taxi",
+          "HideIfUnavailable": true
+        },
+        {
+          "Text": "Forget the job. Get us out of here.",
+          "Next": "abort",
+          "Condition": "taxi_abort",
+          "Action": "taxi",
+          "HideIfUnavailable": true
+        },
+        {
+          "Text": "Just checking in.",
+          "Next": "wait"
+        }
+      ]
+    },
+    {
+      "Id": "go",
+      "Text": "Hold on to something. Undocking, then it's a straight jump to Blight.\n\nWhen we're in, I keep the engines warm. You do the shooting."
+    },
+    {
+      "Id": "home",
+      "Text": "Music to my ears. Strap in - next stop, home."
+    },
+    {
+      "Id": "abort",
+      "Text": "Your call. Security won't pay for half a job, mind.\n\nStrap in."
+    },
+    {
+      "Id": "wait",
+      "Text": "I'll be right here. Don't get yourself shot."
+    }
+  ]
+}

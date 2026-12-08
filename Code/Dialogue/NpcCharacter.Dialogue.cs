@@ -63,6 +63,7 @@ public partial class NpcCharacter
 		else if ( IsCrew ) { speaker = DialogueSpeaker.Gang; can = !IsCrewFighting; }
 		else if ( IsHomeless ) { speaker = DialogueSpeaker.Homeless; can = Civ == CivRole.Home; }
 		else if ( IsCivilian ) { speaker = DialogueSpeaker.Civilian; can = Civ is CivRole.Home or CivRole.Loiter or CivRole.Walker; }
+		else if ( IsTaxiDriver ) { speaker = DialogueSpeaker.Custom; can = true; }
 		else if ( own?.Conversation is not null ) { speaker = own.Conversation.Speaker; can = true; }   // a placed NPC with its own talk
 		TalkSpeaker = speaker;
 		CanTalk = can;

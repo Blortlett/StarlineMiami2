@@ -52,6 +52,7 @@ public static class Dialogue
 	public static Conversation PickConversation( NpcCharacter npc, PlayerCharacter player, int seed )
 	{
 		if ( npc.GetComponent<NpcTalk>()?.Conversation is Conversation own && own.Nodes.Count > 0 ) return own;
+		if ( npc.IsTaxiDriver ) return ResourceLibrary.Get<Conversation>( RaidTaxi.ConversationPath );
 		var pool = Conversations.Where( c => c.Speaker == npc.TalkSpeaker && Holds( c.When, player, npc ) ).OrderBy( c => c.ResourcePath ).ToList();
 		return Weighted( pool, c => c.Weight, new Random( seed ) );
 	}
@@ -110,6 +111,9 @@ public static class Dialogue
 				case "!wanted": if ( IsWanted( p ) ) return "Not while wanted"; break;
 				case "armed": if ( !IsArmed( p ) ) return "Need a weapon out"; break;
 				case "!armed": if ( IsArmed( p ) ) return "Put your weapon away"; break;
+				case "taxi_out": if ( RaidTaxi.Of( npc )?.CanDepart( p ) != true ) return "Not now"; break;
+				case "taxi_done": if ( RaidTaxi.Of( npc ) is not RaidTaxi t1 || !t1.CanReturn( p ) || !t1.Cleared ) return "Not now"; break;
+				case "taxi_abort": if ( RaidTaxi.Of( npc ) is not RaidTaxi t2 || !t2.CanReturn( p ) || t2.Cleared ) return "Not now"; break;
 			}
 		}
 		return null;
@@ -172,6 +176,9 @@ public static class Dialogue
 				case "flee":
 					npc?.DialogueFlee( player );
 					break;
+				case "taxi":
+					RaidTaxi.Of( npc )?.HostGo( player );
+					break;
 				default:
 					Log.Warning( $"Dialogue: unknown action '{verb}'" );
 					break;
@@ -216,7 +223,7 @@ public static class Dialogue
 	}
 
 	/// <summary>Who they are, under the name ("Resident", "Station Police"...).</summary>
-	public static string RoleOf( NpcCharacter npc ) => npc.GetComponent<NpcTalk>()?.Role is string r && r.Length > 0 ? r : npc.TalkSpeaker switch
+	public static string RoleOf( NpcCharacter npc ) => npc.GetComponent<NpcTalk>()?.Role is string r && r.Length > 0 ? r : npc.IsTaxiDriver ? "Taxi Pilot" : npc.TalkSpeaker switch
 	{
 		DialogueSpeaker.Police => "Station Police",
 		DialogueSpeaker.Gang => "Alley Crew",

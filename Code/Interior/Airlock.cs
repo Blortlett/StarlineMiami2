@@ -40,12 +40,14 @@ public class Airlock : Interactable
 				: Ship == character.Player?.HomeShip ? "Board your ship"
 				: ShipOrder.For( Ship, character ) is not null ? $"Board your new {Ship.DisplayName}"
 				: UnclaimedShip.Is( Ship ) ? $"Board the unclaimed {Ship.DisplayName}"
+				: RaidTaxi.IsTaxi( Ship ) ? "Board the taxi"
 				: $"Board the {Ship.DisplayName}";
 		if ( character?.IsEva == true ) return Ship?.IsStatic == true ? "Enter station" : "Enter ship";
 		if ( DockedStation is not null ) return "Disembark";
 		if ( ShipInMyDock( character ) is Ship s )
 			return s == character?.Player?.HomeShip ? "Board your ship"
 				: ShipOrder.For( s, character ) is not null ? $"Board your new {s.DisplayName}"
+				: RaidTaxi.IsTaxi( s ) ? "Board the taxi"
 				: $"Board the unclaimed {s.DisplayName}";
 		return "Spacewalk";
 	}
@@ -59,6 +61,8 @@ public class Airlock : Interactable
 		if ( Scene.GetAllComponents<ShipOrder>().Select( o => o.Ship ).FirstOrDefault( s => ShipOrder.For( s, character ) is not null && dock.Contains( s.WorldPosition ) ) is Ship bought )
 			return bought;
 		if ( HomeShipInMyDock( character ) ) return p.HomeShip;
+		// A raid taxi parked here (anyone may ride along).
+		if ( Scene.GetAllComponents<RaidTaxi>().FirstOrDefault( t => t.IsParked && dock.Contains( t.WorldPosition ) )?.Ship is Ship taxi ) return taxi;
 		if ( p.HomeShip.IsValid() ) return null;
 		return Scene.GetAllComponents<UnclaimedShip>().Select( u => u.GetComponent<Ship>() )
 			.FirstOrDefault( s => UnclaimedShip.Is( s ) && dock.Contains( s.WorldPosition ) );
@@ -98,6 +102,7 @@ public class Airlock : Interactable
 		if ( ship.IsStatic ) return true;   // stations
 		if ( character?.Player.IsValid() == true && character.Player.HomeShip == ship ) return true;
 		if ( ShipOrder.For( ship, character ) is not null ) return true;
+		if ( ship.GetComponent<RaidTaxi>() is RaidTaxi taxi && taxi.IsParked ) return true;   // anyone may ride a raid taxi
 		if ( character?.Player.IsValid() == true && !character.Player.HomeShip.IsValid() && UnclaimedShip.Is( ship ) ) return true;
 		return ship.GetComponent<Boardable>() is Boardable b && b.CanBoard;
 	}

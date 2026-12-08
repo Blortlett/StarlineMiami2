@@ -116,5 +116,32 @@ public class PirateStationSpawner : Component
 		Spawned.Add( npc );
 	}
 
+	/// <summary>Is it done populating (the station's walls are built and everyone is in)?</summary>
+	public bool Populated => _done;
+
+	/// <summary>Living pirates it spawned.</summary>
+	public int LivingPirates => Spawned.Count( n => n.IsValid() && !n.IsDead && n.IsPirate );
+
+	/// <summary>Host: top the station up to at least <paramref name="min"/> living pirates (a raid needs something to
+	/// shoot): new ones go to random rooms of the houses and workshops. Returns how many it added.</summary>
+	public int EnsurePirates( int min )
+	{
+		if ( !_done || !Net.IsAuthority ) return 0;
+		var interior = GetComponentInParent<Ship>()?.GetComponentInChildren<ShipInterior>();
+		var zones = GetComponentsInChildren<PatrolZone>( true ).Where( z => z.RoomCount > 0 && (z.Kind == "house" || z.Kind == "workshop") ).ToList();
+		if ( !interior.IsValid() || zones.Count == 0 ) return 0;
+		Spawned.RemoveAll( n => !n.IsValid() );
+		var rng = new Random();
+		int added = 0;
+		while ( LivingPirates < min )
+		{
+			var zone = zones[rng.Next( zones.Count )];
+			Add( interior, zone, rng.Next( zone.RoomCount ), true, rng );
+			added++;
+		}
+		if ( added > 0 ) Log.Info( $"Pirate station: {added} pirates moved in ({LivingPirates} now)" );
+		return added;
+	}
+
 	ItemDefinition Gun( Random rng ) => rng.Float( 0f, 1f ) < RifleShare ? Items.RustyRifle : Items.RustyPistol;
 }

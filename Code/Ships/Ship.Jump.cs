@@ -44,6 +44,13 @@ public partial class Ship
 	[Sync] public string JumpTargetPath { get; set; }
 
 	public bool IsJumping => JumpPhase != JumpPhase.None;
+
+	/// <summary>Flown from code by the owner (a taxi's autopilot, <see cref="RaidTaxi"/>): no input, no physics, no collider;
+	/// that code sets the transform, <see cref="NetVelocity"/> and <see cref="EngineOutput"/>.</summary>
+	[Sync] public bool Autopiloted { get; set; }
+
+	/// <summary>While <see cref="Autopiloted"/>: the turn rate being applied (drives the banking visuals).</summary>
+	public void SetAutopilotYawRate( float degreesPerSecond ) => YawRate = degreesPerSecond;
 	public SectorDefinition JumpTarget => string.IsNullOrEmpty( JumpTargetPath ) ? null : SectorStreamer.Sectors.FirstOrDefault( s => s.ResourcePath == JumpTargetPath );
 
 	/// <summary>Where a jump from <paramref name="from"/> to <paramref name="sector"/> comes out: on the line to its
