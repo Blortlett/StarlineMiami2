@@ -8,6 +8,8 @@ namespace SpaceBox;
 /// <list type="bullet">
 /// <item>Housing: every house gets 1-2 pirates OR 1-2 scientists walking its rooms; the houses are split evenly between
 /// the two (shuffled; with an odd count the last one is a coin toss).</item>
+/// <item>Workshops: pirates only, <see cref="WorkshopPerRoom"/> per room. Ruins: <see cref="RuinsPirates"/> pirates spread far apart,
+/// each keeping to its own patch.</item>
 /// <item>Lab: <see cref="LabPerRoom"/> people per lab room, <see cref="LabScientistShare"/> of them scientists (working
 /// at the benches, wandering room to room), the rest pirates patrolling.</item>
 /// </list>
@@ -22,6 +24,12 @@ public class PirateStationSpawner : Component
 
 	/// <summary>Share of the lab's people who are scientists (the rest are pirates).</summary>
 	[Property, Range( 0f, 1f )] public float LabScientistShare { get; set; } = 0.75f;
+
+	/// <summary>Pirates in the workshops per workshop room (rounded; pirates only).</summary>
+	[Property] public float WorkshopPerRoom { get; set; } = 0.6f;
+
+	/// <summary>Pirates spread out over the ruined area, each keeping to its own patch.</summary>
+	[Property] public int RuinsPirates { get; set; } = 5;
 
 	/// <summary>Share of pirates carrying a rifle (the rest a pistol). All rusty.</summary>
 	[Property, Range( 0f, 1f )] public float RifleShare { get; set; } = 0.35f;
@@ -53,7 +61,7 @@ public class PirateStationSpawner : Component
 		var zones = GetComponentsInChildren<PatrolZone>( true ).Where( z => z.RoomCount > 0 ).ToList();
 
 		// Houses: half to pirates, half to scientists.
-		var houses = zones.Where( z => !z.IsLab ).OrderBy( _ => rng.Next() ).ToList();
+		var houses = zones.Where( z => z.Kind == "house" ).OrderBy( _ => rng.Next() ).ToList();
 		int pirateHouses = houses.Count / 2 + (houses.Count % 2 == 1 && rng.Next( 2 ) == 0 ? 1 : 0);
 		for ( int i = 0; i < houses.Count; i++ )
 		{
@@ -72,6 +80,29 @@ public class PirateStationSpawner : Component
 			for ( int k = 0; k < people; k++ ) Add( interior, lab, rooms[k % rooms.Count], k >= scientists, rng );
 		}
 
+		// Workshops: pirates only, in different rooms.
+		foreach ( var ws in zones.Where( z => z.Kind == "workshop" ) )
+		{
+			int people = Math.Max( 1, (int)MathF.Round( ws.RoomCount * WorkshopPerRoom ) );
+			var rooms = Enumerable.Range( 0, ws.RoomCount ).OrderBy( _ => rng.Next() ).ToList();
+			for ( int k = 0; k < people; k++ ) Add( interior, ws, rooms[k % rooms.Count], true, rng );
+		}
+
+		// The ruins: a few pirates far apart (each new one at the spot furthest from those already placed).
+		foreach ( var open in zones.Where( z => z.IsOpen ) )
+		{
+			var spots = open.Spots( 0 ).Select( s => s.At ).ToList();
+			var posts = new List<Vector2> { spots[rng.Next( spots.Count )] };
+			while ( posts.Count < Math.Min( RuinsPirates, spots.Count ) )
+				posts.Add( spots.OrderByDescending( s => posts.Min( q => (q - s).LengthSquared ) ).First() );
+			foreach ( var post in posts )
+			{
+				var npc = NpcCharacter.Spawn( interior, new Vector3( post.x, post.y, 0 ) );
+				npc.MakePirate( open, Gun( rng ), post );
+				Spawned.Add( npc );
+			}
+		}
+
 		int p = Spawned.Count( s => s.IsPirate ), sc = Spawned.Count( s => s.IsScientist );
 		Log.Info( $"Pirate station: {p} pirates, {sc} scientists in {zones.Count} zones" );
 	}
@@ -80,8 +111,10 @@ public class PirateStationSpawner : Component
 	{
 		var spot = zone.RandomSpot( room, rng ).At;
 		var npc = NpcCharacter.Spawn( interior, new Vector3( spot.x, spot.y, 0 ) );
-		if ( pirate ) npc.MakePirate( zone, rng.Float( 0f, 1f ) < RifleShare ? Items.RustyRifle : Items.RustyPistol );
+		if ( pirate ) npc.MakePirate( zone, Gun( rng ) );
 		else npc.MakeScientist( zone );
 		Spawned.Add( npc );
 	}
+
+	ItemDefinition Gun( Random rng ) => rng.Float( 0f, 1f ) < RifleShare ? Items.RustyRifle : Items.RustyPistol;
 }

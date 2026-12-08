@@ -34,15 +34,22 @@ public partial class NpcCharacter
 	/// <summary>In a fight (for tests and the HUD).</summary>
 	public bool IsPirateFighting => IsPirate && _pirateTarget is not null;
 
+	/// <summary>Open ground (the ruins): it keeps within this of its post.</summary>
+	[Property, Group( "Pirate" )] public float PirateRoam { get; set; } = 550f;
+
+	/// <summary>Where it keeps to on open ground (null in rooms).</summary>
+	public Vector2? PiratePost { get; private set; }
+
 	PlayerCharacter _pirateTarget;
 	bool _pirateReturning;
 	TimeUntil _nextPirateLook;
 
 	/// <summary>Turn this (freshly spawned) NPC into a tier 1 pirate patrolling <paramref name="zone"/>.</summary>
-	public void MakePirate( PatrolZone zone, ItemDefinition gun )
+	public void MakePirate( PatrolZone zone, ItemDefinition gun, Vector2? post = null )
 	{
 		IsPirate = true;
 		Zone = zone;
+		PiratePost = post;
 		Weapon = gun ?? Items.RustyPistol;
 		bool rifle = Weapon.HoldType == Sandbox.Citizen.CitizenAnimationHelper.HoldTypes.Rifle;
 		Rounds = rifle ? 24 : 10;                 // what it drops
@@ -96,6 +103,17 @@ public partial class NpcCharacter
 		if ( !Zone.IsValid() ) return;
 		var rng = Random.Shared;
 		int from = Zone.NearestRoom( Me2 );
+		if ( PiratePost is Vector2 post )
+		{
+			// Open ground: a spot near its post it can walk straight to (back to the post itself if none).
+			var me = Me2;
+			var near = Zone.Spots( from ).Where( s => (s.At - post).Length < PirateRoam && (s.At - me).Length > 120f && Zone.CanWalk( me, s.At ) ).ToList();
+			_civRoute = near.Count > 0 ? new List<Vector2> { near[rng.Next( near.Count )].At } : Zone.Route( from, from, me, post );
+			_civRouteAt = 0;
+			_sinceMoved = 0f;
+			_civWait = rng.Float( 1.5f, 4.5f );
+			return;
+		}
 		var next = Zone.Neighbours( from ).ToList();
 		int to = next.Count > 0 && rng.Float() < 0.75f ? next[rng.Next( next.Count )] : rng.Next( Zone.RoomCount );
 		var spot = Zone.RandomSpot( to, rng );

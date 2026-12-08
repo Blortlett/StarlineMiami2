@@ -15,7 +15,7 @@ if ( spawner is null ) return "FAIL: no PirateStationSpawner";
 var all = spawner.Spawned.Where( n => n.IsValid() ).ToList();
 var ship = me.Ship;
 var zones = SpaceBox.PatrolZone.In( ship ).ToList();
-var houses = zones.Where( z => !z.IsLab ).ToList();
+var houses = zones.Where( z => z.Kind == "house" ).ToList();
 var lab = zones.First( z => z.IsLab );
 int pirateHouses = 0, sciHouses = 0;
 foreach ( var h in houses )
@@ -36,6 +36,19 @@ var guns = all.Where( n => n.IsPirate ).GroupBy( n => n.Weapon?.DisplayName ).Se
 lines.Add( "pirate guns: " + string.Join( ", ", guns ) );
 if ( all.Any( n => n.IsPirate && !(n.Weapon?.DisplayName?.StartsWith( "Rusty" ) ?? false) ) ) fails.Add( "a pirate without a rusty gun" );
 if ( all.Any( n => n.IsScientist && n.Weapon is not null ) ) fails.Add( "an armed scientist" );
+foreach ( var ws in zones.Where( z => z.Kind == "workshop" ) )
+{
+	var people = all.Where( n => n.Zone == ws ).ToList();
+	lines.Add( $"{ws.GameObject.Name} ({ws.RoomCount} rooms): {people.Count} pirates, {people.Count( n => n.IsScientist )} scientists" );
+	if ( people.Count == 0 || people.Any( n => !n.IsPirate ) ) fails.Add( $"{ws.GameObject.Name}: want pirates only" );
+}
+var ruins = zones.First( z => z.IsOpen );
+var rp = all.Where( n => n.Zone == ruins ).ToList();
+float minGap = float.MaxValue;
+for ( int i = 0; i < rp.Count; i++ ) for ( int j = i + 1; j < rp.Count; j++ ) minGap = MathF.Min( minGap, (rp[i].PiratePost.Value - rp[j].PiratePost.Value).Length );
+lines.Add( $"ruins: {rp.Count} pirates ({ruins.Spots( 0 ).Count} spots), closest posts {minGap:0} apart" );
+if ( rp.Count != 5 || rp.Any( n => !n.IsPirate ) ) fails.Add( "ruins: want 5 pirates" );
+if ( minGap < 900f ) fails.Add( "ruins pirates too bunched" );
 var spots = Enumerable.Range( 0, lab.RoomCount ).Select( r => lab.Spots( r ) ).ToList();
 lines.Add( $"lab spots per room [{string.Join( " ", spots.Select( s => s.Count ) )}], work spots {spots.Sum( s => s.Count( x => x.Facing is not null ) )}" );
 foreach ( var h in houses ) for ( int r = 0; r < h.RoomCount; r++ ) if ( h.Spots( r ).Count < 2 ) lines.Add( $"  {h.GameObject.Name} room {r}: {h.Spots( r ).Count} spot(s)" );
@@ -43,7 +56,8 @@ foreach ( var h in houses ) for ( int r = 0; r < h.RoomCount; r++ ) if ( h.Spots
 // Routes: every leg of a walk between spots of neighbouring rooms should be a straight, clear line.
 var it = ship.GetComponentInChildren<SpaceBox.ShipInterior>();
 int legs = 0, blocked = 0;
-foreach ( var z in zones )
+var byKind = new System.Collections.Generic.Dictionary<string, (int legs, int blocked)>();
+foreach ( var z in zones.Where( z => !z.IsOpen ) )    // open ground: pirates only walk to spots they can see
 	for ( int r = 0; r < z.RoomCount; r++ )
 		foreach ( var n in z.Neighbours( r ).Append( r ) )
 			foreach ( var s0 in z.Spots( r ).Take( 3 ) )
@@ -51,9 +65,14 @@ foreach ( var z in zones )
 				{
 					var route = z.Route( r, n, s0.At, s1.At );
 					var prev = s0.At;
-					foreach ( var w in route ) { legs++; if ( it.ClipSegment( prev, w ).Hit ) blocked++; prev = w; }
+					foreach ( var w in route )
+					{
+						bool hit = it.ClipSegment( prev, w ).Hit;
+						legs++; if ( hit ) blocked++; prev = w;
+						byKind.TryGetValue( z.Kind, out var e ); byKind[z.Kind] = (e.legs + 1, e.blocked + (hit ? 1 : 0));
+					}
 				}
-lines.Add( $"route legs {legs}, blocked {blocked} ({100f * blocked / Math.Max( 1, legs ):0.0}%)" );
+lines.Add( $"route legs {legs}, blocked {blocked} ({100f * blocked / Math.Max( 1, legs ):0.0}%): " + string.Join( ", ", byKind.Select( k => $"{k.Key} {k.Value.blocked}/{k.Value.legs}" ) ) );
 if ( blocked > legs * 0.03f ) fails.Add( "too many blocked route legs" );
 
 // Stand next to a lab scientist for 12 s with the pirates blind and deaf (no shots): scientists don't run from a player.
@@ -73,6 +92,16 @@ lines.Add( $"12 s in the lab: {moved}/{near.Count} nearby moved; scared {all.Cou
 if ( moved == 0 ) fails.Add( "nobody walks about" );
 if ( all.Any( n => n.IsScientistScared ) ) fails.Add( "a scientist ran from a player just walking about" );
 
+// The ruins pirates walk about their patch (stand among them, still blind).
+var rmid = ruins.RoomMiddle( 0 );
+me.LocalPosition = new Vector3( rmid.x, rmid.y, me.LocalPosition.z );
+var rstart = rp.ToDictionary( n => n, P );
+float maxOff = 0f;
+for ( int i = 0; i < 30; i++ ) { Keep(); await GameTask.DelayRealtimeSeconds( 0.5f ); foreach ( var n in rp ) maxOff = MathF.Max( maxOff, (P( n ) - n.PiratePost.Value).Length ); }
+lines.Add( $"ruins 15 s: {rp.Count( n => (P( n ) - rstart[n]).Length > 80f )}/{rp.Count} moved, furthest from its post {maxOff:0}" );
+if ( rp.All( n => (P( n ) - rstart[n]).Length < 80f ) ) fails.Add( "ruins pirates don't move" );
+if ( maxOff > 800f ) fails.Add( "a ruins pirate wandered off its patch" );
+me.LocalPosition = new Vector3( tp.x + 60f, tp.y, me.LocalPosition.z );
 foreach ( var p in pirates.Where( p => p.IsValid() ) ) { p.SightRange = 1100f; p.PirateHearing = 900f; }
 // A gunshot where we stand: scientists in earshot run to the far side of their zone and cower; pirates in earshot come.
 var shot = P( me );

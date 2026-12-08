@@ -708,6 +708,9 @@ def dress_room(name, room, role, rnd, holes=()):
     return out
 
 
+work_zone = {}      # cluster -> (rooms, back rooms) as phi boxes, for the patrol zones
+
+
 def workshops():
     out = []
     for zone, leaves in work_rooms.items():
@@ -723,6 +726,7 @@ def workshops():
             h = {"rooms": [], "doors": []}
             house_split(w, h, a0, a1, r0, r1, rd, ad, 1, wrng, 420)
             rooms += [(p0 - 15, p1 - 15, q0, q1) for p0, p1, q0, q1 in h["rooms"]]
+        work_zone[zone] = (rooms, [])
         for i, room in enumerate(rooms):
             a0, a1, r0, r1 = room
             rm = (r0 + r1) / 2
@@ -734,6 +738,7 @@ def workshops():
                 got = back_room(w, room, wrng)
                 if got:
                     holes = (got[1],)
+                    work_zone[zone][1].append(got[1])
                     out += dress_room(f"{name} Back", got[1], wrng.choice(("office", "store", "store")), wrng)
             if area > 330000 and min(width, depth) >= 520:
                 role = "storage" if wrng.random() < 0.55 else "workshop"
@@ -756,11 +761,13 @@ dk.MB.update({      # lab models, measured in the editor: size x, size y, min x,
     "testtubes_01": (20, 20, -10, -10, 0, 0), "test_tube_01": (21, 20, -11, -10, 0, 0),
     "test_tube_02": (21, 20, -11, -10, 0, 0), "medical_isolator_01": (46, 32, -23, -15, 0, 180),
     "medical_machine_01": (185, 116, -93, -58, 0, 0), "medical_scanner_01": (24, 118, -12, -59, 0, 0),
-    "medical_tube_01": (78, 103, -39, -51, 0, 180), "medical_cart_01": (67, 41, -33, -20, 0, 0),
+    "medical_tube_01": (78, 103, -39, -51, 0, 180), "medical_cart_01": (67, 41, -33, -20, 0, 90),   # cart faced sideways with back 0 (user, 2026-12-08)
+   
     "medical_cart_02": (22, 22, -11, -11, 0, 0), "bed_medical_01": (145, 33, -73, -17, 0, 0),
     "cryobed_01": (136, 68, -68, -34, 0, 0), "centertube_01": (149, 149, -74, -74, 0, 0),
     "centertube_02": (149, 149, -74, -74, 0, 0), "controlpanel_02": (101, 368, -1, -184, 0, 0),
-    "controlpanel_03": (100, 209, 0, -209, 0, 0), "controlpanel_04": (84, 144, -51, -72, 0, 0),
+    # 03 and 04 faced the wall with back 0 (user, 2026-12-08: turn them round)
+    "controlpanel_03": (100, 209, 0, -209, 0, 180), "controlpanel_04": (84, 144, -51, -72, 0, 180),
     "screen_03": (9, 16, -5, -8, 0, 0), "deadzub_01": (68, 33, -39, -17, -1, 0),
     "oxygen_tank_small": (13, 13, -7, -7, 0, 0),
 })
@@ -1091,11 +1098,12 @@ def zone_tag(name, kind, rooms, doors):
                       "Doors": [v(d[0]) for d in doors], "DoorRooms": [x for d in doors for x in d[1:3]]}])
 
 
-def lab_zone():
-    """The lab maze as one zone: its cells, then the back rooms walled off in some (a back room wins over the cell it's
-    in). Doorways come from the DOORS registry: whichever lab rooms lie just either side of each one."""
-    rooms = [(A(a0), A(a1), r0, r1) for a0, a1, r0, r1 in lab_cells]
-    backs = [(A(b[0]), A(b[1]), b[2], b[3]) for _, b in sorted(lab_backs.items())]
+def phi_zone(name, kind, cells, back_rooms):
+    """A block of rooms (phi boxes) as one zone: the rooms, then the back rooms walled off in some (a back room wins over
+    the room it's in). Doorways come from the DOORS registry: whichever of its rooms lie just either side of each one; a
+    doorway at either end of the block with a room on one side only leads outside."""
+    rooms = [(A(a0), A(a1), r0, r1) for a0, a1, r0, r1 in cells]
+    backs = [(A(b[0]), A(b[1]), b[2], b[3]) for b in back_rooms]
     allr = rooms + backs
     lo, hi = min(r[0] for r in rooms), max(r[1] for r in rooms)
 
@@ -1116,16 +1124,21 @@ def lab_zone():
             if k is not None and k not in hit: hit.append(k)
         if len(hit) == 2: doors.append(((x, y), hit[0], hit[1]))
         elif len(hit) == 1 and (abs(a - lo) < 0.5 or abs(a - hi) < 0.5): doors.append(((x, y), hit[0], -1))
-    return zone_tag("Lab", "lab", allr, doors)
+    return zone_tag(name, kind, allr, doors)
 
 
 zones = []
 for hall, h in houses:
     hd = dk.house_doors(h)
     zones.append(zone_tag(f"{hall} House {h['no']}", "house", h["rooms"], [(d[0], d[1], d[2]) for d in hd]))
-zones.append(lab_zone())
-print(f"patrol zones: {len(zones) - 1} houses, lab {len(lab_cells)} cells + {len(lab_backs)} back rooms, "
-      f"{len(zones[-1]['Components'][0]['Doors'])} lab doorways")
+zones.append(phi_zone("Lab", "lab", lab_cells, [b for _, b in sorted(lab_backs.items())]))
+for cl, (rooms, backs) in work_zone.items():
+    zones.append(phi_zone(f"Workshops ({cl})", "workshop", rooms, backs))
+# The ruined area: open ground among broken walls, one big "room" with no doorways; its pirates keep to their own patch.
+zones.append(zone_tag("Ruins", "open", [(A(B0), A(B1), R_IN, R_OUT)], []))
+for z in zones[len(houses):]:
+    c = z["Components"][0]
+    print(f"zone {z['Name']}: {len(c['RoomBoxes'])} rooms, {len(c['Doors'])} doorways")
 
 
 # ── Dressing (the housing quarter so far): every house furnished room by room, and the hallways' street furniture.

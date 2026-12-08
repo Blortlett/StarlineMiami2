@@ -14,7 +14,8 @@ namespace SpaceBox;
 [Title( "Patrol Zone" ), Category( "SpaceBox" ), Icon( "route" )]
 public class PatrolZone : Component
 {
-	/// <summary>"house" or "lab".</summary>
+	/// <summary>"house", "lab", "workshop", or "open" (the ruins: one big room with no doorways, where everyone keeps to
+	/// their own patch).</summary>
 	[Property] public string Kind { get; set; }
 
 	/// <summary>Each room's span: x/y = start/end angle round the station (degrees), z/w = inner/outer radius. A later room
@@ -30,6 +31,7 @@ public class PatrolZone : Component
 	public const int Outside = -1;
 
 	public bool IsLab => Kind == "lab";
+	public bool IsOpen => Kind == "open";
 
 	public Ship Ship => GetComponentInParent<Ship>();
 
@@ -130,7 +132,9 @@ public class PatrolZone : Component
 		var doors = DoorsOf( room ).Select( d => Inside( d, room ) ).ToList();
 		var rng = new Random( room * 7919 + (int)(b.x * 10f) );
 		float span = Wrap( b.y - b.x );
-		for ( int tries = 0; tries < 160 && result.Count < 10; tries++ )
+		float area = span.DegreeToRadian() * (b.z + b.w) * 0.5f * (b.w - b.z);
+		int want = Math.Clamp( (int)(area / 60000f), 10, 90 );       // big open ground gets many more
+		for ( int tries = 0; tries < want * 16 && result.Count < want; tries++ )
 		{
 			float a = (b.x + span * rng.Float( 0.08f, 0.92f )).DegreeToRadian();
 			float r = b.z + 40f + (b.w - b.z - 80f) * rng.Float( 0f, 1f );
@@ -138,7 +142,7 @@ public class PatrolZone : Component
 			if ( RoomAt( p ) != room ) continue;
 			if ( (interior.ResolveCircle( p, Clearance ) - p).LengthSquared > 0.25f ) continue;   // in or touching something
 			if ( result.Any( s => (s.At - p).LengthSquared < 90f * 90f ) ) continue;            // spread them out
-			if ( !doors.Any( d => ClearPath( interior, d, p ) ) ) continue;
+			if ( doors.Count > 0 && !doors.Any( d => ClearPath( interior, d, p ) ) ) continue;
 			result.Add( new Spot( p, Facing( interior, p ) ) );
 		}
 		if ( result.Count == 0 ) result.Add( new Spot( RoomMiddle( room ), null ) );
@@ -151,6 +155,13 @@ public class PatrolZone : Component
 		var d = DoorPoint( door );
 		var toRoom = RoomMiddle( room ) - d;
 		return toRoom.LengthSquared > 1f ? d + toRoom.Normal * 30f : d;
+	}
+
+	/// <summary>Can someone walk straight from a to b without bumping into anything?</summary>
+	public bool CanWalk( Vector2 a, Vector2 b )
+	{
+		_interior ??= Ship?.GetComponentInChildren<ShipInterior>();
+		return !_interior.IsValid() || ClearPath( _interior, a, b );
 	}
 
 	/// <summary>A body-wide straight walk from a to b hits nothing (centre line and both shoulders).</summary>
@@ -192,7 +203,7 @@ public class PatrolZone : Component
 		int room = from;
 		void Leg( Vector2 next )
 		{
-			if ( Via( room, pos, next ) is Vector2 v ) path.Add( v );
+			path.AddRange( Via( room, pos, next ) );
 			path.Add( next );
 			pos = next;
 		}
@@ -236,15 +247,29 @@ public class PatrolZone : Component
 		return path;
 	}
 
-	/// <summary>A spot of <paramref name="room"/> that sees both <paramref name="a"/> and <paramref name="b"/>, when the
-	/// straight walk between them is blocked; else null.</summary>
-	Vector2? Via( int room, Vector2 a, Vector2 b )
+	static readonly List<Vector2> NoVia = new();
+
+	/// <summary>When the straight walk from <paramref name="a"/> to <paramref name="b"/> across <paramref name="room"/> is
+	/// blocked: one spot of the room that sees both, else (rooms with doorways) two spots in a row (round a storage rack).
+	/// Empty if the walk is clear, or nothing better was found.</summary>
+	List<Vector2> Via( int room, Vector2 a, Vector2 b )
 	{
 		var interior = _interior ??= Ship?.GetComponentInChildren<ShipInterior>();
-		if ( !interior.IsValid() || ClearPath( interior, a, b ) ) return null;
-		foreach ( var s in Spots( room ).OrderBy( s => (s.At - a).Length + (s.At - b).Length ) )
-			if ( ClearPath( interior, a, s.At ) && ClearPath( interior, s.At, b ) ) return s.At;
-		return null;
+		if ( !interior.IsValid() || ClearPath( interior, a, b ) ) return NoVia;
+		var spots = Spots( room ).Select( s => s.At ).OrderBy( s => (s - a).Length + (s - b).Length ).ToList();
+		foreach ( var s in spots )
+			if ( ClearPath( interior, a, s ) && ClearPath( interior, s, b ) ) return new List<Vector2> { s };
+		if ( IsOpen ) return NoVia;
+		var fromA = spots.Where( s => ClearPath( interior, a, s ) ).ToList();
+		var toB = spots.Where( s => ClearPath( interior, s, b ) ).ToList();
+		(Vector2, Vector2)? best = null; float bestLen = float.MaxValue;
+		foreach ( var s1 in fromA )
+			foreach ( var s2 in toB )
+			{
+				float len = (s1 - a).Length + (s2 - s1).Length + (b - s2).Length;
+				if ( len < bestLen && ClearPath( interior, s1, s2 ) ) { bestLen = len; best = (s1, s2); }
+			}
+		return best is (Vector2 p, Vector2 q) ? new List<Vector2> { p, q } : NoVia;
 	}
 
 	/// <summary>The room of the zone furthest (in doorways, then distance) from a ship-local point: where to run to.</summary>
