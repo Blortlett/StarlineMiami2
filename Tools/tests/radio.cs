@@ -1,7 +1,7 @@
-// Slum street radios (Code/Interior/Radio.cs): 10 in Ring SE, spread down the main road on alternating kerbs, all 4 songs
+// Slum street radios (Code/Interior/Radio.cs): 5 in Ring SE, spread down the main road on alternating kerbs, all 4 songs
 // used. Walking up to one plays its song (loud next to it, silent past its Range), bounces its model and shows its waves;
 // walking away stops it. PLAY MODE (offline or as host). Teleports the local player; returns a JSON summary.
-// Expect: count 10, tracks 4, near: playing, Level 1, Waves 1, body scale moving; mid: Level between 0 and 1; far: not playing.
+// Expect: count 5, tracks 4, near: playing, Level 1, Waves 1, body scale moving; mid: Level between 0 and 1; far: not playing.
 var pilot = SpaceBox.PlayerPilot.Local;
 var me = pilot?.Character;
 if ( me is null ) return "Need play mode";
@@ -12,7 +12,7 @@ var fails = new System.Collections.Generic.List<string>();
 var radios = SpaceBox.Radio.All( Game.ActiveScene ).OrderBy( x => x.GameObject.Name ).ToList();
 r["count"] = radios.Count;
 r["tracks"] = radios.Select( x => x.Track ).Distinct().Count();
-if ( radios.Count != 10 ) fails.Add( "not 10 radios" );
+if ( radios.Count != 5 ) fails.Add( "not 5 radios" );
 // Even spread: angle round the station of each, sorted, and the gaps between them.
 var angles = radios.Select( x => MathF.Atan2( x.LocalPosition.y, x.LocalPosition.x ).RadianToDegree() ).OrderBy( a => a ).ToList();
 var gaps = angles.Zip( angles.Skip( 1 ), ( a, b ) => b - a ).ToList();

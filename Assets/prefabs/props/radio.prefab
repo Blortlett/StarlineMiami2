@@ -15,10 +15,10 @@
         "__guid": "4b0f2c7e-5a1d-4e8b-9c3f-1a2b3c4d5e02",
         "__enabled": true,
         "Track": 0,
-        "Volume": 0.6,
-        "Range": 750,
-        "Near": 120,
-        "ShowWithin": 2200
+        "Volume": 0.36,
+        "Range": 1200,
+        "Near": 200,
+        "ShowWithin": 2800
       },
       {
         "__type": "SpaceBox.InteriorBox",

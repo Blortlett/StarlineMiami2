@@ -1655,7 +1655,7 @@ def barricade(rng):     # crates and bits of panel piled along the kerb
 
 
 RADIO = "prefabs/props/radio.prefab"
-RADIO_COUNT = 10        # per slum hall, spread evenly down the main road, alternating kerbs
+RADIO_COUNT = 5         # per slum hall, spread evenly down the main road, alternating kerbs
 RADIO_SIZE = (24, 60)   # its InteriorBox (the radio model at 1.8)
 RADIO_TRACKS = 4        # Code/Interior/Radio.cs Tracks
 

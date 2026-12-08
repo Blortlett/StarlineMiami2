@@ -199,6 +199,7 @@
           "OnComponentStart": null,
           "OnComponentUpdate": null,
           "ScaleWithShipSize": true,
+          "TalkZoom": 0.6,
           "Target": null,
           "ZoomStep": 0.12
         },
@@ -325,8 +326,22 @@
           "__guid": "a8df8f1f-95f6-4e44-94f5-fc0459a87be4",
           "__enabled": true,
           "Flags": 0,
+          "BusyHalls": [
+            "Ring SE"
+          ],
+          "BusyStreetScale": 2,
+          "CrewMax": 5,
+          "CrewMin": 4,
+          "GangHalls": [
+            "Ring SE"
+          ],
           "Halls": [],
           "HomeChance": 0.5,
+          "HomelessHalls": [
+            "Ring SE"
+          ],
+          "HomelessMax": 3,
+          "HomelessMin": 2,
           "LoiterShare": 0.4,
           "OnComponentDestroy": null,
           "OnComponentDisabled": null,
@@ -335,8 +350,16 @@
           "OnComponentStart": null,
           "OnComponentUpdate": null,
           "PairChance": 0.15,
+          "PoliceHalls": [
+            "Ring SE"
+          ],
           "RefillDelay": 60,
           "RefillMinDistance": 2500,
+          "ReinforceDespawn": 60,
+          "ReinforceInterval": 12,
+          "ReinforceMax": 8,
+          "ReinforceMinDistance": 2200,
+          "ReinforceStars": 2,
           "SleepDistance": 5000,
           "SpawnsPerFrame": 4,
           "StreetPerHall": 12
@@ -358,13 +381,22 @@
           "StarPosition": "-450000,-200000,0",
           "Sun": null,
           "System": [
-            "sectors/cinder.sector",
+            {
+              "Id": "28f61287-0230-470b-a255-1a9e27655f05",
+              "Path": "sectors/cinder.sector"
+            },
             {
               "Id": "5de48c6c-0e9f-49f1-8646-b1857c07db9d",
               "Path": "sectors/haven.sector"
             },
-            "sectors/ridgeway.sector",
-            "sectors/blight.sector"
+            {
+              "Id": "415f30ee-3598-46af-982b-9fd1ae6af457",
+              "Path": "sectors/ridgeway.sector"
+            },
+            {
+              "Id": "09964353-819f-464a-ba49-6c25f0f5aac6",
+              "Path": "sectors/blight.sector"
+            }
           ],
           "UnloadDelay": 10,
           "UnloadMargin": 1.25

@@ -24,11 +24,11 @@ public sealed class Radio : Component
 	/// <summary>Which of <see cref="Tracks"/> it plays (wraps round).</summary>
 	[Property] public int Track { get; set; }
 	/// <summary>Full volume (on top of the .sound's own).</summary>
-	[Property, Range( 0, 1 )] public float Volume { get; set; } = 0.6f;
+	[Property, Range( 0, 1 )] public float Volume { get; set; } = 0.36f;
 	/// <summary>Silent from this far away (units, flat distance).</summary>
-	[Property] public float Range { get; set; } = 750f;
+	[Property] public float Range { get; set; } = 1200f;
 	/// <summary>Full volume within this distance.</summary>
-	[Property] public float Near { get; set; } = 120f;
+	[Property] public float Near { get; set; } = 200f;
 
 	/// <summary>How loud it is for the local player right now, 0-1 of <see cref="Volume"/> (for the waves, tests, debugging).</summary>
 	public float Level { get; private set; }
@@ -36,7 +36,7 @@ public sealed class Radio : Component
 	/// so you can spot it from further off and walk over.</summary>
 	public float Waves { get; private set; }
 	/// <summary>Waves (and the bounce) show, faintly, out to this far (units, flat distance).</summary>
-	[Property] public float ShowWithin { get; set; } = 2200f;
+	[Property] public float ShowWithin { get; set; } = 2800f;
 	/// <summary>A 0-1 pulse on the beat while it shows: drives the bounce and the waves.</summary>
 	public float Beat { get; private set; }
 	/// <summary>Seconds into the song (for tests).</summary>
