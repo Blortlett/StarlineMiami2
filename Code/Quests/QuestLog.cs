@@ -6,7 +6,8 @@ namespace SpaceBox;
 /// The player's quests: one active at a time (accept another only after finishing or abandoning it), repeatable.
 /// Lives on the player's pilot object, made on first use (<see cref="For"/>). Owner side, like the inventory.
 ///
-/// Take Out Local Gang: picks a random free <see cref="StationHouse"/> on the station you took it at and puts 3-4 gang
+/// Take Out Local Gang: picks a random free <see cref="StationHouse"/> in the poor district (the Ring SE slums) of the
+/// station you took it at and puts 3-4 gang
 /// members in it (one rifle, the rest pistols). Progress = how many are still alive; the moment the last one dies you're
 /// paid. Dying doesn't fail it: the survivors stay put until you come back (or abandon it at the board).
 ///
@@ -118,13 +119,16 @@ public class QuestLog : Component
 		Tell( $"Quest abandoned: {title}", true );
 	}
 
+	/// <summary>The poor district (the slums, SLUM_HALLS in Tools/setup_station.py): the only halls a gang moves into.</summary>
+	static readonly string[] PoorHalls = { "Ring SE" };
+
 	bool StartGang( Ship station )
 	{
 		var interior = station?.GetComponentInChildren<ShipInterior>();
 		if ( !interior.IsValid() ) return false;
 		// Houses with a few rooms make the best fights; fall back to any free one.
 		var locks = HouseLocks.Of( Scene );
-		var free = StationHouse.In( station ).Where( h => !h.Occupied && !h.Evicting && h.Rooms.Count > 0 && locks?.IsOwned( h ) != true ).ToList();   // never a player's home
+		var free = StationHouse.In( station ).Where( h => PoorHalls.Contains( h.Hall ) && !h.Occupied && !h.Evicting && h.Rooms.Count > 0 && locks?.IsOwned( h ) != true ).ToList();   // never a player's home
 		var roomy = free.Where( h => h.Rooms.Count >= 3 ).ToList();
 		var pick = roomy.Count > 0 ? roomy : free;
 		if ( pick.Count == 0 ) return false;
