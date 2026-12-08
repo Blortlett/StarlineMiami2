@@ -140,6 +140,7 @@ public abstract class CharacterBase : Component
 	{
 		if ( !Anim.IsValid() ) return;
 		UpdateOutfit();
+		HookFootsteps();
 
 		// Inside: movement relative to the ship (so standing still on a flying ship looks still).
 		var vel = IsProxy ? NetVelocity : WorldVelocity;
@@ -156,6 +157,60 @@ public abstract class CharacterBase : Component
 		Anim.WithLook( WorldRotation.Forward, 1f, 0.75f, 0.5f );
 		Anim.DuckLevel = Crouching ? 1f : 0f;
 		UpdateHeld();
+	}
+
+	// ───────────────────────────── Footsteps ─────────────────────────────
+	// The citizen animgraph fires a footstep event as each foot lands. Every machine animates every character itself,
+	// so each plays its own footsteps locally: nothing goes over the network.
+
+	const string FootstepSoundPath = "sounds/footsteps/footstep.sound";
+	/// <summary>Ignore a second footstep this soon after the last (blended animations can fire both).</summary>
+	const float FootstepMinGap = 0.15f;
+	/// <summary>Slower than this (units/s) is standing/turning on the spot: no footsteps.</summary>
+	const float FootstepMinSpeed = 20f;
+	/// <summary>Loudness of your own footsteps. The overhead camera is the listener and far too high for 3D sound,
+	/// so footsteps play flat (like the radios) and fade by flat distance from the local player's character.</summary>
+	const float FootstepVolume = 0.3f;
+	/// <summary>Other characters' footsteps are this loud next to you…</summary>
+	const float FootstepOthersVolume = 0.225f;
+	/// <summary>…and fade out to nothing by this flat distance (units) from you.</summary>
+	const float FootstepRange = 900f;
+
+	SkinnedModelRenderer _footstepRenderer;
+	RealTimeSince _sinceFootstep;
+
+	/// <summary>Footsteps this character has played on this machine (for tests).</summary>
+	public int FootstepCount { get; private set; }
+
+	void HookFootsteps()
+	{
+		if ( Anim.Target is not SkinnedModelRenderer r || r == _footstepRenderer ) return;
+		if ( _footstepRenderer.IsValid() ) _footstepRenderer.OnFootstepEvent -= OnFootstep;
+		_footstepRenderer = r;
+		r.OnFootstepEvent += OnFootstep;
+	}
+
+	void OnFootstep( SceneModel.FootstepEvent e )
+	{
+		if ( IsEva || _sinceFootstep < FootstepMinGap ) return;
+		var vel = IsProxy ? NetVelocity : WorldVelocity;
+		if ( vel.WithZ( 0 ).Length < FootstepMinSpeed ) return;
+		if ( ResourceLibrary.Get<SoundEvent>( FootstepSoundPath ) is not SoundEvent sound ) return;
+		var me = PlayerPilot.Local?.Character;
+		float volume;
+		if ( me == this ) volume = FootstepVolume;
+		else
+		{
+			if ( !me.IsValid() || me.IsEva ) return;
+			float d = (me.WorldPosition - WorldPosition).WithZ( 0 ).Length;
+			float t = Math.Clamp( 1f - d / FootstepRange, 0f, 1f );
+			volume = FootstepOthersVolume * t * t;
+		}
+		_sinceFootstep = 0;
+		FootstepCount++;
+		if ( volume <= 0.01f ) return;
+		var h = Sound.Play( sound );
+		if ( h.IsValid() ) h.Volume = volume;
 	}
 
 	// ───────────────────────────── Network ─────────────────────────────
