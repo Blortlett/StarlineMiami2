@@ -605,3 +605,96 @@ def junk(rng):          # loose crates in a row along the wall, squared up; now 
         x, y = rng.choice(tops)
         gp.add("crate_01", x=x, y=y + rng.uniform(-8, 8), z=CRATE_H, yaw=rng.uniform(-12, 12), s=1.8)
     return gp
+
+
+# ── Warzone props (looted rooms, wrecks, burning junk), from the trade station's warzone quarter.
+GRIME = ["0.34,0.31,0.26,1", "0.28,0.30,0.27,1", "0.36,0.29,0.24,1", "0.26,0.25,0.28,1"]
+DIRTY = "0.52,0.50,0.44,1"
+LITTER = ["foodpacket_01", "foodpacket_02", "foodpacket_03", "foodpacket_04"]
+BURNT = "0.12,0.10,0.09,1"
+
+
+def mattress(rng):      # a mattress on the floor with a rumpled blanket
+    gp = Grp(70, 130).box(0, 0, 70, 130, 12, rng.choice(GRIME))
+    return gp.box(rng.uniform(-6, 6), rng.uniform(-5, 30), 64, rng.uniform(55, 80), 3, rng.choice(RUGS), z=12,
+                  yaw=rng.uniform(-12, 12))
+
+
+def tipped_fridge(rng): return Grp(85, 45).box(0, 0, 85, 45, 40, DIRTY)
+def tipped_wardrobe(rng): return Grp(90, 95).box(0, 0, 90, 95, 32, WOOD)
+def tipped_stool(rng): return Grp(26, 21, block=False).add("stool_01", z=9, pitch=90, yaw=rng.uniform(0, 360))
+def tipped_chair(rng): return Grp(41, 66).add("straightseat_02", s=(1, 0.41, 1), pitch=-90, x=6, z=0, tint=DIRTY)
+def spilled_crates(rng):  # a crate knocked askew, its contents spilled beside it (small bits, you walk through them)
+    gp = Grp(80, 88)
+    gp.add("crate_02", x=-18, yaw=rng.choice((90, 270)) + rng.uniform(-15, 15), s=1.4)
+    for _ in range(rng.randint(1, 3)):
+        m = rng.choice(("crate_ammo_01", "crate_health_01", "crate_ammo_02", "detail_box_04"))
+        sx, sy = MB[m][:2]
+        for _ in range(12):
+            x, y, yaw = rng.uniform(-30, 30), rng.uniform(-30, 30), rng.uniform(0, 360)
+            _, _, ex, ey = aabb(x, y, sx, sy, yaw)
+            if abs(x) + ex < 40 and abs(y) + ey < 44 and gp.free(x, y, ex, ey, 2):
+                gp.add(m, x=x, y=y, yaw=yaw, solid=False)
+                break
+    return gp
+
+
+def rubble(rng):
+    m, sc = rng.choice(("rubble_pile_01", "rubble_pile_02")), rng.uniform(1.5, 2.6)
+    d = max(MB[m][:2]) * sc * 0.85      # the pile's spread (it's round-ish, whatever way it's turned)
+    gp = Grp(d, d, block=rng.random() < 0.5)
+    gp.add(m, s=sc, yaw=rng.uniform(0, 360))
+    if rng.random() < 0.5: gp.add("rubble_pebbles_02", x=rng.uniform(-d / 5, d / 5), y=rng.uniform(-d / 5, d / 5), s=1.2, yaw=rng.uniform(0, 360))
+    return gp
+
+
+def wreckage(rng):      # a fallen ceiling panel and a broken pipe
+    gp = Grp(70, 70, block=False).add("detail_panel_broken_01", yaw=rng.uniform(0, 360), s=1.3)
+    if rng.random() < 0.6: gp.add("detail_pipe_broken_01", x=rng.uniform(-15, 15), y=rng.uniform(-15, 15), z=7, yaw=rng.uniform(0, 360))
+    return gp
+
+
+def litter(base, fill, rng, n, kinds=LITTER):
+    """Loose rubbish strewn over a room's floor (blocks nothing)."""
+    out = []
+    for k in range(n):
+        x, y = rng.uniform(-fill.hx + 10, fill.hx - 10), rng.uniform(-fill.hy + 10, fill.hy - 10)
+        (wx, wy), ang = fill.world(x, y)
+        m = rng.choice(kinds)
+        big = m.startswith("rubble")
+        out.append(model(f"{base} Litter {k}", FUR + (f"sm_env_{m}.vmdl" if big else f"sm_prop_{m}.vmdl"),
+                         pos=f"{wx:.1f},{wy:.1f},{FLOOR + 0.5}", rot=quat(rng.uniform(0, 360)),
+                         scale=rng.uniform(0.8, 1.3) if big else rng.uniform(1.6, 2.4)))
+    return out
+
+
+def scorch(name, x, y, rng, s=1.0):
+    """A burn mark on the floor: a couple of overlapping black patches."""
+    out = []
+    for k in range(rng.randint(1, 3)):
+        out.append(ibox(f"{name} {k}", "Floor", x + rng.uniform(-30, 30) * s, y + rng.uniform(-30, 30) * s, rng.uniform(0, 360),
+                        rng.uniform(70, 170) * s, rng.uniform(60, 140) * s, color=rng.choice(("0.04,0.04,0.04,1", "0.07,0.06,0.05,1")),
+                        z=FLOOR - 2.2 + k * 0.1))
+    return out
+
+
+def fire_heap(rng):     # a smouldering heap: rubble with a low orange glow (you can wade through it)
+    return Grp(60, 60, block=False).add("rubble_pile_02", s=rng.uniform(1.2, 1.8), yaw=rng.uniform(0, 360)).light(
+        0, 0, 30, rng.choice(("1,0.45,0.12,1", "1,0.55,0.2,1")), rng.randint(220, 340))
+
+
+def fire_barrel(rng):   # a burning drum: a barrel with an orange glow
+    return Grp(36, 36).add("barrel_01", s=2.4, tint="0.35,0.25,0.2,1").light(0, 0, 80, "1,0.5,0.15,1", 420)
+
+
+def burnt_dumpster(rng): return Grp(62, 130).box(0, 0, 62, 130, 48, "0.07,0.06,0.05,1").box(0, 0, 66, 134, 3, "0.03,0.03,0.03,1", z=48)
+def burnt_cart(rng): return single("cart_01", 1.3, tint=BURNT)
+def barricade(rng):     # crates and bits of panel piled in a row
+    row = [rng.choice(JUNK[:2]) for _ in range(rng.randint(3, 4))]
+    length = sum(l for *_, l in row) + 2 * (len(row) - 1)
+    gp = Grp(26 * 1.8, length)
+    y = -length / 2
+    for m, yaw, d, l in row:
+        gp.add(m, y=y + l / 2, yaw=rng.uniform(-3, 3), s=1.8)
+        y += l + 2
+    return gp.add("detail_panel_broken_01", y=rng.uniform(-length / 4, length / 4), z=CRATE_H, yaw=rng.uniform(0, 360), s=1.2)

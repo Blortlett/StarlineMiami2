@@ -206,10 +206,11 @@ DOORS = []      # every doorway made by Walls: (station-local x, y, half-width),
 
 class Walls:
     """Wall pieces for one zone, named '<prefix> W<n>'. Doors are (centre, half-width in units)."""
-    def __init__(self, prefix): self.prefix, self.n = prefix, 0
+    def __init__(self, prefix): self.prefix, self.n, self.segs = prefix, 0, []
 
     def _seg(self, x0, y0, x1, y1):
         self.n += 1
+        self.segs.append((x0, y0, x1, y1))
         kids.append(seg(f"{self.prefix} W{self.n}", x0, y0, x1, y1))
 
     @staticmethod
@@ -518,15 +519,20 @@ ends.radial(B0, R_IN, R_OUT, [(3850, WIDE / 2), (4950, DOOR / 2)])
 ends.radial(B1, R_IN, R_OUT, [(3800, DOOR / 2), (4700, WIDE / 2)])
 
 room("battle", B0, B1, R_IN, R_OUT)
-bw = Walls("Battle")
-bw.radial(252, 4650, R_OUT)                  # stubs of what were rooms
-bw.arc(4000, 257, 265.5)
-bw.radial(262, 4520, 4800)
-bw.radial(271, 4450, 4980); bw.arc(4450, 271, 278)          # an L, half a room
-bw.arc(4980, 274.5, 276.5)
-bw.radial(284, R_IN, 3950)
-bw.arc(4850, 285.5, 290)
-bw.arc(3950, 281, 284)
+# Stubs of what were rooms: (radial, phi, r0, r1) or (arc, r, phi0, phi1), and which ends are broken off (the others
+# meet the hull or another stub). Built (ragged, like the rest of the ruins) with the ruined area's dressing below.
+BW_LINES = [("radial", 252, 4650, R_OUT, (1, 0)), ("arc", 4000, 257, 265.5, (1, 1)), ("radial", 262, 4520, 4800, (1, 1)),
+            ("radial", 271, 4450, 4980, (0, 1)), ("arc", 4450, 271, 278, (0, 1)),       # an L, half a room
+            ("arc", 4980, 274.5, 276.5, (1, 1)), ("radial", 284, R_IN, 3950, (0, 0)), ("arc", 4850, 285.5, 290, (1, 1)),
+            ("arc", 3950, 281, 284, (1, 0))]
+
+
+class Ghost(Walls):     # only works out where the stubs' pieces lie (for keeping the rest of the ruins off them)
+    def _seg(self, x0, y0, x1, y1): self.segs.append((x0, y0, x1, y1))
+
+
+bw = Ghost("Battle")
+for kind, c, lo, hi, _ in BW_LINES: getattr(bw, kind)(c, lo, hi)
 for i, (p, r, s) in enumerate(((258, 4500, 420), (268, 3800, 520), (279, 4700, 360), (288, 4250, 300))):   # scorch
     x, y = polar(A(p), r, 0)
     kids.append(ibox(f"Scorch {i + 1}", "Floor", x, y, A(p) + rng.uniform(0, 90), s, s * rng.uniform(0.6, 1.0),
@@ -909,6 +915,167 @@ def lab():
 
 lab_dressing = lab()
 
+# ── The ruined area (the right side's middle): a block of rooms either side of a street, blown apart in an old battle.
+# What's left of the old walls stands in broken stretches with jagged tops, stepping down at the blown ends (now and
+# then knocked down to waist height: cover to shoot over), rubble heaped by the breaks. The rooms are full of wreckage,
+# fallen ceiling, knocked-over furniture and burn marks; the street has barricades, burnt-out dumpsters and carts, fire
+# drums. No ceiling lights: only fires and a few red emergency lamps, so there are dark corners to get jumped from.
+# Own random stream (rrng).
+rrng = random.Random(6660)
+RU_IN, RU_OUT = 4180, 4640          # the old street down the middle, between two rows of rooms
+RUIN_WALL = ["0.21,0.19,0.18,1", "0.17,0.16,0.15,1", "0.25,0.22,0.20,1"]
+ruin_kids, ruin_debris, ruin_gaps = [], [], []
+
+
+def seg_dist(px, py, x0, y0, x1, y1):
+    dx, dy = x1 - x0, y1 - y0
+    t = max(0.0, min(1.0, ((px - x0) * dx + (py - y0) * dy) / (dx * dx + dy * dy or 1)))
+    return math.hypot(px - (x0 + t * dx), py - (y0 + t * dy))
+
+
+ENTRANCES = [(x, y) for x, y, h in DOORS if min(abs(to_polar(x, y)[0] - B0), abs(to_polar(x, y)[0] - B1)) < 0.5]
+
+
+def ruin_clear(pt, s0, s1):
+    """Can a stretch of old wall stand here: clear of the broken walls already there and of the ways in."""
+    for k in range(9):
+        x, y = pt(s0 + (s1 - s0) * k / 8)
+        if any(seg_dist(x, y, *q) < 120 for q in bw.segs): return False
+        if any(math.hypot(x - ex, y - ey) < 300 for ex, ey in ENTRANCES): return False
+    return True
+
+
+def ruin_line(name, pt, normal, L, keep):
+    """An old wall along pt(s), s = 0..L units (normal(s) = its sideways direction), broken up into what still stands."""
+    runs, s = [], (rrng.uniform(0, 220) if rrng.random() < 0.5 else 0.0)
+    while s < L - 60:
+        e = min(L, s + rrng.uniform(150, 480))
+        if e - s >= 90 and rrng.random() < keep and ruin_clear(pt, s, e): runs.append((s, e))
+        s = e + rrng.uniform(180, 420)
+    edges = [0.0] + [v for r in runs for v in r] + [L]
+    for a, b in zip(edges[0::2], edges[1::2]):      # where it was blown out: keep the way through clear of props
+        if b - a > 120: ruin_gaps.append(pt((a + b) / 2))
+    for j, (s0, s1) in enumerate(runs):
+        ruin_run(f"{name} R{j + 1}", pt, normal, s0, s1, (s0 > 0, s1 < L), rrng.random() < 0.22)
+
+
+def ruin_run(name, pt, normal, s0, s1, broken, low=False):
+    """A stretch of old wall still standing, in chunks each its own height: a ragged top, stepping down at the broken
+    ends (broken = which ends were blown off; the others meet another wall), rubble heaped by them."""
+    h = rrng.uniform(60, 90) if low else H
+    col = rrng.choice(RUIN_WALL)
+    n = max(2, math.ceil((s1 - s0) / 70))
+    for i in range(n):
+        a, b = s0 + (s1 - s0) * i / n, s0 + (s1 - s0) * (i + 1) / n
+        end, near_b = min(i, n - 1 - i), i > (n - 1) / 2
+        k = (rrng.uniform(0.35, 0.8) if end == 0 and broken[near_b] else rrng.uniform(0.6, 1.0) if end == 1 and broken[near_b]
+             else rrng.uniform(0.7, 0.92) if rrng.random() < 0.15 else 1.0)
+        (x0, y0), (x1, y1) = pt(a), pt(b)
+        ruin_kids.append(ibox(f"{name} {i + 1}", "Wall", (x0 + x1) / 2, (y0 + y1) / 2,
+                              math.degrees(math.atan2(y1 - y0, x1 - x0)), math.hypot(x1 - x0, y1 - y0) + T, T,
+                              round(max(40, h * k)), color=col))
+    for s, sign, brk in ((s0, -1, broken[0]), (s1, 1, broken[1])):
+        if not brk or rrng.random() > 0.65: continue
+        gp = dk.rubble(rrng)
+        (x, y), (nx, ny) = pt(s - sign * gp.fx * 0.3), normal(s)
+        off = rrng.choice((-1, 1)) * (gp.fx / 2 + T / 2 + 4)
+        ruin_debris.append((f"{name} Rubble {'ab'[sign > 0]}", gp, x + nx * off, y + ny * off, rrng.uniform(0, 360)))
+
+
+def radial_line(p, r0):
+    return (lambda s: polar(A(p), r0 + s, 0)), (lambda s: (-math.sin(math.radians(A(p))), math.cos(math.radians(A(p)))))
+
+
+def arc_line(r, p0):
+    def pt(s): return polar(A(p0 + math.degrees(s / r)), r, 0)
+    def nrm(s):
+        a = math.radians(A(p0 + math.degrees(s / r)))
+        return math.cos(a), math.sin(a)
+    return pt, nrm
+
+
+def slab(rnd):          # a slab of fallen ceiling, pebbles and a broken pipe on it
+    w, l, t = rnd.uniform(110, 160), rnd.uniform(160, 250), rnd.uniform(14, 22)
+    gp = dk.Grp(w, l).box(0, 0, w - 12, l - 16, t, rnd.choice(RUIN_WALL), yaw=rnd.uniform(-3, 3))
+    gp.add("rubble_pebbles_02", x=rnd.uniform(-15, 15), y=rnd.uniform(-l / 4, l / 4), z=t, s=1.2, yaw=rnd.uniform(0, 360), solid=False)
+    if rnd.random() < 0.6:
+        gp.add("detail_pipe_broken_01", x=rnd.uniform(-20, 20), y=rnd.uniform(-l / 4, l / 4), z=t + 6, yaw=rnd.uniform(0, 360), solid=False)
+    return gp
+
+
+RUIN_ROOM = [(dk.rubble, "middle"), (dk.rubble, "corner"), (dk.rubble, "wall"), (dk.wreckage, "middle"),
+             (dk.spilled_crates, "middle"), (dk.junk, "wall"), (dk.tipped_fridge, "middle"), (dk.tipped_wardrobe, "wall"),
+             (dk.tipped_chair, "middle"), (dk.tipped_stool, "middle"), (dk.mattress, "wall"), (slab, "middle"),
+             (dk.burnt_cart, "wall"), (dk.barricade, "middle")]
+RUIN_STREET = [(dk.barricade, "middle"), (dk.barricade, "middle"), (dk.burnt_dumpster, "wall"), (dk.burnt_cart, "wall"),
+               (dk.fire_barrel, "wall"), (dk.rubble, "middle"), (dk.wreckage, "middle"), (dk.junk, "wall"), (slab, "middle")]
+
+
+def ruins():
+    for i, (kind, c, lo, hi, broken) in enumerate(BW_LINES):       # the stubs from the grey-box
+        pt, nrm = radial_line(c, lo) if kind == "radial" else arc_line(c, lo)
+        ruin_run(f"Battle W{i + 1}", pt, nrm, 0, hi - lo if kind == "radial" else math.radians(hi - lo) * c, broken)
+    # The old block: rooms in a row each side of the street (their dividing walls at random spacing), the street walls.
+    cells = []
+    for tag, r0, r1 in (("In", R_IN, RU_IN), ("Out", RU_OUT, R_OUT)):
+        ps = [B0]
+        while ps[-1] + 5.5 < B1 - 4.5:
+            ps.append(ps[-1] + rrng.uniform(5.5, 8.5))
+        ps = [p for p in ps if p < B1 - 4.5] + [B1]
+        cells += [(f"Ruin {tag} {i + 1}", a, b, r0, r1, RUIN_ROOM, 0.15) for i, (a, b) in enumerate(zip(ps, ps[1:]))]
+        for i, p in enumerate(ps[1:-1]):
+            pt, nrm = radial_line(p, r0)
+            ruin_line(f"Ruin {tag} W{i + 1}", pt, nrm, r1 - r0, 0.85)
+    for tag, r in (("In", RU_IN), ("Out", RU_OUT)):
+        pt, nrm = arc_line(r, B0)
+        ruin_line(f"Ruin Street {tag}", pt, nrm, math.radians(B1 - B0) * r, 0.8)
+    n = 5
+    cells += [(f"Ruin Street {i + 1}", B0 + (B1 - B0) * i / n, B0 + (B1 - B0) * (i + 1) / n, RU_IN, RU_OUT, RUIN_STREET, 0.08)
+              for i in range(n)]
+
+    out = []
+    for name, a0, a1, r0, r1, kit, target in cells:
+        def near(x, y, pad):
+            p, r = to_polar(x, y)
+            return a0 - math.degrees(pad / r) <= p <= a1 + math.degrees(pad / r) and r0 - pad <= r <= r1 + pad
+        fill = dk.RoomFill((A(a0), A(a1), r0, r1), doors_of(a0, a1, r0, r1)[2] + [q for q in ruin_gaps if near(*q, 40)], rrng)
+        for x0, y0, x1, y1 in bw.segs:      # the broken walls already there, and the rubble by the breaks
+            (u0, v0), (u1, v1) = fill.local((x0, y0)), fill.local((x1, y1))
+            fill.rects.append(((u0 + u1) / 2, (v0 + v1) / 2, abs(u1 - u0) / 2 + 30, abs(v1 - v0) / 2 + 30))
+        for _, gp, x, y, _ in ruin_debris:
+            if near(x, y, 80):
+                u, v = fill.local((x, y))
+                fill.rects.append((u, v, gp.fx / 2, gp.fy / 2))
+        k = 0
+        for _ in range(rrng.randint(4, 7)):
+            build, where = rrng.choice(kit)
+            k += 1
+            fill.place(build(rrng), where, f"{name} {build.__name__} {k}")
+        fails = 0
+        while fails < 6 and sum(4 * ex * ey for _, _, ex, ey in fill.rects) < target * 4 * fill.hx * fill.hy:
+            build, where = rrng.choice(kit)
+            k += 1
+            if not fill.place(build(rrng), where, f"{name} {build.__name__} {k}"): fails += 1
+        if rrng.random() < 0.3:
+            fill.place(dk.fire_heap(rrng), "middle", f"{name} Fire")
+        area = 4 * fill.hx * fill.hy / 10000
+        out += dk.litter(name, fill, rrng, round(0.55 * area), dk.LITTER + ["rubble_pebbles_01", "rubble_pebbles_02"] * 3)
+        for j in range(rrng.choice((0, 1, 1, 2))):
+            (sx, sy), _ = fill.world(rrng.uniform(-fill.hx / 2, fill.hx / 2), rrng.uniform(-fill.hy / 2, fill.hy / 2))
+            out += dk.scorch(f"{name} Scorch {j}", sx, sy, rrng, rrng.uniform(0.9, 1.6))
+        if rrng.random() < 0.3:     # an emergency lamp still glowing red on a wall
+            (lx, ly), _ = fill.world(rrng.choice((-1, 1)) * (fill.hx - 10), rrng.uniform(-fill.hy, fill.hy) * 0.7)
+            out.append(go(f"{name} Lamp", [{"__type": "Sandbox.PointLight", "__guid": g(name + "/lamp"), "__enabled": True,
+                                            "LightColor": "1,0.14,0.08,1", "Radius": 460, "Attenuation": 1.6,
+                                            "Shadows": False}], pos=f"{lx:.1f},{ly:.1f},{FLOOR + 150}"))
+        out += fill.out
+    out += [gp.build(name, x, y, yaw) for name, gp, x, y, yaw in ruin_debris]
+    kids.extend(ruin_kids)
+    return out
+
+
+ruin_dressing = ruins()
+
 # ── Dressing (the housing quarter so far): every house furnished room by room, and the hallways' street furniture.
 dressing = []
 for hall, h in houses:
@@ -917,6 +1084,7 @@ for name, span, fronts in halls:
     dressing += hallway_dressing(name, span, fronts)
 dressing += work_dressing
 dressing += lab_dressing
+dressing += ruin_dressing
 kids.append(go("Dressing", children=dressing))
 
 interior = go("Interior", [{"__type": "SpaceBox.ShipInterior", "__guid": g("interior/si"), "__enabled": True,
