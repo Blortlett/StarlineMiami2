@@ -1,24 +1,26 @@
 """
 Creates/updates the pirate station prefab (prefabs/stations/pirate_station.prefab) through the editor: a static Ship
-using the Station_04 model (a ring of 4 big modules round a hub on 4 spokes) at 2.2x real size across (~22,300) and
-1.2x in height (it's 12,800 tall at 2.2x: squashed, so the hub tower stays under the flying camera).
+using the Station_04 model (a ring of 4 big modules round a hub on 4 spokes) at 1.1x real size across (~11,150) and
+0.6x in height (squashed, so the hub tower stays under the flying camera). It was 2.2x / 1.2x with two pads per bay;
+halved (K below) so each bay holds exactly one ship: a bay is 2,700 wide, the bomber (the biggest ship) 2,369.
 
 Grey-box only (plan-sectors milestone 4):
-    2 bays        in two opposite ring modules (15 and 195 degrees), open to space on the outside, 2 pads side by side
-                  (each fits the biggest player ship), a walkway on the hub side, an airlock; a doorway each side
+    2 bays        in two opposite ring modules (15 and 195 degrees), open to space on the outside, 1 pad (fits the
+                  biggest player ship, whose nose may overhang the open edge), a walkway on the hub side, an airlock;
+                  a doorway each side
                   into the ring
     ring hall     one plain walkway all the way round the ring, between the bays: floor and its two curved walls
     no rooms, no dressing, no hub or spokes inside (yet)
 
 The model is raised so the flight plane (z 0) runs through the ring band: ships fly into a bay at z 0 above its floor
-(z -400). The hull collider is the hub, plus ring segments with a gap at each bay's mouth and a wall behind each bay.
+(z -400). Every horizontal distance below is the 2.2x layout times K. The hull collider is the hub, plus ring segments with a gap at each bay, a wall behind each bay and one down each side.
 
 Station-local axes: +X forward, +Y left; angles are yaw, counter-clockwise from +X. Bay frame: u out along the bay's
 axis from the centre, v to its left.
 
 Usage (editor open):  python Tools/setup_pirate_station.py [--dry]
 """
-import json, math, os, subprocess, sys, uuid
+import json, math, os, random, subprocess, sys, uuid
 
 ENGINE = os.environ.get("FACEPUNCH_ENGINE", r"C:\Program Files (x86)\Steam\steamapps\common\sbox")
 CLI = os.path.join(ENGINE, "bin", "managed", "sbox-cli.exe")
@@ -26,8 +28,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATH = "prefabs/stations/pirate_station.prefab"
 
 MODEL = "models/props/sm_ship_station_04.vmdl"   # real size: 10,140 across, z -5,820..+30
-S_XY, S_Z = 2.2, 1.2
-VISUAL_Z = 4500             # ring band (scaled) z ~-6,250..-3,160, raised to ~-1,750..+1,340 round the flight plane
+K = 0.5                     # scale against the original 2.2x layout
+S_XY, S_Z = 2.2 * K, 1.2 * K
+VISUAL_Z = 2350             # ring band (scaled) z ~-3,125..-1,580, raised to ~-775..+770 round the flight plane
 TINT = "0.78,0.62,0.56,1"   # rusty
 
 FLOOR = -400                # walkable floor; ships hover above it at z 0
@@ -35,20 +38,23 @@ T = 24                      # wall thickness
 H = 150                     # wall height
 RAIL = 40                   # a bay's open edge: walkers can't cross it, ships fly over it
 
-R_IN, R_OUT = 7000, 10500   # the ring hall's inner and outer walls (the ring band is ~6,900..10,700)
-HUB_R = 2600                # hub collider
+R_IN, R_OUT = 7000 * K, 10500 * K   # the ring hall's inner and outer walls (the ring band is ~6,900..10,700 x K)
+BAND_IN, BAND_OUT = 6900 * K, 10700 * K
+HUB_R = 2600 * K               # hub collider
 STEP = 3.0                  # degrees per straight piece of a curved wall
 
 BAYS = {15: "Bay 1", 195: "Bay 2"}   # in the modules at 15 and 195 degrees (the other two are at 105 and 285)
-W = 2700                    # bay half-width (a module is ~5,400 across)
-U1 = 10600                  # the bay's open edge
+W = 2700 * K                # bay half-width (a module is ~5,400 x K across)
+U1 = 10600 * K                 # the bay's open edge
 U_BACK = math.sqrt(R_IN ** 2 - W ** 2)   # where the side walls meet the ring's inner wall (6,458)
-DOOR_U = (7100, 7500)       # the doorway in each side wall, into the ring hall
-PAD_DEPTH, PAD_W = 2000, 2500
+DOOR_U = (7100 * K, 7500 * K)      # the doorway in each side wall, into the ring hall
+PAD_BACK = R_IN + 250       # the walkway between the pad and the back wall (the ring's inner wall)
+PAD_DEPTH, PAD_W = U1 - 50 - PAD_BACK, 2500
+PAD_U = U1 - 50 - PAD_DEPTH / 2
 PAD_TINT = "0.36,0.22,0.18,1"
 RING_TINT = "0.14,0.13,0.13,1"
 BAY_TINT = "0.20,0.19,0.18,1"
-DOCK_ZONE_OUT = 11600       # the dock zone reaches past the ring's outer face, so the roof hides as you fly in
+DOCK_ZONE_OUT = U1 + 1000       # the dock zone reaches past the ring's outer face, so the roof hides as you fly in
 BAY_HALF = math.degrees(math.atan2(W, math.sqrt(R_OUT ** 2 - W ** 2)))   # the outer wall stops this far either side
 
 
@@ -146,9 +152,8 @@ for theta, bay in BAYS.items():
         bbox(f"{bay} Rail", "Wall", theta, U1 + T / 2, 0, T, 2 * W, sz=RAIL),
         bbox(f"{bay} Floor", "Floor", theta, (U_BACK - 200 + U1) / 2, 0, U1 - U_BACK + 200, 2 * W, color=BAY_TINT, z=FLOOR - 3),
     ]
-    for i, v in enumerate((PAD_W / 2 + 150, -(PAD_W / 2 + 150))):
-        kids.append(bbox(f"{bay} Pad {i + 1}", "Floor", theta, U1 - 50 - PAD_DEPTH / 2, v, PAD_DEPTH, PAD_W, color=PAD_TINT, z=FLOOR - 2))
-    lx, ly = polar(theta, R_IN + 450, 0)
+    kids.append(bbox(f"{bay} Pad", "Floor", theta, PAD_U, 0, PAD_DEPTH, PAD_W, color=PAD_TINT, z=FLOOR - 2))
+    lx, ly = polar(theta, PAD_U, 0)
     kids.append(label(bay, f"BAY {n_}", lx, ly, theta + 90))
 
     zu = (R_IN + DOCK_ZONE_OUT) / 2
@@ -160,16 +165,252 @@ for theta, bay in BAYS.items():
     kids.append(go(f"{bay} Zone", [
         {"__type": "SpaceBox.DockZone", "__guid": g(f"{bay}/zone"), "__enabled": True,
          "Size": f"{DOCK_ZONE_OUT - R_IN},{2 * W}", "Entry": {"_type": "gameobject", "go": g(f"{bay} Entry")},
-         "Parking": {"_type": "gameobject", "go": g(f"{bay} Parking")}},
+         "Parking": {"_type": "gameobject", "go": g(f"{bay} Parking")}, "PadCount": 1},
     ], [
         go(f"{bay} Airlock", [{"__type": "SpaceBox.Airlock", "__guid": g(f"{bay}/airlock"), "__enabled": True,
                                "Prompt": "Spacewalk", "Range": 100, "OutsideGap": 90,
                                "OutsideMarker": {"_type": "gameobject", "go": g(f"{bay} Outer Door")}}],
-           pos=local(R_IN + 250, -W + 300)),
+           pos=local(R_IN + 130, -W + 300)),
         go(f"{bay} Outer Door", pos=local(U1 + 100, 0)),
-        go(f"{bay} Entry", pos=local(R_IN + 250, 0)),
-        go(f"{bay} Parking", pos=local(U1 - 50 - PAD_DEPTH / 2, PAD_W / 2 + 150)),
+        go(f"{bay} Entry", pos=local(R_IN + 130, 0)),
+        go(f"{bay} Parking", pos=local(PAD_U, 0)),
     ], pos=f"{zx:.1f},{zy:.1f},0", rot=yaw_rot(theta)))
+
+# ── The ring's rooms (grey-box). Angles below are phi: degrees counter-clockwise from Bay 1 (world angle 15 + phi), so
+# Bay 2 is at phi 180. Left side (phi 0..180, the +Y half): a lobby off each bay, a hallway with rooms both sides, and
+# a maze of rooms in the middle joining the two hallways. Right side (phi 180..360): a lobby off each bay, a cluster of
+# closed rooms, and between them a big open area wrecked in an old battle (a few broken walls, no doorways).
+DOOR = 140                  # doorway width (characters have radius 16)
+WIDE = 420                  # a breach into the battle area
+ROOM_MIN = 400              # smallest room side
+WALL_STEP = 3.0             # degrees per straight piece of a curved wall
+COR_IN, COR_OUT = 4200, 4520            # the hallways: rooms inside (R_IN..COR_IN) and outside (COR_OUT..R_OUT)
+COR_MID = (COR_IN + COR_OUT) / 2
+LOBBY = 12                  # each lobby runs this far round from its bay's axis
+HALL = 38                   # each hallway's length
+TINTS = {"hall": (0.25, 0.23, 0.21), "maze": (0.22, 0.21, 0.25), "rooms": (0.26, 0.21, 0.18),
+         "battle": (0.15, 0.13, 0.11), "scorch": (0.06, 0.05, 0.05), "lobby": (0.20, 0.19, 0.18)}
+rng = random.Random(1979)
+
+
+def A(phi): return 15 + phi
+
+
+class Walls:
+    """Wall pieces for one zone, named '<prefix> W<n>'. Doors are (centre, half-width in units)."""
+    def __init__(self, prefix): self.prefix, self.n = prefix, 0
+
+    def _seg(self, x0, y0, x1, y1):
+        self.n += 1
+        kids.append(seg(f"{self.prefix} W{self.n}", x0, y0, x1, y1))
+
+    @staticmethod
+    def _solid(lo, hi, gaps):
+        cuts = sorted((c - h, c + h) for c, h in gaps)
+        parts, at = [], lo
+        for a, b in cuts:
+            if a > at: parts.append((at, min(a, hi)))
+            at = max(at, b)
+        if at < hi: parts.append((at, hi))
+        return [(a, b) for a, b in parts if b - a > 1e-6]
+
+    def arc(self, r, p0, p1, doors=()):
+        """Wall at radius r from phi p0 to p1; doors = (phi, half-width in units)."""
+        for b0, b1 in self._solid(p0, p1, [(d, math.degrees(h / r)) for d, h in doors]):
+            n = max(1, math.ceil((b1 - b0) / WALL_STEP))
+            pts = [polar(A(b0 + (b1 - b0) * i / n), r, 0) for i in range(n + 1)]
+            for i in range(n): self._seg(*pts[i], *pts[i + 1])
+
+    def radial(self, p, r0, r1, doors=()):
+        """Wall at phi p from radius r0 to r1; doors = (radius, half-width)."""
+        for b0, b1 in self._solid(r0, r1, doors):
+            self._seg(*polar(A(p), b0, 0), *polar(A(p), b1, 0))
+
+
+n_rooms = [0]
+
+
+def room(zone, p0, p1, r0, r1, tint=None):
+    """A room's floor tile, on the chord at its middle radius (tinted a little differently from its neighbours)."""
+    n_rooms[0] += 1
+    i = n_rooms[0]
+    base = TINTS[tint or zone]
+    j = rng.uniform(-0.025, 0.025)
+    color = ",".join(f"{max(0, c + j):.3f}" for c in base) + ",1"
+    rm = (r0 + r1) / 2
+    n = max(1, math.ceil((p1 - p0) / 6))       # big rooms in strips, so the chords stay inside the ring
+    for k in range(n):
+        a, b = p0 + (p1 - p0) * k / n, p0 + (p1 - p0) * (k + 1) / n
+        x, y = polar(A((a + b) / 2), rm, 0)
+        width = 2 * (r1 if n > 1 else rm) * math.sin(math.radians(b - a) / 2) + (6 if n > 1 else 0)
+        kids.append(ibox(f"Room {i} ({zone})" + (f" {k + 1}" if n > 1 else ""), "Floor", x, y, A((a + b) / 2),
+                         r1 - r0, width, color=color, z=FLOOR - 3 + (i % 3) * 0.2))
+
+
+def door_in(lo, hi, half=DOOR / 2, margin=60):
+    return rng.uniform(lo + half + margin, hi - half - margin)
+
+
+def bay_wall_phi(r, side):
+    """phi where a bay's side wall (side +1 = towards larger phi) crosses radius r, for Bay 1 at phi 0."""
+    return side * math.degrees(math.asin((W + T) / r))
+
+
+def hallway(name, p0, p1, toward):
+    """Rooms both sides of a hallway from phi p0 to p1 (the hallway itself is open ring floor)."""
+    w = Walls(name)
+    span = (p0, p1) if p0 < p1 else (p1, p0)
+    for side, (r0, r1, wall_r) in (("In", (R_IN, COR_IN, COR_IN)), ("Out", (COR_OUT, R_OUT, COR_OUT))):
+        rm = (r0 + r1) / 2
+        cuts, at = [span[0]], span[0]
+        while True:
+            step = math.degrees(rng.uniform(560, 900) / rm)
+            if at + step > span[1] - math.degrees(400 / rm): break
+            at += step
+            cuts.append(at)
+        cuts.append(span[1])
+        doors = []
+        for a, b in zip(cuts, cuts[1:]):
+            half = math.degrees((DOOR / 2 + 60) / wall_r)
+            doors.append((rng.uniform(a + half, b - half), DOOR / 2))
+            room("hall", a, b, r0, r1)
+        w.arc(wall_r, span[0], span[1], doors)
+        for c in cuts[1:-1]:      # dividing walls; now and then a door through to the next room
+            w.radial(c, r0, r1, [(door_in(r0, r1), DOOR / 2)] if rng.random() < 0.35 else [])
+
+
+def maze(name, p0, p1, bands, enter_r, exit_r):
+    """Bands of rooms whose dividing walls don't line up from band to band, joined by a random spanning tree (plus a
+    few loops and a few walls knocked right through): enter at phi p0 and leave at p1, in the bands holding enter_r and
+    exit_r. Rooms in neighbouring bands touch wherever their spans overlap; a door goes in an overlap long enough."""
+    w = Walls(name)
+    rs = [R_IN + (R_OUT - R_IN) * i / bands for i in range(bands + 1)]
+    cells = []      # (band, phi0, phi1)
+    for b in range(bands):
+        rm = (rs[b] + rs[b + 1]) / 2
+        cuts, at = [p0], p0
+        while True:
+            at += math.degrees(rng.uniform(520, 1050) / rm)
+            if at > p1 - math.degrees(450 / rm): break
+            cuts.append(at)
+        cuts.append(p1)
+        cells += [(b, a, c) for a, c in zip(cuts, cuts[1:])]
+    edges = {}      # frozenset of cell ids -> ('r', phi, band) or ('a', r, phi0, phi1)
+    for i, (b, a0, a1) in enumerate(cells):
+        for j, (b2, c0, c1) in enumerate(cells):
+            if j <= i: continue
+            if b2 == b and abs(a1 - c0) < 1e-9: edges[frozenset((i, j))] = ("r", a1, b)
+            elif b2 == b + 1 and min(a1, c1) - max(a0, c0) > 1e-6:
+                edges[frozenset((i, j))] = ("a", rs[b2], max(a0, c0), min(a1, c1))
+
+    def doorable(e):
+        k = edges[e]
+        return k[0] == "r" or math.radians(k[3] - k[2]) * k[1] >= DOOR + 160
+    band_of = lambda r: max(i for i in range(bands) if rs[i] <= r)
+    start = next(i for i, c in enumerate(cells) if c[0] == band_of(enter_r) and abs(c[1] - p0) < 1e-9)
+    nbrs = lambda i: [j for e in edges if i in e and doorable(e) for j in e if j != i]
+    seen, stack, links = {start}, [start], set()
+    while stack:
+        nxt = [j for j in nbrs(stack[-1]) if j not in seen]
+        if not nxt: stack.pop(); continue
+        j = rng.choice(nxt)
+        links.add(frozenset((stack[-1], j))); seen.add(j); stack.append(j)
+    assert len(seen) == len(cells), "maze: a room can't be reached"
+    closed = sorted((e for e in edges if e not in links and doorable(e)), key=sorted)
+    rng.shuffle(closed)
+    links |= set(closed[:3])                                        # a few loops
+    opened = set(rng.sample(sorted((e for e in links if edges[e][0] == "r"), key=sorted), 3))   # knocked through
+    for e, k in edges.items():
+        if e in opened: continue
+        door = e in links
+        if k[0] == "r":
+            _, p, b = k
+            w.radial(p, rs[b], rs[b + 1], [(door_in(rs[b], rs[b + 1]), DOOR / 2)] if door else [])
+        else:
+            _, r, a0, a1 = k
+            half = math.degrees((DOOR / 2 + 70) / r)
+            w.arc(r, a0, a1, [(rng.uniform(a0 + half, a1 - half), DOOR / 2)] if door else [])
+    for b, a0, a1 in cells:
+        room("maze", a0, a1, rs[b], rs[b + 1])
+    exit_cell = next(c for c in cells if c[0] == band_of(exit_r) and abs(c[2] - p1) < 1e-9)
+    return rs
+
+
+def cluster(name, p0, p1, doors0, doors1, levels=5):
+    """Closed rooms from phi p0 to p1, split at random with a door in every new wall (so all of them connect).
+    doors0 / doors1: (radius, half) doorways in the end walls, which new walls keep clear of."""
+    w = Walls(name)
+    clear = DOOR / 2 + 70
+
+    def split(a0, a1, r0, r1, rdoors, adoors, lv):
+        rm = (r0 + r1) / 2
+        width = math.radians(a1 - a0) * rm
+        depth = r1 - r0
+        for attempt in range(16 if lv > 0 and not (lv <= 1 and rng.random() < 0.3) else 0):
+            radial_first = (width >= depth) != (attempt >= 10)    # the long way first, ten tries, then across
+            if radial_first and width >= 2 * ROOM_MIN:
+                lo, hi = a0 + math.degrees(ROOM_MIN / rm), a1 - math.degrees(ROOM_MIN / rm)
+                at = rng.uniform(max(lo, a0 + (a1 - a0) * 0.3), min(hi, a0 + (a1 - a0) * 0.7))
+                if any(abs(math.radians(at - p)) * rm < clear + h for p, h in adoors): continue
+                d = door_in(r0, r1)
+                w.radial(at, r0, r1, [(d, DOOR / 2)])
+                split(a0, at, r0, r1, rdoors + [(d, DOOR / 2)], [x for x in adoors if x[0] < at], lv - 1)
+                split(at, a1, r0, r1, rdoors + [(d, DOOR / 2)], [x for x in adoors if x[0] > at], lv - 1)
+                return
+            if not radial_first and depth >= 2 * ROOM_MIN:
+                at = rng.uniform(max(r0 + ROOM_MIN, r0 + depth * 0.3), min(r1 - ROOM_MIN, r0 + depth * 0.7))
+                if any(abs(at - p) < clear + h for p, h in rdoors): continue
+                half = math.degrees((DOOR / 2 + 60) / at)
+                d = rng.uniform(a0 + half, a1 - half)
+                w.arc(at, a0, a1, [(d, DOOR / 2)])
+                split(a0, a1, r0, at, [x for x in rdoors if x[0] < at], adoors + [(d, DOOR / 2)], lv - 1)
+                split(a0, a1, at, r1, [x for x in rdoors if x[0] > at], adoors + [(d, DOOR / 2)], lv - 1)
+                return
+        room("rooms", a0, a1, r0, r1)
+
+    split(p0, p1, R_IN, R_OUT, list(doors0) + list(doors1), [], levels)
+
+
+# Lobbies: from the bay's side wall to a wall with a doorway on into the hallway or rooms.
+ends = Walls("Lobby")
+for bay_phi in (0, 180):
+    for side in (1, -1):
+        p = bay_phi + side * (math.degrees(math.asin((W + T) / R_IN)) + LOBBY - 9)
+        ends.radial(p, R_IN, R_OUT, [(COR_MID, DOOR / 2)])
+        a, b = sorted((bay_phi + side * bay_wall_phi(R_OUT, 1), p))
+        room("lobby", a, b, R_IN, R_OUT)
+
+L0 = math.degrees(math.asin((W + T) / R_IN)) + LOBBY - 9    # the lobby walls' phi off a bay's axis (~26.2)
+
+# Left side.
+hallway("Hall 1", L0, L0 + HALL, 1)
+hallway("Hall 2", 180 - L0 - HALL, 180 - L0, -1)
+ends.radial(L0 + HALL, R_IN, R_OUT, [(COR_MID, DOOR / 2)])
+ends.radial(180 - L0 - HALL, R_IN, R_OUT, [(COR_MID, DOOR / 2)])
+maze("Maze", L0 + HALL, 180 - L0 - HALL, 3, COR_MID, COR_MID)
+
+# Right side: rooms, the battle area, rooms.
+B0, B1 = 245, 295
+cluster("Rooms 2", 180 + L0, B0, [(COR_MID, DOOR / 2)], [(3850, WIDE / 2), (4950, DOOR / 2)])
+cluster("Rooms 1", B1, 360 - L0, [(3800, DOOR / 2), (4700, WIDE / 2)], [(COR_MID, DOOR / 2)])
+ends.radial(B0, R_IN, R_OUT, [(3850, WIDE / 2), (4950, DOOR / 2)])
+ends.radial(B1, R_IN, R_OUT, [(3800, DOOR / 2), (4700, WIDE / 2)])
+
+room("battle", B0, B1, R_IN, R_OUT)
+bw = Walls("Battle")
+bw.radial(252, 4650, R_OUT)                  # stubs of what were rooms
+bw.arc(4000, 257, 265.5)
+bw.radial(262, 4520, 4800)
+bw.radial(271, 4450, 4980); bw.arc(4450, 271, 278)          # an L, half a room
+bw.arc(4980, 274.5, 276.5)
+bw.radial(284, R_IN, 3950)
+bw.arc(4850, 285.5, 290)
+bw.arc(3950, 281, 284)
+for i, (p, r, s) in enumerate(((258, 4500, 420), (268, 3800, 520), (279, 4700, 360), (288, 4250, 300))):   # scorch
+    x, y = polar(A(p), r, 0)
+    kids.append(ibox(f"Scorch {i + 1}", "Floor", x, y, A(p) + rng.uniform(0, 90), s, s * rng.uniform(0.6, 1.0),
+                     color=",".join(f"{c:.3f}" for c in TINTS["scorch"]) + ",1", z=FLOOR - 2))
+
 
 interior = go("Interior", [{"__type": "SpaceBox.ShipInterior", "__guid": g("interior/si"), "__enabled": True,
                             "SpawnPoint": {"_type": "gameobject", "go": g("Bay 1 Entry")}, "FloorHeight": FLOOR,
@@ -179,15 +420,27 @@ interior = go("Interior", [{"__type": "SpaceBox.ShipInterior", "__guid": g("inte
 hull = [go("Hub Collider", [{"__type": "Sandbox.HullCollider", "__guid": g("hubcol/c"), "__enabled": True, "Type": "Cylinder",
                               "Center": "0,0,0", "Radius": HUB_R, "Height": 2000, "Slices": 16, "IsTrigger": False, "Static": False}])]
 SEGMENTS = 60
-seg_len = 2 * math.pi * 10700 / SEGMENTS + 60
+seg_len = 2 * math.pi * BAND_OUT / SEGMENTS + 60
+# A ring segment is left out wherever it would reach into a bay's box (its inner corners are the widest angle), and a
+# side collider along each bay wall fills the ring band out to the first segment kept.
+GAP_HALF = math.degrees(math.atan2(W, U_BACK)) + 180 / SEGMENTS + 1
+SIDE_T = BAND_OUT * math.sin(math.radians(GAP_HALF)) - W
+SIDE_STRIP = 200
 for i in range(SEGMENTS):
     a = (i + 0.5) * 360 / SEGMENTS
-    if near_bay(a, BAY_HALF + 1.5): continue
-    x, y = polar(a, (6900 + 10700) / 2, 0)
-    hull.append(collider_box(f"Ring Collider {i}", x, y, a, 10700 - 6900, seg_len))
+    if near_bay(a, GAP_HALF): continue
+    x, y = polar(a, (BAND_IN + BAND_OUT) / 2, 0)
+    hull.append(collider_box(f"Ring Collider {i}", x, y, a, BAND_OUT - BAND_IN, seg_len))
 for theta, bay in BAYS.items():
-    x, y = polar(theta, U_BACK - 250, 0)
-    hull.append(collider_box(f"{bay} Back Collider", x, y, theta, 500, 2 * W + 600))
+    x, y = polar(theta, U_BACK - 150, 0)
+    hull.append(collider_box(f"{bay} Back Collider", x, y, theta, 300, 2 * W + 300))
+    for tag, sv in (("L", 1), ("R", -1)):
+        # thick, but stopping where its outer corner meets the ring's outer face; a thin strip runs on to the mouth
+        u_end = math.sqrt(BAND_OUT ** 2 - (W + T + SIDE_T) ** 2)
+        x, y = polar(theta, (U_BACK + u_end) / 2, sv * (W + T + SIDE_T / 2))
+        hull.append(collider_box(f"{bay} Side Collider {tag}", x, y, theta, u_end - U_BACK, SIDE_T))
+        x, y = polar(theta, (u_end + U1) / 2, sv * (W + T + SIDE_STRIP / 2))
+        hull.append(collider_box(f"{bay} Side Strip {tag}", x, y, theta, U1 - u_end, SIDE_STRIP))
 
 visual = go("Visual", [{"__type": "Sandbox.ModelRenderer", "__guid": g("visual/r"), "__enabled": True, "Model": MODEL,
                         "BodyGroups": 18446744073709551615, "RenderType": "On", "Tint": TINT}],
@@ -198,7 +451,7 @@ root = go("Pirate Station", [
     {"__type": "SpaceBox.Ship", "__guid": g("ship"), "__enabled": True, "DisplayName": "Pirate Station",
      "Description": "A pirate den. Fly into one of its two bays.",
      "IsStatic": True, "MaxHull": 1000000, "Armor": 1000, "MaxShield": 0, "AutoFitCollider": False,
-     "FootprintOverride": 10700, "Visual": {"_type": "gameobject", "go": g("Visual")}},
+     "FootprintOverride": BAND_OUT, "Visual": {"_type": "gameobject", "go": g("Visual")}},
 ], [visual, interior, go("Hull", children=hull)])
 
 
