@@ -22,6 +22,8 @@ Usage (editor open):  python Tools/setup_pirate_station.py [--dry]
 """
 import json, math, os, random, subprocess, sys, uuid
 
+import dress_kit as dk
+
 ENGINE = os.environ.get("FACEPUNCH_ENGINE", r"C:\Program Files (x86)\Steam\steamapps\common\sbox")
 CLI = os.path.join(ENGINE, "bin", "managed", "sbox-cli.exe")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -59,6 +61,9 @@ BAY_HALF = math.degrees(math.atan2(W, math.sqrt(R_OUT ** 2 - W ** 2)))   # the o
 
 
 def g(n): return str(uuid.uuid5(uuid.NAMESPACE_URL, "spacebox/pirate_station/" + n))
+
+
+dk.NAMESPACE = "spacebox/pirate_station/dress/"
 
 
 def yaw_rot(deg):
@@ -256,11 +261,55 @@ def bay_wall_phi(r, side):
     return side * math.degrees(math.asin((W + T) / r))
 
 
-def hallway(name, p0, p1, toward):
-    """Rooms both sides of a hallway from phi p0 to p1 (the hallway itself is open ring floor)."""
+HOUSE_ROOM_MIN = 280        # a house's smallest room side (about a small slum house on the trade station)
+HOUSE_TINTS = ["0.34,0.26,0.20,1", "0.22,0.28,0.25,1", "0.30,0.23,0.28,1", "0.23,0.26,0.32,1", "0.33,0.31,0.21,1",
+               "0.28,0.28,0.28,1"]
+hrng = random.Random(2412)  # the houses' rooms and all the dressing: their own stream, so the layout round the ring stays
+houses = []                 # (hall name, house) for the dressing, in the shape dress_kit wants (world angles)
+house_no = [0]
+
+
+def house_split(w, h, a0, a1, r0, r1, rdoors, adoors, lv):
+    """Split a house (phi a0..a1, radius r0..r1) into rooms with a doorway in every new wall, keeping new walls clear
+    of the doorways already in its sides: rdoors (radius, half) in radial walls, adoors (phi, half) in arc walls."""
+    rm = (r0 + r1) / 2
+    width, depth = math.radians(a1 - a0) * rm, r1 - r0
+    clear = 50                  # a new wall's end stays this far past the edge of a doorway in the wall it meets
+    m = HOUSE_ROOM_MIN
+    for attempt in range(40 if lv > 0 else 0):
+        radial_first = (width >= depth) != (attempt >= 24)     # the long way first, then across
+        mid = attempt % 24 < 12                                 # near the middle first, then anywhere that fits
+        if radial_first and width >= 2 * m:
+            lo, hi = a0 + math.degrees(m / rm), a1 - math.degrees(m / rm)
+            at = hrng.uniform(max(lo, a0 + (a1 - a0) * 0.3), min(hi, a0 + (a1 - a0) * 0.7)) if mid else hrng.uniform(lo, hi)
+            if any(abs(math.radians(at - p)) * rm < clear + hh for p, hh in adoors): continue
+            d = hrng.uniform(r0 + DOOR / 2 + 60, r1 - DOOR / 2 - 60)
+            w.radial(at, r0, r1, [(d, DOOR / 2)])
+            h["doors"].append(("r", A(at), d))
+            house_split(w, h, a0, at, r0, r1, rdoors + [(d, DOOR / 2)], [x for x in adoors if x[0] < at], lv - 1)
+            house_split(w, h, at, a1, r0, r1, rdoors + [(d, DOOR / 2)], [x for x in adoors if x[0] > at], lv - 1)
+            return
+        if not radial_first and depth >= 2 * m:
+            at = (hrng.uniform(max(r0 + m, r0 + depth * 0.3), min(r1 - m, r0 + depth * 0.7)) if mid
+                  else hrng.uniform(r0 + m, r1 - m))
+            if any(abs(at - p) < clear + hh for p, hh in rdoors): continue
+            half = math.degrees((DOOR / 2 + 60) / at)
+            d = hrng.uniform(a0 + half, a1 - half)
+            w.arc(at, a0, a1, [(d, DOOR / 2)])
+            h["doors"].append(("a", A(d), at))
+            house_split(w, h, a0, a1, r0, at, [x for x in rdoors if x[0] < at], adoors + [(d, DOOR / 2)], lv - 1)
+            house_split(w, h, a0, a1, at, r1, [x for x in rdoors if x[0] > at], adoors + [(d, DOOR / 2)], lv - 1)
+            return
+    h["rooms"].append((A(a0), A(a1), r0, r1))
+
+
+def hallway(name, p0, p1):
+    """Houses both sides of a hallway from phi p0 to p1 (the hallway itself is open ring floor), each with one front
+    door onto the hallway and two to five rooms inside. Returns the front doors' phi per row (0 inner, 1 outer)."""
     w = Walls(name)
     span = (p0, p1) if p0 < p1 else (p1, p0)
-    for side, (r0, r1, wall_r) in (("In", (R_IN, COR_IN, COR_IN)), ("Out", (COR_OUT, R_OUT, COR_OUT))):
+    fronts = {}
+    for row, (r0, r1, wall_r) in enumerate(((R_IN, COR_IN, COR_IN), (COR_OUT, R_OUT, COR_OUT))):
         rm = (r0 + r1) / 2
         cuts, at = [span[0]], span[0]
         while True:
@@ -269,14 +318,78 @@ def hallway(name, p0, p1, toward):
             at += step
             cuts.append(at)
         cuts.append(span[1])
-        doors = []
-        for a, b in zip(cuts, cuts[1:]):
+        for a, b in zip(cuts, cuts[1:]):    # (the first grey-box's draws, so the layout further round is unchanged)
             half = math.degrees((DOOR / 2 + 60) / wall_r)
-            doors.append((rng.uniform(a + half, b - half), DOOR / 2))
-            room("hall", a, b, r0, r1)
+            rng.uniform(a + half, b - half); rng.uniform(-0.025, 0.025); n_rooms[0] += 1
+        for c in cuts[1:-1]:      # party walls: every house is closed off from its neighbours
+            if rng.random() < 0.35: door_in(r0, r1)
+            w.radial(c, r0, r1)
+        doors = []
+        for k, (a, b) in enumerate(zip(cuts, cuts[1:])):
+            house_no[0] += 1
+            h = {"rooms": [], "doors": [], "no": house_no[0], "row": row, "road": wall_r, "box": (A(a), A(b), r0, r1),
+                 "front": [], "side": [], "warehouse": False, "fixed": {}, "wide": []}
+            house_split(w, h, a, b, r0, r1, [], [], 3)
+            # The front door goes in after the rooms, in one of the rooms on the hallway, clear of its walls.
+            on_road = [q for q in h["rooms"] if wall_r in (q[2], q[3])]
+            wa0, wa1, _, _ = max(on_road, key=lambda q: q[1] - q[0] + hrng.uniform(0, 3))
+            half = math.degrees((DOOR / 2 + 50) / wall_r)
+            d = hrng.uniform(wa0 + half, wa1 - half) - 15
+            doors.append((d, DOOR / 2))
+            h["front"].append(A(d))
+            tint = HOUSE_TINTS[house_no[0] % len(HOUSE_TINTS)]
+            for i, (wa0, wa1, q0, q1) in enumerate(h["rooms"]):
+                qm = (q0 + q1) / 2
+                x, y = polar((wa0 + wa1) / 2, qm, 0)
+                kids.append(ibox(f"{name} H{h['no']} Room {i}", "Floor", x, y, (wa0 + wa1) / 2, q1 - q0 - T,
+                                 2 * qm * math.sin(math.radians(wa1 - wa0) / 2) - T, color=tint, z=FLOOR - 3))
+            houses.append((name, h))
         w.arc(wall_r, span[0], span[1], doors)
-        for c in cuts[1:-1]:      # dividing walls; now and then a door through to the next room
-            w.radial(c, r0, r1, [(door_in(r0, r1), DOOR / 2)] if rng.random() < 0.35 else [])
+        fronts[row] = [d for d, _ in doors]
+    return span, fronts
+
+
+def hallway_dressing(name, span, fronts):
+    """Along both hallway walls: plants, planters, bins, junk and lamp posts, kept off the front doors and the ends;
+    litter on the floor."""
+    out = []
+    for row, (wall_r, sgn) in enumerate(((COR_IN, 1), (COR_OUT, -1))):
+        length = math.radians(span[1] - span[0]) * wall_r
+        doors = [math.radians(f - span[0]) * wall_r for f in fronts[row]]
+        s, last_lamp, k = hrng.uniform(60, 200), -1e9, 0
+        while s < length - 60:
+            pick = hrng.choices(["plant", "planter", "bins", "junk", "lamp", None], [3, 2, 3, 2, 2, 1])[0]
+            if pick == "lamp" and s - last_lamp < 650: pick = "plant"
+            gp = None if pick in (None, "lamp") else {"plant": dk.plant, "planter": dk.planter_box, "bins": dk.bins,
+                                                     "junk": dk.junk}[pick](hrng)
+            half = 25 if pick in (None, "lamp") else gp.fy / 2
+            blocked = [d for d in doors if abs(s - d) <= DOOR / 2 + 50 + half]
+            if blocked:         # slide on past the doorway
+                s = max(blocked) + DOOR / 2 + 51 + half
+                continue
+            if pick and s - half > 40 and s + half < length - 40:
+                k += 1
+                deep = 50 if pick == "lamp" else gp.fx
+                r = wall_r + sgn * (T / 2 + deep / 2 + 1)
+                phi = span[0] + math.degrees(s / wall_r)
+                x, y = polar(A(phi), r, 0)
+                yaw = A(phi) if sgn > 0 else A(phi) + 180
+                n = f"{name} Street {row}-{k}"
+                if pick == "lamp":
+                    color = hrng.choice(dk.NEON) if hrng.random() < 0.35 else "1,0.8,0.55,1"
+                    out.append(dk.lamp(n, x, y, yaw, head=hrng.choice((0, 180)), color=color, radius=420))
+                    last_lamp = s
+                else:
+                    out.append(gp.build(n, x, y, yaw))
+            s += 2 * half + hrng.uniform(30, 160)
+    for i in range(hrng.randint(6, 10)):       # food packets and trays dropped in the hallway
+        phi = hrng.uniform(span[0] + 1, span[1] - 1)
+        r = hrng.uniform(COR_IN + 60, COR_OUT - 60)
+        x, y = polar(A(phi), r, 0)
+        gp = dk.Grp(14, 14, block=False).add(hrng.choice(("foodpacket_01", "foodpacket_02", "foodpacket_03",
+                                                           "foodpacket_04", "foodtray_01")), yaw=hrng.uniform(0, 360))
+        out.append(gp.build(f"{name} Litter {i}", x, y, 0))
+    return out
 
 
 def maze(name, p0, p1, bands, enter_r, exit_r):
@@ -383,8 +496,7 @@ for bay_phi in (0, 180):
 L0 = math.degrees(math.asin((W + T) / R_IN)) + LOBBY - 9    # the lobby walls' phi off a bay's axis (~26.2)
 
 # Left side.
-hallway("Hall 1", L0, L0 + HALL, 1)
-hallway("Hall 2", 180 - L0 - HALL, 180 - L0, -1)
+halls = [("Hall 1", *hallway("Hall 1", L0, L0 + HALL)), ("Hall 2", *hallway("Hall 2", 180 - L0 - HALL, 180 - L0))]
 ends.radial(L0 + HALL, R_IN, R_OUT, [(COR_MID, DOOR / 2)])
 ends.radial(180 - L0 - HALL, R_IN, R_OUT, [(COR_MID, DOOR / 2)])
 maze("Maze", L0 + HALL, 180 - L0 - HALL, 3, COR_MID, COR_MID)
@@ -411,6 +523,14 @@ for i, (p, r, s) in enumerate(((258, 4500, 420), (268, 3800, 520), (279, 4700, 3
     kids.append(ibox(f"Scorch {i + 1}", "Floor", x, y, A(p) + rng.uniform(0, 90), s, s * rng.uniform(0.6, 1.0),
                      color=",".join(f"{c:.3f}" for c in TINTS["scorch"]) + ",1", z=FLOOR - 2))
 
+
+# ── Dressing (the housing quarter so far): every house furnished room by room, and the hallways' street furniture.
+dressing = []
+for hall, h in houses:
+    dressing += dk.dress_house(hall, h, hrng)
+for name, span, fronts in halls:
+    dressing += hallway_dressing(name, span, fronts)
+kids.append(go("Dressing", children=dressing))
 
 interior = go("Interior", [{"__type": "SpaceBox.ShipInterior", "__guid": g("interior/si"), "__enabled": True,
                             "SpawnPoint": {"_type": "gameobject", "go": g("Bay 1 Entry")}, "FloorHeight": FLOOR,
