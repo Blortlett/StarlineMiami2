@@ -131,7 +131,7 @@ public class Wanted : Component
 		if ( victim.GetComponent<NpcCharacter>() is NpcCharacter npc )
 		{
 			if ( !killed ) return 0;
-			if ( npc.IsHomeless || npc.IsHostile || npc.IsCrew ) return 0;   // the homeless and gangs are fair game
+			if ( npc.IsHomeless || npc.IsHostile || npc.IsCrew || npc.IsPirate ) return 0;   // the homeless and gangs are fair game
 			if ( npc.IsPolice ) return 2;
 			return InPoliceRange( victim ) ? 1 : 0;                          // civilians (and anyone else) near a station
 		}

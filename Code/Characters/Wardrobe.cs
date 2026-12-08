@@ -80,6 +80,10 @@ public static class Outfits
 	/// <summary>Station police on foot: police hat, blue shirt, black tactical vest.</summary>
 	public const string Police = "wardrobes/police.wardrobe";
 	public const string Spacer = "wardrobes/spacer.wardrobe";
+	/// <summary>Pirate station: tier 1 pirates (helmets, tactical vests, army trousers).</summary>
+	public const string Pirate = "wardrobes/pirate.wardrobe";
+	/// <summary>Pirate station: scientists (lab coats).</summary>
+	public const string Scientist = "wardrobes/scientist.wardrobe";
 	public const string Trader = "wardrobes/staff_trader.wardrobe";
 	public const string Broker = "wardrobes/staff_broker.wardrobe";
 	public const string ShipDealer = "wardrobes/staff_shipdealer.wardrobe";

@@ -1,0 +1,122 @@
+{
+ "SkinToneMin": 0,
+ "SkinToneMax": 1,
+ "Slots": [
+  {
+   "Name": "Body",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/body/human01.clothing",
+    "models/citizen_clothes/body/human02.clothing",
+    "models/citizen_clothes/body/human03.clothing",
+    "models/citizen_clothes/body/human04.clothing",
+    "models/citizen_clothes/body/human05.clothing",
+    "models/citizen_clothes/body/human06.clothing",
+    "models/citizen_clothes/body/human07.clothing",
+    "models/citizen_clothes/body/human08.clothing",
+    "models/citizen_clothes/body/human09.clothing",
+    "models/citizen_clothes/body/human10.clothing",
+    "models/citizen_clothes/body/human11.clothing"
+   ]
+  },
+  {
+   "Name": "Hair",
+   "Chance": 0.6,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hair/hair_shortscruffy/hair_shortscruffy_brown.clothing",
+    "models/citizen_clothes/hair/hair_tied_dreads/hair_tied_dreads.clothing",
+    "models/citizen_clothes/hair/hair_short_dreadlocks/short_dreadlocks.clothing",
+    "models/citizen_clothes/hair/hair_balding/hair_baldingbrown.clothing"
+   ]
+  },
+  {
+   "Name": "Facial hair",
+   "Chance": 0.5,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hair/medium_beard/medium_beard.clothing",
+    "models/citizen_clothes/hair/patchy_beard/patchy_beard.clothing",
+    "models/citizen_clothes/hair/goatee/goatee.clothing",
+    "models/citizen_clothes/hair/mutton_chops/mutton_chops.clothing"
+   ]
+  },
+  {
+   "Name": "Head",
+   "Chance": 0.7,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hat/Tactical_Helmet/tactical_helmet.clothing",
+    "models/citizen_clothes/hat/War_Helmet/war_helmet.clothing",
+    "models/citizen_clothes/hat/Bandana_Mask/bandana_mask.clothing",
+    "models/citizen_clothes/hat/Beanie/beanie.clothing",
+    "models/citizen_clothes/hat/Gasmask/gasmask.clothing"
+   ]
+  },
+  {
+   "Name": "Top",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/shirt/Tanktop/tanktop.clothing",
+    "models/citizen_clothes/shirt/Army_Shirt/army_shirt.clothing",
+    "models/citizen_clothes/shirt/Tshirt/tshirt.clothing"
+   ]
+  },
+  {
+   "Name": "Vest",
+   "Chance": 0.55,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/vest/Tactical_Vest/Models/tactical_vest.clothing",
+    "models/citizen_clothes/vest/Tactical_Vest/Models/tactical_vest_army.clothing"
+   ]
+  },
+  {
+   "Name": "Jacket",
+   "Chance": 0.4,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/jacket/Brown_Leather_Jacket/black_leather_jacket.clothing",
+    "models/citizen_clothes/jacket/Biker_Jacket/biker_jacket.clothing"
+   ]
+  },
+  {
+   "Name": "Legs",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/trousers/CargoPants/cargo_pants_army.clothing",
+    "models/citizen_clothes/trousers/CargoPants/brown_cargo_pants.clothing",
+    "models/citizen_clothes/trousers/Jeans/jeans_black.clothing"
+   ]
+  },
+  {
+   "Name": "Shoes",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/shoes/Boots/army_boots.clothing",
+    "models/citizen_clothes/shoes/Boots/black_boots.clothing"
+   ]
+  },
+  {
+   "Name": "Gloves",
+   "Chance": 0.6,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/gloves/fingerless_gloves/fingerless_gloves.clothing"
+   ]
+  },
+  {
+   "Name": "Tattoo",
+   "Chance": 0.35,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/makeup/neck_tattoo/neck_tattoo.clothing",
+    "models/citizen_clothes/makeup/traditional_face_tattoos/traditional_face_tattoos.clothing"
+   ]
+  }
+ ]
+}

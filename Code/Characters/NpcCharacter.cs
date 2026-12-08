@@ -99,7 +99,7 @@ public partial class NpcCharacter : CharacterBase
 	protected override void OnStart()
 	{
 		if ( IsProxy ) return;
-		if ( !IsCivilian ) Weapon ??= IsCaptain ? Items.Pistol : Items.RustyPistol;
+		if ( !IsCivilian && !IsScientist ) Weapon ??= IsCaptain ? Items.Pistol : Items.RustyPistol;
 		if ( !Body.IsValid() )
 		{
 			CreateBody();
@@ -130,6 +130,8 @@ public partial class NpcCharacter : CharacterBase
 		RegenHealth();
 		if ( !IsEva && Interior.IsValid() && Ship.IsValid() && DialogueUpdate( Time.Delta ) ) { }   // held in a conversation: no brain
 		else if ( IsCaptain && !IsEva && Interior.IsValid() && Ship.IsValid() ) CaptainUpdate( Time.Delta );
+		else if ( IsPirate && !IsEva && Interior.IsValid() && Ship.IsValid() ) PirateUpdate( Time.Delta );
+		else if ( IsScientist && !IsEva && Interior.IsValid() && Ship.IsValid() ) ScientistUpdate( Time.Delta );
 		else if ( IsHostile && !IsEva && Interior.IsValid() && Ship.IsValid() ) GangUpdate( Time.Delta );
 		else if ( IsCivilian && !IsEva && Interior.IsValid() && Ship.IsValid() ) CivilianUpdate( Time.Delta );
 		else if ( IsCrew && !IsEva && Interior.IsValid() && Ship.IsValid() ) CrewUpdate( Time.Delta );
@@ -146,6 +148,7 @@ public partial class NpcCharacter : CharacterBase
 		if ( IsHostile && attacker?.GetComponent<NpcCharacter>() is NpcCharacter n && n.IsHostile ) return false;
 		if ( IsCrew && attacker?.GetComponent<NpcCharacter>() is NpcCharacter m && m.Crew == Crew ) return false;
 		if ( IsPolice && attacker?.GetComponent<NpcCharacter>() is NpcCharacter o && o.IsPolice ) return false;
+		if ( (IsPirate || IsScientist) && attacker?.GetComponent<NpcCharacter>() is NpcCharacter q && q.IsPirate ) return false;   // pirates' strays spare their own
 		return base.CanBeDamaged( attacker );
 	}
 
@@ -156,6 +159,8 @@ public partial class NpcCharacter : CharacterBase
 		else if ( IsCivilian ) CivilianHurt( attacker );
 		else if ( IsCrew ) CrewHurt( attacker );
 		else if ( IsPolice ) PoliceHurt( attacker );
+		else if ( IsPirate ) PirateHurt( attacker );
+		else if ( IsScientist ) ScientistHurt( attacker );
 	}
 
 	// ───────────────────────────── Death ─────────────────────────────
@@ -180,7 +185,7 @@ public partial class NpcCharacter : CharacterBase
 		{
 			if ( HomelessCash > 0 && Items.Cash is not null ) drops.Add( new ItemStack( Items.Cash, HomelessCash ) );   // just cash, not the bat
 		}
-		else if ( IsCivilian )
+		else if ( IsCivilian || IsScientist )
 		{
 			// Ordinary civilians: a bit of pocket cash.
 			int cash = Random.Shared.Next( CivilianCashMin, Math.Max( CivilianCashMin, CivilianCashMax ) + 1 );
@@ -208,7 +213,7 @@ public partial class NpcCharacter : CharacterBase
 
 	protected override bool TakeRound( ItemDefinition ammo )
 	{
-		if ( IsCaptain || IsHostile || IsCrew || IsPolice ) return true;   // captains and gangs never run dry; their Rounds are what they drop
+		if ( IsCaptain || IsHostile || IsCrew || IsPolice || IsPirate ) return true;   // captains and gangs never run dry; their Rounds are what they drop
 		if ( Rounds <= 0 ) return false;
 		Rounds--;
 		return true;

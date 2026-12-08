@@ -1,0 +1,92 @@
+{
+ "SkinToneMin": 0,
+ "SkinToneMax": 1,
+ "Slots": [
+  {
+   "Name": "Body",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/body/human01.clothing",
+    "models/citizen_clothes/body/human02.clothing",
+    "models/citizen_clothes/body/human03.clothing",
+    "models/citizen_clothes/body/human04.clothing",
+    "models/citizen_clothes/body/human05.clothing",
+    "models/citizen_clothes/body/human06.clothing",
+    "models/citizen_clothes/body/human07.clothing",
+    "models/citizen_clothes/body/human08.clothing",
+    "models/citizen_clothes/body/human09.clothing",
+    "models/citizen_clothes/body/human10.clothing",
+    "models/citizen_clothes/body/human11.clothing"
+   ]
+  },
+  {
+   "Name": "Hair",
+   "Chance": 0.85,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/hair/hair_bobcut/hair_bobcut.clothing",
+    "models/citizen_clothes/hair/hair_messy_bun/hair_messy_bun.clothing",
+    "models/citizen_clothes/hair/hair_tight_ponytail/hair_tight_ponytail_brown.clothing",
+    "models/citizen_clothes/hair/hair_slickedback/hair_slickedback.clothing",
+    "models/citizen_clothes/hair/hair_thinning_short/thinning_short.clothing",
+    "models/citizen_clothes/hair/hair_balding/hair_baldingbrown.clothing",
+    "models/citizen_clothes/hair/hair_longbob/hair_longbob.clothing"
+   ]
+  },
+  {
+   "Name": "Glasses",
+   "Chance": 0.45,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/glasses/Nerdy_Glasses/nerdy_glasses.clothing"
+   ]
+  },
+  {
+   "Name": "Shirt",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/shirt/Polo_Shirt/polo_shirt_white.clothing",
+    "models/citizen_clothes/shirt/Flannel_Shirt/Variations/Blue_Shirt/blue_shirt.clothing",
+    "models/citizen_clothes/shirt/Waistcoat_and_Shirt/waistcoat_and_shirt.clothing"
+   ]
+  },
+  {
+   "Name": "Coat",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/jacket/Labcoat/labcoat.clothing"
+   ]
+  },
+  {
+   "Name": "Legs",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/trousers/SmartTrousers/trousers.smart.clothing",
+    "models/citizen_clothes/trousers/LooseTrousers/loose_trousers.clothing",
+    "models/citizen_clothes/trousers/Jeans/jeans.clothing"
+   ]
+  },
+  {
+   "Name": "Shoes",
+   "Chance": 1,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/shoes/FlatShoes/Textures/flat_shoes.clothing",
+    "models/citizen_clothes/shoes/Trainers/trainers.clothing",
+    "models/citizen_clothes/shoes/Crocs_and_Socks/clogs_and_socks.clothing"
+   ]
+  },
+  {
+   "Name": "Gloves",
+   "Chance": 0.4,
+   "RandomTint": false,
+   "Items": [
+    "models/citizen_clothes/gloves/rubber_gloves/rubber_gloves.clothing"
+   ]
+  }
+ ]
+}

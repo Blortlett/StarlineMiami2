@@ -154,6 +154,7 @@ public abstract class CharacterBase : Component
 		Anim.WithWishVelocity( vel );
 		Anim.IsGrounded = !IsEva;
 		Anim.WithLook( WorldRotation.Forward, 1f, 0.75f, 0.5f );
+		Anim.DuckLevel = Crouching ? 1f : 0f;
 		UpdateHeld();
 	}
 
@@ -167,6 +168,9 @@ public abstract class CharacterBase : Component
 
 	/// <summary>Resource path of the hand weapon in this character's hand (null = none), published by the owner.</summary>
 	[Sync] public string NetHeldWeapon { get; set; }
+
+	/// <summary>Crouched down (a cowering scientist), set by the owner.</summary>
+	[Sync] public bool Crouching { get; set; }
 
 	/// <summary>The body's visibility, pose (a corpse lies flat) and tint, published by the owner.</summary>
 	[Sync] public bool NetBodyShown { get; set; } = true;
@@ -343,6 +347,7 @@ public abstract class CharacterBase : Component
 		{
 			MeleeSlots.ReleaseAll( this );   // as an attacker; its own spots clear themselves (target dead)
 			OnHostKilled( attacker );
+			NpcCharacter.HeardDeath( this );   // scientists nearby run
 		}
 		DamageLanded( amount, attacker, Health <= 0f );
 	}
@@ -637,6 +642,7 @@ public abstract class CharacterBase : Component
 			Net.InventoryOf( Scene, Network.OwnerId )?.Remove( ResourceLibrary.Get<ItemDefinition>( ammoPath ), 1 );
 
 		if ( inShip && !ship.IsValid() ) return;   // that ship doesn't exist here
+		if ( Net.IsAuthority && inShip ) NpcCharacter.HeardGunshot( this, ship.GetComponent<Ship>(), from );   // scientists run, pirates come
 		Anim?.Target?.Set( "b_attack", true );   // the hold type's fire animation (recoil)
 
 		if ( inShip )

@@ -888,6 +888,9 @@ def dress_lab(name, room, role, rnd, holes=()):
     return out
 
 
+lab_backs = {}     # lab cell index -> the small back room walled off in it (phi box), for the patrol zones
+
+
 def lab():
     out = []
     w = Walls("Maze Split")
@@ -902,6 +905,7 @@ def lab():
             got = back_room(w, room, lrng)
             if got:
                 holes = (got[1],)
+                lab_backs[i] = got[1]
                 out += dress_lab(f"{name} Back", got[1], lrng.choice(("labstore", "office", "labstore")), lrng)
         if area > 420000:
             role = lrng.choice(("specimens", "cryo", "surgery", "research", "research"))
@@ -1076,6 +1080,54 @@ def ruins():
 
 ruin_dressing = ruins()
 
+# ── Patrol zones: a SpaceBox.PatrolZone per house and one for the whole lab - each room's span round the ring and every
+# doorway with the two rooms it joins (-1 = outside), so the station's pirates and scientists can walk room to room
+# (Code/Game/PirateStationSpawner.cs). All world angles (A applied), station-local.
+def zone_tag(name, kind, rooms, doors):
+    """rooms: (a0, a1, r0, r1) world angles; doors: ((x, y), room, room)."""
+    def v(xy): return f"{xy[0]:.1f},{xy[1]:.1f},{FLOOR}"
+    return go(name, [{"__type": "SpaceBox.PatrolZone", "__guid": g(name + "/zone"), "__enabled": True,
+                      "Kind": kind, "RoomBoxes": [f"{r[0]:.3f},{r[1]:.3f},{r[2]:.1f},{r[3]:.1f}" for r in rooms],
+                      "Doors": [v(d[0]) for d in doors], "DoorRooms": [x for d in doors for x in d[1:3]]}])
+
+
+def lab_zone():
+    """The lab maze as one zone: its cells, then the back rooms walled off in some (a back room wins over the cell it's
+    in). Doorways come from the DOORS registry: whichever lab rooms lie just either side of each one."""
+    rooms = [(A(a0), A(a1), r0, r1) for a0, a1, r0, r1 in lab_cells]
+    backs = [(A(b[0]), A(b[1]), b[2], b[3]) for _, b in sorted(lab_backs.items())]
+    allr = rooms + backs
+    lo, hi = min(r[0] for r in rooms), max(r[1] for r in rooms)
+
+    def room_at(a, r):
+        for i in range(len(allr) - 1, -1, -1):
+            a0, a1, r0, r1 = allr[i]
+            if a0 + 1e-6 < a < a1 - 1e-6 and r0 + 1e-6 < r < r1 - 1e-6: return i
+        return None
+    doors = []
+    for x, y, half in DOORS:
+        r = math.hypot(x, y)
+        a = math.degrees(math.atan2(y, x)) % 360
+        if not lo - 0.5 <= a <= hi + 0.5: continue
+        e = math.degrees(45 / r)
+        hit = []
+        for pa, pr in ((a - e, r), (a + e, r), (a, r - 45), (a, r + 45)):
+            k = room_at(pa, pr)
+            if k is not None and k not in hit: hit.append(k)
+        if len(hit) == 2: doors.append(((x, y), hit[0], hit[1]))
+        elif len(hit) == 1 and (abs(a - lo) < 0.5 or abs(a - hi) < 0.5): doors.append(((x, y), hit[0], -1))
+    return zone_tag("Lab", "lab", allr, doors)
+
+
+zones = []
+for hall, h in houses:
+    hd = dk.house_doors(h)
+    zones.append(zone_tag(f"{hall} House {h['no']}", "house", h["rooms"], [(d[0], d[1], d[2]) for d in hd]))
+zones.append(lab_zone())
+print(f"patrol zones: {len(zones) - 1} houses, lab {len(lab_cells)} cells + {len(lab_backs)} back rooms, "
+      f"{len(zones[-1]['Components'][0]['Doors'])} lab doorways")
+
+
 # ── Dressing (the housing quarter so far): every house furnished room by room, and the hallways' street furniture.
 dressing = []
 for hall, h in houses:
@@ -1127,7 +1179,9 @@ root = go("Pirate Station", [
      "Description": "A pirate den. Fly into one of its two bays.",
      "IsStatic": True, "MaxHull": 1000000, "Armor": 1000, "MaxShield": 0, "AutoFitCollider": False,
      "FootprintOverride": BAND_OUT, "Visual": {"_type": "gameobject", "go": g("Visual")}},
-], [visual, interior, go("Hull", children=hull)])
+], [visual, interior, go("Hull", children=hull),
+    go("Patrol Zones", [{"__type": "SpaceBox.PirateStationSpawner", "__guid": g("zones/spawner"), "__enabled": True}],
+       zones)])
 
 
 def cli(t, a, ok=False):
