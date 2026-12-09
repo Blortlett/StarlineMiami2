@@ -169,8 +169,10 @@ public abstract class CharacterBase : Component
 		var vel = IsProxy ? NetVelocity : WorldVelocity;
 		if ( !IsProxy )
 		{
-			NetVelocity = vel;
-			NetHeldWeapon = HeldWeapon?.ResourcePath;
+			// (Only when changed: a synced property's setter isn't free, and this runs for every character every frame.)
+			if ( NetVelocity != vel ) NetVelocity = vel;
+			var held = HeldWeapon?.ResourcePath;
+			if ( NetHeldWeapon != held ) NetHeldWeapon = held;
 			UpdateReload();
 			UpdateSwing();
 		}
@@ -353,9 +355,10 @@ public abstract class CharacterBase : Component
 	protected override void OnFixedUpdate()
 	{
 		if ( IsProxy || !Body.IsValid() ) return;
-		NetBodyShown = BodyShown;
-		NetBodyRotation = Body.LocalRotation;
-		if ( Body.GetComponent<SkinnedModelRenderer>( true ) is SkinnedModelRenderer r ) NetBodyTint = r.Tint;
+		if ( NetBodyShown != BodyShown ) NetBodyShown = BodyShown;
+		var rot = Body.LocalRotation;
+		if ( NetBodyRotation != rot ) NetBodyRotation = rot;
+		if ( Anim.IsValid() && Anim.Target is SkinnedModelRenderer r && NetBodyTint != r.Tint ) NetBodyTint = r.Tint;
 	}
 
 	GameObject _proxyParent;

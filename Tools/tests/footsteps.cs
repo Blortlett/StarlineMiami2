@@ -1,6 +1,7 @@
 // Footsteps: every walking character plays a random LowMetal footstep as each foot lands (citizen animgraph event).
 // PLAY MODE. Watches the slum NPCs for 4s and counts steps for the ones walking vs standing.
 // Expect: sound loaded, moving NPCs ~2-3 steps/s each, standing NPCs 0. (Player uses the same code path.)
+// Only characters this machine draws count: off-screen bodies are culled (CharacterCulling) and fire no animation events.
 var pilot = SpaceBox.PlayerPilot.Local;
 var me = pilot?.Character;
 if ( me is null ) return "Need play mode";
@@ -15,7 +16,7 @@ int frames = 0;
 var t = new RealTimeSince(); t = 0;
 while ( t < 8f )
 {
-	foreach ( var c in chars ) if ( c.IsValid() && c.WorldVelocity.WithZ( 0 ).Length > 20f ) movingFrames[c]++;
+	foreach ( var c in chars ) if ( c.IsValid() && !c.BodyCulled && c.WorldVelocity.WithZ( 0 ).Length > 20f ) movingFrames[c]++;
 	frames++;
 	await GameTask.Yield();
 }

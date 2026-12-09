@@ -148,17 +148,61 @@ public partial class NpcCharacter : CharacterBase
 		}
 
 		RegenHealth();
-		if ( !IsEva && Interior.IsValid() && Ship.IsValid() && DialogueUpdate( Time.Delta ) ) { }   // held in a conversation: no brain
-		else if ( IsCaptain && !IsEva && Interior.IsValid() && Ship.IsValid() ) CaptainUpdate( Time.Delta );
-		else if ( IsPirate && !IsEva && Interior.IsValid() && Ship.IsValid() ) PirateUpdate( Time.Delta );
-		else if ( IsScientist && !IsEva && Interior.IsValid() && Ship.IsValid() ) ScientistUpdate( Time.Delta );
-		else if ( IsHostile && !IsEva && Interior.IsValid() && Ship.IsValid() ) GangUpdate( Time.Delta );
-		else if ( IsCivilian && !IsEva && Interior.IsValid() && Ship.IsValid() ) CivilianUpdate( Time.Delta );
-		else if ( IsCrew && !IsEva && Interior.IsValid() && Ship.IsValid() ) CrewUpdate( Time.Delta );
-		else if ( IsPolice && !IsEva && Interior.IsValid() && Ship.IsValid() ) PoliceUpdate( Time.Delta );
-		else if ( IsWarGang && !IsEva && Interior.IsValid() && Ship.IsValid() ) WarUpdate( Time.Delta );
-		if ( !IsEva && Interior.IsValid() ) LocalPosition = LocalPosition.WithZ( Interior.FloorHeight );
+		if ( Think( out float dt ) )
+		{
+			if ( !IsEva && Interior.IsValid() && Ship.IsValid() && DialogueUpdate( dt ) ) { }   // held in a conversation: no brain
+			else if ( IsCaptain && !IsEva && Interior.IsValid() && Ship.IsValid() ) CaptainUpdate( dt );
+			else if ( IsPirate && !IsEva && Interior.IsValid() && Ship.IsValid() ) PirateUpdate( dt );
+			else if ( IsScientist && !IsEva && Interior.IsValid() && Ship.IsValid() ) ScientistUpdate( dt );
+			else if ( IsHostile && !IsEva && Interior.IsValid() && Ship.IsValid() ) GangUpdate( dt );
+			else if ( IsCivilian && !IsEva && Interior.IsValid() && Ship.IsValid() ) CivilianUpdate( dt );
+			else if ( IsCrew && !IsEva && Interior.IsValid() && Ship.IsValid() ) CrewUpdate( dt );
+			else if ( IsPolice && !IsEva && Interior.IsValid() && Ship.IsValid() ) PoliceUpdate( dt );
+			else if ( IsWarGang && !IsEva && Interior.IsValid() && Ship.IsValid() ) WarUpdate( dt );
+			if ( !IsEva && Interior.IsValid() && LocalPosition.z != Interior.FloorHeight ) LocalPosition = LocalPosition.WithZ( Interior.FloorHeight );
+		}
 		Animate();
+	}
+
+	// ───────────────────────────── Thinking LOD ─────────────────────────────
+
+	/// <summary>An NPC no player is within this distance of (flat units), and that this machine isn't drawing, thinks only
+	/// every <see cref="FarThinkEvery"/> frames, with the time since it last thought: same behaviour, a third of the cost.</summary>
+	public const float FarThinkDistance = 2000f;
+	public const int FarThinkEvery = 3;
+
+	/// <summary>Console: <c>spacebox_npc_think_lod 0</c> to make every NPC think every frame.</summary>
+	[ConVar( "spacebox_npc_think_lod", Help = "Far, unseen NPCs think every few frames (1 = on)" )]
+	public static bool ThinkLod { get; set; } = true;
+
+	float _thinkDt;
+	int _thinkFrame = Random.Shared.Next( FarThinkEvery );   // staggered: the far NPCs share the work out over the frames
+	bool _far;
+	RealTimeUntil _nextFarCheck;
+
+	/// <summary>Should the brain run this frame, and with what time step?</summary>
+	bool Think( out float dt )
+	{
+		_thinkDt += Time.Delta;
+		if ( _nextFarCheck <= 0f )
+		{
+			_nextFarCheck = 0.5f + Random.Shared.Float( 0f, 0.1f );
+			_far = !AnyPlayerWithin( FarThinkDistance );
+		}
+		bool lod = ThinkLod && _far && BodyCulled && TalkPartner is null;
+		if ( lod && ++_thinkFrame % FarThinkEvery != 0 && _thinkDt < 0.1f ) { dt = 0f; return false; }
+		dt = _thinkDt;
+		_thinkDt = 0f;
+		return true;
+	}
+
+	bool AnyPlayerWithin( float range )
+	{
+		var here = WorldPosition;
+		var all = CharacterBase.All;
+		for ( int i = 0; i < all.Count; i++ )
+			if ( all[i] is PlayerCharacter p && p.IsValid() && (p.WorldPosition - here).WithZ( 0 ).LengthSquared < range * range ) return true;
+		return false;
 	}
 
 	// ───────────────────────────── Damage ─────────────────────────────
