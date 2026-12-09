@@ -46,7 +46,7 @@ public class AsteroidField : Component
 	[Property, Group( "Starter Cluster" )] public RangedFloat StarterDistance { get; set; } = new( 750f, 1350f );
 	[Property, Group( "Starter Cluster" )] public RangedFloat StarterScale { get; set; } = new( 0.5f, 1.2f );
 
-	readonly List<(GameObject go, Rotation spin)> _spinners = new();
+	readonly List<(GameObject go, ModelRenderer renderer, Rotation spin)> _spinners = new();
 
 	// ───────────────────────────── Mining over the network ─────────────────────────────
 	// The rocks are local objects made from the seed, so they're found by field id + RockId. The RPCs are static: they find
@@ -230,7 +230,7 @@ public class AsteroidField : Component
 			renderer.Tint = BackgroundTint;
 			renderer.RenderType = ModelRenderer.ShadowRenderType.Off;
 			var axis = new Vector3( rng.Float( -1, 1 ), rng.Float( -1, 1 ), rng.Float( -1, 1 ) ).Normal;
-			_spinners.Add( (go, Rotation.FromAxis( axis, rng.Float( 2f, 10f ) )) );
+			_spinners.Add( (go, renderer, Rotation.FromAxis( axis, rng.Float( 2f, 10f ) )) );
 		}
 	}
 
@@ -299,12 +299,19 @@ public class AsteroidField : Component
 		MakeMineable( go, model, scale, () => RandomStarterPoint( Random.Shared, segment ) );
 	}
 
+	/// <summary>Turn the background rocks the camera can see (a slow tumble nobody can time: the ones out of view just wait).</summary>
 	void UpdateSpinners()
 	{
-		foreach ( var (go, spin) in _spinners )
+		if ( Application.IsDedicatedServer || _spinners.Count == 0 ) return;
+		var cam = Scene.Camera;
+		if ( !cam.IsValid() ) return;
+		var frustum = cam.GetFrustum();
+		float dt = Time.Delta;
+		for ( int i = 0; i < _spinners.Count; i++ )
 		{
-			if ( !go.IsValid() ) continue;
-			go.WorldRotation = Rotation.Slerp( Rotation.Identity, spin, Time.Delta ) * go.WorldRotation;
+			var (go, renderer, spin) = _spinners[i];
+			if ( !go.IsValid() || !renderer.IsValid() || !frustum.IsInside( renderer.Bounds, true ) ) continue;
+			go.WorldRotation = Rotation.Slerp( Rotation.Identity, spin, dt ) * go.WorldRotation;
 		}
 	}
 }
