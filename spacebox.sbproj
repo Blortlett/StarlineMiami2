@@ -6,7 +6,7 @@
   "Ident": "spacebox",
   "Schema": 1,
   "IncludeSourceFiles": false,
-  "Resources": "scenes/space.scene\nsectors/*\nitems/*.item\nloot/*\nwardrobes/*.wardrobe\ndialogue/*\nmail/*\nrecipes/*\nsounds/music/*.sound\nsounds/ambience/*.sound\nsounds/casino/*.sound\nprefabs/placeables/*\nmodels/fx/sm_misslebody.vmdl\nmaterials/scifi_space/glow.vmat\nui/map/*",
+  "Resources": "scenes/space.scene\nsectors/*\nitems/*.item\nloot/*\nwardrobes/*.wardrobe\ndialogue/*\nmail/*\nrecipes/*\nsounds/music/*.sound\nsounds/ambience/*.sound\nsounds/casino/*.sound\nprefabs/placeables/*\nmodels/fx/sm_misslebody.vmdl\nmaterials/scifi_space/glow.vmat\nui/map/*\nui/items/*\nui/drugs/*\nui/keys/*\nui/cards/*\nui/armor/*",
   "PublishUsedAssetsOnly": true,
   "PackageReferences": [],
   "EditorReferences": null,
