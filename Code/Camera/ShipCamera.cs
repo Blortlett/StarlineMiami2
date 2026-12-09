@@ -29,6 +29,12 @@ public class ShipCamera : Component
 	/// <summary>Camera height while in a face-to-face conversation, as a fraction of the normal on-foot height.</summary>
 	[Property, Group( "On Foot" )] public float TalkZoom { get; set; } = 0.6f;
 	[Property, Group( "On Foot" ), Range( 0, 1 )] public float FootLookAhead { get; set; } = 0.12f;
+	/// <summary>Out on a housing hall's street (see <see cref="AmbienceSystem.Zone.Street"/>) the whole on-foot zoom range
+	/// (default, min and max) is this much bigger, so stepping out of a house eases the camera out a little at the same
+	/// zoom setting, and back in when you go inside.</summary>
+	[Property, Group( "On Foot" )] public float StreetZoomScale { get; set; } = 1.3f;
+	/// <summary>How quickly the street/indoor zoom change eases in (slower than a mode switch, so it reads as a drift).</summary>
+	[Property, Group( "On Foot" )] public float StreetZoomSpeed { get; set; } = 1.5f;
 
 	/// <summary>Spacewalk: world-aligned, high enough to keep the ship in view at full tether.</summary>
 	[Property, Group( "Spacewalk" )] public float EvaHeight { get; set; } = 4600f;
@@ -56,6 +62,7 @@ public class ShipCamera : Component
 
 	float _flyZoom = 1f, _footZoom = 1f;
 	float _sizeScale = 1f;
+	float _areaScale = 1f;   // eases toward StreetZoomScale on a housing street, 1 elsewhere
 	float _height;
 	float _yaw;
 	Vector3 _offset;
@@ -166,8 +173,12 @@ public class ShipCamera : Component
 			_sizeScale = _sizeScale.LerpTo( wanted, 1f - MathF.Exp( -3f * dt ) );
 		}
 
+		// Housing street vs indoors: the zoom setting (_footZoom) is kept, only the range it sits in grows/shrinks.
+		float wantedArea = onFoot && !eva && AmbienceSystem.Current == AmbienceSystem.Zone.Street ? StreetZoomScale : 1f;
+		_areaScale = _areaScale.LerpTo( wantedArea, 1f - MathF.Exp( -StreetZoomSpeed * dt ) );
+
 		// Framing for the current mode.
-		float wantedHeight = eva ? EvaHeight * _footZoom : onFoot ? FootHeight * _footZoom : Height * _flyZoom * _sizeScale;
+		float wantedHeight = eva ? EvaHeight * _footZoom : onFoot ? FootHeight * _footZoom * _areaScale : Height * _flyZoom * _sizeScale;
 		// In a conversation: ease in closer (see TalkZoom).
 		var talkingTo = onFoot && !eva ? character.Talk?.Npc : null;
 		if ( talkingTo.IsValid() ) wantedHeight *= TalkZoom;
