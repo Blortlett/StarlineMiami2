@@ -132,11 +132,18 @@ public partial class NpcCharacter
 	/// <summary>The nearest player standing inside our ship (alive, on foot).</summary>
 	PlayerCharacter FindTarget()
 	{
-		var me = LocalPosition;
-		return CharacterBase.All.OfType<PlayerCharacter>()
-			.Where( c => c.IsValid() && c.Ship == Ship && !c.IsEva && c.IsOnFoot && c.Health > 0f )
-			.OrderBy( c => c.LocalPosition.WithZ( 0 ).Distance( me.WithZ( 0 ) ) )
-			.FirstOrDefault();
+		// Every frame: a plain loop (no LINQ garbage).
+		var me = LocalPosition.WithZ( 0 );
+		PlayerCharacter best = null;
+		float bestD = float.MaxValue;
+		var all = CharacterBase.All;
+		for ( int i = 0; i < all.Count; i++ )
+		{
+			if ( all[i] is not PlayerCharacter c || !c.IsValid() || c.Ship != Ship || c.IsEva || !c.IsOnFoot || c.Health <= 0f ) continue;
+			float d = c.LocalPosition.WithZ( 0 ).Distance( me );
+			if ( d < bestD ) { bestD = d; best = c; }
+		}
+		return best;
 	}
 
 	void CaptainUpdate( float dt )

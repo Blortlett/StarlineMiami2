@@ -31,7 +31,18 @@ public class Boardable : Component
 	[Sync] public bool IsDerelict { get; private set; }
 
 	/// <summary>A player is standing inside (on foot, not on a spacewalk).</summary>
-	public bool IsBoarded => PlayersAboard().Any();
+	public bool IsBoarded
+	{
+		get
+		{
+			// Every fixed update for every boardable ship: a plain loop, not PlayersAboard()'s LINQ.
+			var ship = Ship;
+			var all = CharacterBase.All;
+			for ( int i = 0; i < all.Count; i++ )
+				if ( all[i] is PlayerCharacter c && c.IsValid() && c.Ship == ship && !c.IsEva && c.Health > 0f ) return true;
+			return false;
+		}
+	}
 
 	/// <summary>The AI is off because of boarding (a player aboard, or the captain away from the helm).</summary>
 	public bool HoldsControls { get; private set; }

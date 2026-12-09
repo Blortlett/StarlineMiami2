@@ -713,9 +713,19 @@
 	ShipCargo Cargo => Character?.OpenCargo is CargoHold h && h.IsValid() ? h.CargoFor( Character ) : null;
 
 	/// <summary>The captain fighting you aboard their ship (for the health bar), if any.</summary>
-	NpcCharacter FightingCaptain => Character is PlayerCharacter c && !c.IsEva && c.Ship.IsValid()
-		? CharacterBase.All.OfType<NpcCharacter>().FirstOrDefault( n => n.IsValid() && n.Ship == c.Ship && n.IsCaptain && !n.IsDead && n.State == NpcCharacter.CaptainState.Fighting )
-		: null;
+	NpcCharacter FightingCaptain
+	{
+		get
+		{
+			// Read every frame by BuildHash: a plain loop (no LINQ garbage).
+			if ( Character is not PlayerCharacter c || c.IsEva || !c.Ship.IsValid() ) return null;
+			var all = CharacterBase.All;
+			for ( int i = 0; i < all.Count; i++ )
+				if ( all[i] is NpcCharacter n && n.IsValid() && n.Ship == c.Ship && n.IsCaptain && !n.IsDead && n.State == NpcCharacter.CaptainState.Fighting )
+					return n;
+			return null;
+		}
+	}
 
 	// Every change below is a request to the host (PlayerInventory.Request*); the slots update when its answer arrives.
 	void TakeAll( ShipCargo hold ) => Inv.RequestTakeAll( hold.GameObject );
@@ -990,7 +1000,8 @@
 		hash = HashCode.Combine( hash, Character?.IsEva, (int)((Character?.TetherStrain ?? 0) * 5), Character?.AimedMineable, Character?.AimedMineable?.Remaining );
 		if ( Character?.AimedMineable is not null ) hash = HashCode.Combine( hash, Mouse.Position );
 		hash = HashCode.Combine( hash, Character?.Build?.IsActive, Character?.Build?.Selected, Character?.Build?.Blocked, Character?.OpenBench, Character?.OpenTrader );
-		hash = HashCode.Combine( hash, Cargo, Cargo?.Version, FightingCaptain, FightingCaptain?.Health.CeilToInt() );
+		var captain = FightingCaptain;
+		hash = HashCode.Combine( hash, Cargo, Cargo?.Version, captain, captain?.Health.CeilToInt() );
 		hash = HashCode.Combine( hash, Wanted.Local?.Stars, Wanted.Local?.WantedFor.CeilToInt() );
 		hash = HashCode.Combine( hash, Character?.LoadedRounds( Character?.HeldWeapon ), Character?.IsReloading );
 		hash = HashCode.Combine( hash, Character?.OpenQuestBoard, Quests?.Version, Quests?.Remaining, QuestMarker, NavMarker, HomeMarker, _targetHash );

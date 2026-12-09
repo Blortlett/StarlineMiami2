@@ -279,6 +279,8 @@ public class QuestLog : Component
 	/// <summary>Stop tracking anything (until a new quest comes in).</summary>
 	public void Untrack() { Track( null ); _untracked = true; }
 
+	RealTimeSince _sinceRebuild = 1f;
+
 	void RebuildActive()
 	{
 		ActiveQuests.Clear();
@@ -442,8 +444,9 @@ public class QuestLog : Component
 	{
 		// Everyone: the HUD watches Version, so bump it when the host's synced state changes.
 		int seen = HashCode.Combine( CurrentIndex, HouseId, SyncedTotal, SyncedRemaining, Completed, TaxiId, RaidKills );
-		if ( seen != _seen ) { _seen = seen; Version++; }
-		if ( !IsProxy ) RebuildActive();
+		if ( seen != _seen ) { _seen = seen; Version++; _sinceRebuild = 1f; }   // (and rebuild the list now)
+		// The quest list (board quest, ship orders, mail quests) is rebuilt from scratch, so not every frame.
+		if ( !IsProxy && _sinceRebuild > 0.2f ) { _sinceRebuild = 0f; RebuildActive(); }
 
 		if ( !Net.IsAuthority || Current is null ) return;
 		if ( Current.Kind is not (QuestKind.LocalGang or QuestKind.EvictHomeless) ) return;

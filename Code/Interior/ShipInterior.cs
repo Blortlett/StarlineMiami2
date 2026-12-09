@@ -118,7 +118,9 @@ public class ShipInterior : Component
 		var ch = PlayerCharacter.Local;
 		if ( !ch.IsValid() ) return;
 		bool aboard = ch.Interior == this && ch.IsOnFoot && !ch.IsEva;
-		bool overDock = _docks.Any( d => d.IsValid() && d.Contains( ch.WorldPosition ) );
+		bool overDock = false;
+		var at = ch.WorldPosition;
+		for ( int i = 0; i < _docks.Count && !overDock; i++ ) overDock = _docks[i].IsValid() && _docks[i].Contains( at );
 		SetLocalViewInside( aboard || overDock );
 	}
 
@@ -251,7 +253,7 @@ public class ShipInterior : Component
 			foreach ( var i in _near ) { var w = _walls[i]; moved |= PushOut( ref p, w, radius ); }
 			foreach ( var m in _moving )
 				if ( m is Component c && c.IsValid() && c.Active )
-					foreach ( var w in m.MovingWalls ) moved |= PushOut( ref p, w, radius );
+					{ var mw = m.MovingWalls; for ( int k = 0; k < mw.Count; k++ ) moved |= PushOut( ref p, mw[k], radius ); }   // (indexed: no boxed enumerator)
 			if ( !moved ) break;
 		}
 		return p;
@@ -311,7 +313,7 @@ public class ShipInterior : Component
 		foreach ( var i in _near ) Clip( from, d, _walls[i], ref best );
 		foreach ( var m in _moving )
 			if ( m is Component c && c.IsValid() && c.Active )
-				foreach ( var w in m.MovingWalls ) Clip( from, d, w, ref best );
+				{ var mw = m.MovingWalls; for ( int k = 0; k < mw.Count; k++ ) Clip( from, d, mw[k], ref best ); }
 		return new SegmentClip( best < 1f, from + d * best, best );
 	}
 

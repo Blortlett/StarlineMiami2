@@ -4,40 +4,73 @@
 @inherits PanelComponent
 
 @* Sound waves coming off a street radio (Radio.cs): neon arcs either side of it that grow outward and fade, pumped by its
-   beat. Lives on the radio prefab's "Waves" child, a WorldPanel lying flat (facing the top-down camera). *@
+   beat. Lives on the radio prefab's "Waves" child, a WorldPanel lying flat (facing the top-down camera).
+   The arcs are made once and their styles set directly each frame: re-rendering the tree with inline style strings
+   every frame was a steady source of garbage. *@
 
-<root>
-	@if ( _show > 0.01f )
-	{
-		@for ( int i = 0; i < Count; i++ )
-		{
-			float p = Phase( i );
-			float size = 90f + p * 560f + _beat * 30f;
-			float alpha = MathF.Pow( 1f - p, 1.5f ) * _show;
-			float w = 5f + 9f * (1f - p) + _beat * 6f;
-			var color = i % 2 == 0 ? "255, 60, 220" : "60, 230, 255";
-			<div class="wave right" style="width: @(size)px; height: @(size)px; border-right-width: @(w)px; border-right-color: rgba(@color, @alpha);"></div>
-			<div class="wave left" style="width: @(size)px; height: @(size)px; border-left-width: @(w)px; border-left-color: rgba(@color, @alpha);"></div>
-		}
-	}
-</root>
+<root></root>
 
 @code
 {
 	const int Count = 3;
 	const float Speed = 0.8f;      // waves per second, each
 
+	static readonly Color Pink = new( 255 / 255f, 60 / 255f, 220 / 255f );
+	static readonly Color Cyan = new( 60 / 255f, 230 / 255f, 255 / 255f );
+
 	Radio _radio;
 	float _show, _beat;
+	bool _shown = true;
+	readonly Panel[] _right = new Panel[Count];
+	readonly Panel[] _left = new Panel[Count];
 
 	float Phase( int i ) => (Time.Now * Speed + i / (float)Count) % 1f;
+
+	protected override void OnTreeFirstBuilt()
+	{
+		for ( int i = 0; i < Count; i++ )
+		{
+			_right[i] = Panel.AddChild<Panel>( "wave right" );
+			_left[i] = Panel.AddChild<Panel>( "wave left" );
+		}
+	}
 
 	protected override void OnUpdate()
 	{
 		_radio ??= Components.GetInAncestorsOrSelf<Radio>();
 		_show = _radio.IsValid() ? _radio.Waves : 0f;
 		_beat = _radio.IsValid() ? _radio.Beat : 0f;
+		Apply();
 	}
 
-	protected override int BuildHash() => _show > 0.01f ? HashCode.Combine( (int)(Time.Now * 60f), (int)(_show * 50f) ) : 0;
+	void Apply()
+	{
+		if ( _right[0] is null ) return;
+		bool show = _show > 0.01f;
+		if ( show != _shown )
+		{
+			_shown = show;
+			for ( int i = 0; i < Count; i++ )
+			{
+				_right[i].Style.Display = show ? DisplayMode.Flex : DisplayMode.None;
+				_left[i].Style.Display = show ? DisplayMode.Flex : DisplayMode.None;
+			}
+		}
+		if ( !show ) return;
+
+		for ( int i = 0; i < Count; i++ )
+		{
+			float p = Phase( i );
+			var size = Length.Pixels( 90f + p * 560f + _beat * 30f );
+			var w = Length.Pixels( 5f + 9f * (1f - p) + _beat * 6f );
+			var color = (i % 2 == 0 ? Pink : Cyan).WithAlpha( MathF.Pow( 1f - p, 1.5f ) * _show );
+
+			var r = _right[i].Style;
+			r.Width = size; r.Height = size; r.BorderRightWidth = w; r.BorderRightColor = color;
+			var l = _left[i].Style;
+			l.Width = size; l.Height = size; l.BorderLeftWidth = w; l.BorderLeftColor = color;
+		}
+	}
+
+	protected override int BuildHash() => 0;
 }

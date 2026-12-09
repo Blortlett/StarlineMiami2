@@ -79,7 +79,7 @@ public sealed class HouseLocks : GameObjectSystem
 	public static string KeyOf( CharacterBase c ) => c switch
 	{
 		PlayerCharacter p => PilotOf( p ) is PlayerPilot pilot ? "p:" + PlayerKey( pilot ) : null,
-		NpcCharacter n => "n:" + n.GameObject.Id,
+		NpcCharacter n => n.LockKey,
 		_ => null,
 	};
 

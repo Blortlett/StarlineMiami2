@@ -63,9 +63,24 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 	[Property] public List<SectorDefinition> System { get; set; } = new();
 
 	/// <summary>This scene's sectors, closest to the star first.</summary>
-	public IReadOnlyList<SectorDefinition> AllSectors =>
-		(System is { Count: > 0 } ? System.Where( s => s is not null ) : ResourceLibrary.GetAll<SectorDefinition>())
-			.Where( s => s.Prefab is not null ).OrderBy( s => s.Order ).ToList();
+	public IReadOnlyList<SectorDefinition> AllSectors
+	{
+		get
+		{
+			// Read many times a frame (At, CentreAt, the streamer itself): rebuilt once a second at most, or when the
+			// system list changes (sector assets can turn up late in the editor).
+			int count = System?.Count ?? -1;
+			if ( _allSectors is not null && _allSectorsAt < 1f && count == _allSectorsCount ) return _allSectors;
+			_allSectorsAt = 0f;
+			_allSectorsCount = count;
+			return _allSectors = (System is { Count: > 0 } ? System.Where( s => s is not null ) : ResourceLibrary.GetAll<SectorDefinition>())
+				.Where( s => s.Prefab is not null ).OrderBy( s => s.Order ).ToList();
+		}
+	}
+
+	List<SectorDefinition> _allSectors;
+	RealTimeSince _allSectorsAt;
+	int _allSectorsCount;
 
 	/// <summary>The active scene's sectors, closest to the star first.</summary>
 	public static IReadOnlyList<SectorDefinition> Sectors =>
@@ -80,8 +95,20 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 	public static Vector3 CentreAt( Vector3 worldPosition ) => At( worldPosition )?.Position ?? Vector3.Zero;
 
 	/// <summary>The sector a world position is in, or null (deep space).</summary>
-	public static SectorDefinition At( Vector3 worldPosition ) =>
-		Sectors.Where( s => s.Contains( worldPosition ) ).OrderBy( s => s.Position.WithZ( 0 ).Distance( worldPosition.WithZ( 0 ) ) ).FirstOrDefault();
+	public static SectorDefinition At( Vector3 worldPosition )
+	{
+		var all = Sectors;
+		SectorDefinition best = null;
+		float bestD = float.MaxValue;
+		for ( int i = 0; i < all.Count; i++ )
+		{
+			var s = all[i];
+			if ( !s.Contains( worldPosition ) ) continue;
+			float d = s.Position.WithZ( 0 ).Distance( worldPosition.WithZ( 0 ) );
+			if ( d < bestD ) { bestD = d; best = s; }
+		}
+		return best;
+	}
 
 	public static SectorStreamer Of( Scene scene )
 	{
@@ -238,8 +265,8 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 			bool loaded = IsLoaded( s );
 			// Sent in the host's snapshot when we joined: track it (it unloads like any other if we don't want it).
 			if ( !loaded && Scene.Directory.FindByGuid( RootIdOf( s ) ).IsValid() ) { Ensure( s ); loaded = true; }
-			bool wanted = s == Destination || _jumpTargets.Contains( s ) || _points.Any( p => s.Contains( p, loaded ? UnloadMargin : 1f ) )
-				|| (Simulates && _clientWants.Any( kv => kv.Value.Contains( s.ResourcePath ) && Connection.Find( kv.Key ) is not null ));
+			bool wanted = s == Destination || _jumpTargets.Contains( s ) || NearAnyPoint( s, loaded ? UnloadMargin : 1f )
+				|| (Simulates && AnyClientWants( s ));
 			if ( wanted )
 			{
 				if ( loaded ) _loaded[s].SinceWanted = 0;
@@ -251,7 +278,26 @@ public sealed class SectorStreamer : Component, Component.ExecuteInEditor
 		if ( !Simulates ) TellHost();
 
 		// Destroyed from outside (e.g. by a test): forget it.
-		foreach ( var dead in _loaded.Where( kv => !kv.Value.Root.IsValid() ).Select( kv => kv.Key ).ToList() ) _loaded.Remove( dead );
+		_dead.Clear();
+		foreach ( var kv in _loaded ) if ( !kv.Value.Root.IsValid() ) _dead.Add( kv.Key );
+		foreach ( var dead in _dead ) _loaded.Remove( dead );
+	}
+
+	// Every frame, so no lambdas or LINQ (they allocate).
+	readonly List<SectorDefinition> _dead = new();
+
+	bool NearAnyPoint( SectorDefinition s, float margin )
+	{
+		for ( int i = 0; i < _points.Count; i++ ) if ( s.Contains( _points[i], margin ) ) return true;
+		return false;
+	}
+
+	bool AnyClientWants( SectorDefinition s )
+	{
+		if ( _clientWants.Count == 0 ) return false;
+		foreach ( var kv in _clientWants )
+			if ( kv.Value.Contains( s.ResourcePath ) && Connection.Find( kv.Key ) is not null ) return true;
+		return false;
 	}
 
 	readonly HashSet<SectorDefinition> _jumpTargets = new();

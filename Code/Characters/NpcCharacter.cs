@@ -52,6 +52,11 @@ public partial class NpcCharacter : CharacterBase
 
 	TimeSince _sinceDeath;
 
+	/// <summary>Its key on house whitelists (<see cref="HouseLocks.KeyOf"/>), made once: it's checked on every step past a
+	/// locked doorway.</summary>
+	public string LockKey => _lockKey ??= "n:" + GameObject.Id;
+	string _lockKey;
+
 	// ───────────────────────────── Spawning ─────────────────────────────
 
 	/// <summary>An NPC standing inside a ship at a ship-local point (pushed out of walls).</summary>

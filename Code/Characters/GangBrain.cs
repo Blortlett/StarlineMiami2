@@ -71,6 +71,22 @@ public partial class NpcCharacter
 	IEnumerable<PlayerCharacter> Players => CharacterBase.All.OfType<PlayerCharacter>()
 		.Where( c => c.IsValid() && c.Ship == Ship && !c.IsEva && c.IsOnFoot && c.Health > 0f );
 
+	/// <summary>The nearest player in our ship we can see (every frame: a plain loop, no LINQ garbage).</summary>
+	PlayerCharacter NearestSeenPlayer()
+	{
+		var me = LocalPosition.WithZ( 0 );
+		PlayerCharacter best = null;
+		float bestD = float.MaxValue;
+		var all = CharacterBase.All;
+		for ( int i = 0; i < all.Count; i++ )
+		{
+			if ( all[i] is not PlayerCharacter c || !c.IsValid() || c.Ship != Ship || c.IsEva || !c.IsOnFoot || c.Health <= 0f ) continue;
+			float d = c.LocalPosition.WithZ( 0 ).Distance( me );
+			if ( d < bestD && CanSee( c ) ) { bestD = d; best = c; }
+		}
+		return best;
+	}
+
 	bool CanSee( PlayerCharacter p )
 	{
 		var me = new Vector2( LocalPosition.x, LocalPosition.y );
@@ -80,7 +96,7 @@ public partial class NpcCharacter
 
 	void GangUpdate( float dt )
 	{
-		var seen = Players.Where( CanSee ).OrderBy( p => p.LocalPosition.WithZ( 0 ).Distance( LocalPosition.WithZ( 0 ) ) ).FirstOrDefault();
+		var seen = NearestSeenPlayer();
 		if ( seen is not null )
 		{
 			if ( Gang != GangState.Fight ) Alert( seen );
