@@ -62,7 +62,7 @@ The conversation ends if either of you is hurt, the NPC becomes busy (it flees o
   ends the conversation with a single `[Leave]` answer.
 - **Next**: the `Id` of the node to go to. Leave it empty, or write `end`, to end the conversation.
 - **Condition** on a choice: if it doesn't hold, the choice is greyed out and shows the reason. Set `HideIfUnavailable`
-  to hide it instead. Conditions are separated by spaces, and all of them must hold: `credits 50`, `wanted`, `!wanted`,
+  to hide it instead. Conditions are separated by spaces, and all of them must hold: `credits 50`, `has items/x.item 3`, `wanted`, `!wanted`,
   `armed`, `!armed`. A `pay N` action also counts as `credits N`.
 - **Action** on a choice: the host runs it, and several actions are separated by `;`. The options are:
   - `pay 20`: the player pays 20 CR.
@@ -79,6 +79,20 @@ talked to it. The same person opens the same way the first time and may say some
 
 **Names** come from the NPC's id, so they're the same on every machine. Police are called "Officer *Surname*", gang
 members get a street name and homeless people only a first name.
+
+## Drug deals with residents
+
+Made in code (`Code/Dialogue/DrugDeals.cs`), not in a `.convo`, because the drug and the amount change every time.
+
+- **They ask:** each conversation with a resident has a 40% chance (`DrugDeals.AskChance`) to open with them asking for
+  1-3 g of a random drug instead of their usual chat.
+- **You offer:** every other resident conversation gets a `[Quietly] Looking to buy anything?` answer on its first node.
+  50% (`PitchChance`) then ask for 1-3 g; the rest get scared, run off and report you (+1 wanted star).
+- They pay 1.5x the dealer's single-gram price (`PriceScale`): Alien Cloves 30, Space Rocks 60, Moon Juice 90 CR a gram,
+  so an ounce from a black market dealer sold by the gram is the profit. The sell answer is greyed out until you carry
+  the grams (condition `has <item path> <count>`).
+- The host rolls both outcomes before each conversation and syncs them (`NpcCharacter.DrugAskItem` / `PitchItem`);
+  answers go to `PlayerInventory.RequestDrugDeal`, which checks against the same roll. Test: `Tools/tests/drug_deals.cs`.
 
 ## Story and staff NPCs
 

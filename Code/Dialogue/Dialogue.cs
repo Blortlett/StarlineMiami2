@@ -107,6 +107,11 @@ public static class Dialogue
 					i++;
 					if ( CreditsOf( p ) < n ) return $"Need {n:N0} CR";
 					break;
+				case "has" when i + 2 < words.Length && int.TryParse( words[i + 2], out var count ):
+					var item = Items.Get( words[i + 1] );
+					i += 2;
+					if ( item is null || (InventoryOf( p )?.Count( item ) ?? 0) < count ) return item?.IsDrug == true ? $"Need {count} g of {item.DisplayName}" : $"Need {count} {item?.DisplayName}";
+					break;
 				case "wanted": if ( !IsWanted( p ) ) return "Only when wanted"; break;
 				case "!wanted": if ( IsWanted( p ) ) return "Not while wanted"; break;
 				case "armed": if ( !IsArmed( p ) ) return "Need a weapon out"; break;

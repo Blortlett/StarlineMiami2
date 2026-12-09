@@ -67,6 +67,7 @@ public partial class NpcCharacter
 		else if ( own?.Conversation is not null ) { speaker = own.Conversation.Speaker; can = true; }   // a placed NPC with its own talk
 		TalkSpeaker = speaker;
 		CanTalk = can;
+		if ( speaker == DialogueSpeaker.Civilian ) RollDrugDeal();   // what the next conversation's drug deal will be
 	}
 
 	/// <summary>Host, every frame before the brain: update talk state, maybe bark, and hold still while in a conversation.
@@ -120,6 +121,7 @@ public partial class NpcCharacter
 	{
 		TalkPartner = null;
 		IsTalking = false;
+		_drugRolled = false;   // a fresh roll for the next conversation
 	}
 
 	/// <summary>Host (dialogue action <c>aggro</c>): homeless and alley crews turn on the player.</summary>

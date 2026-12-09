@@ -13,6 +13,8 @@ public sealed class DialogueSession
 	public NpcCharacter Npc { get; }
 	public PlayerCharacter Player { get; }
 	public Conversation Convo { get; }
+	/// <summary>The .convo it came from (the host looks answers up in it); null for one made in code (<see cref="DrugDeals"/>).</summary>
+	public string ConvoPath { get; }
 	public string Name { get; }
 	public string Role { get; }
 
@@ -46,11 +48,12 @@ public sealed class DialogueSession
 	/// <summary>The answers on offer (only on the last page, once it's typed out). A node with none offers "[Leave]".</summary>
 	public List<Option> Options { get; private set; } = new();
 
-	DialogueSession( PlayerCharacter player, NpcCharacter npc, Conversation convo )
+	DialogueSession( PlayerCharacter player, NpcCharacter npc, Conversation convo, string convoPath )
 	{
 		Player = player;
 		Npc = npc;
 		Convo = convo;
+		ConvoPath = convoPath;
 		Name = Dialogue.NameOf( npc );
 		Role = Dialogue.RoleOf( npc );
 		Go( convo.Start );
@@ -66,8 +69,9 @@ public sealed class DialogueSession
 		_talks.TryGetValue( npc.GameObject.Id, out var n );
 		_talks[npc.GameObject.Id] = n + 1;
 		int seed = Interactable.StableHash( npc.GameObject.Id.ToString() ) + n * 7919;
-		var convo = Dialogue.PickConversation( npc, player, seed );
-		return convo is null ? null : new DialogueSession( player, npc, convo );
+		var picked = Dialogue.PickConversation( npc, player, seed );
+		var convo = DrugDeals.Wrap( npc, picked, seed );   // residents: drug deals added (or asked for outright)
+		return convo is null ? null : new DialogueSession( player, npc, convo, convo.Start?.Id == "drug_ask" ? null : picked?.ResourcePath );
 	}
 
 	void Go( DialogueNode node )
@@ -124,8 +128,11 @@ public sealed class DialogueSession
 		if ( o.Blocked is not null ) { Toast.Warn( o.Blocked ); return; }
 		if ( o.Choice is null ) { End(); return; }
 
-		// Always sent: the host runs any action, and it keeps the NPC held.
-		Player.Player?.Inventory?.RequestDialogueChoice( Npc.GameObject, Convo.ResourcePath, Node.Id ?? "", o.Index );
+		// Always sent: the host runs any action, and it keeps the NPC held. Drug deals have their own request.
+		var inv = Player.Player?.Inventory;
+		var action = o.Choice.Action?.Trim();
+		if ( action is DrugDeals.SellAction or DrugDeals.PitchAction ) inv?.RequestDrugDeal( Npc.GameObject, action );
+		else if ( !string.IsNullOrEmpty( ConvoPath ) && Node.Id?.StartsWith( "drug_" ) != true ) inv?.RequestDialogueChoice( Npc.GameObject, ConvoPath, Node.Id ?? "", o.Index );
 
 		var next = o.Choice.Next?.Trim();
 		if ( string.IsNullOrEmpty( next ) || next.Equals( "end", StringComparison.OrdinalIgnoreCase ) ) End();
