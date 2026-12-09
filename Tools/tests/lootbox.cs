@@ -1,6 +1,6 @@
 // Slum lootboxes (play mode, offline): every slum house has one in its front room; the first open fills it from its loot
-// table ($10-20 cash, small rounds); a second open doesn't roll again; taking cash adds credits (never a slot), taking
-// rounds moves them to your pockets, and you can put things back in. Storage crates sit in the house's back room.
+// table (2-3 stacks + a tier 1 armor piece; see Tools/tests/loot_tables.cs for the odds); a second open doesn't roll again; taking cash adds credits (never a slot), taking
+// other stacks move to your pockets, and you can put things back in. Storage crates sit in the house's back room.
 var scene = Game.ActiveScene;
 var pilot = scene.GetAllComponents<SpaceBox.PlayerPilot>().First( p => !p.IsProxy );
 var me = SpaceBox.PlayerCharacter.Local;
@@ -52,9 +52,9 @@ Check( me.OpenCargo == box && cargo.IsValid(), "lootbox window didn't open on it
 if ( cargo.IsValid() )
 {
 	int cash = cargo.Count( SpaceBox.Items.Cash ), rounds = cargo.Count( SpaceBox.Items.SmallRounds );
-	lines.Add( $"rolled: ${cash}, {rounds} small rounds" );
-	Check( cash >= 10 && cash <= 20, "cash not $10-20" );
-	Check( rounds > 0, "no small rounds" );
+	lines.Add( $"rolled: " + string.Join( ", ", cargo.Slots.Where( s => s is not null ).Select( s => $"{s.Item.ResourceName} x{s.Count}" ) ) );
+	Check( cash == 0 || cash >= 10 && cash <= 20, "cash not $10-20" );
+	Check( cargo.Slots.Count( s => s?.Item?.Kind == SpaceBox.ItemKind.Armor ) == 1, "no armor piece" );
 
 	// Close and reopen: same contents, no second roll.
 	me.CloseCargo();
@@ -65,22 +65,23 @@ if ( cargo.IsValid() )
 	// Take the cash: straight into credits.
 	int credits = inv.Credits, cashSlot = Enumerable.Range( 0, cargo.SlotCount ).FirstOrDefault( i => cargo.Slots[i]?.Item?.IsCash == true, -1 );
 	lines.Add( $"cash slot {cashSlot}" );
-	inv.RequestCargoTransfer( cargo.GameObject, false, cashSlot, SpaceBox.PlayerInventory.HotbarSize );
+	if ( cashSlot >= 0 ) inv.RequestCargoTransfer( cargo.GameObject, false, cashSlot, SpaceBox.PlayerInventory.HotbarSize );
 	await Settle( 0.2f );
 	lines.Add( $"credits {credits} -> {inv.Credits}, cash in pockets {inv.Count( SpaceBox.Items.Cash )}" );
 	Check( inv.Credits == credits + cash && inv.Count( SpaceBox.Items.Cash ) == 0 && cargo.Count( SpaceBox.Items.Cash ) == 0, "cash didn't go into credits" );
 
-	// Take All: the rounds come out; then put one stack back in.
-	int had = inv.Count( SpaceBox.Items.SmallRounds );
+	// Take All: everything comes out; then put one stack back in.
+	var first = cargo.Slots.First( s => s is not null ).Item;
+	int had = inv.Count( first ), want = cargo.Count( first );
 	inv.RequestTakeAll( cargo.GameObject );
 	await Settle( 0.2f );
-	Check( inv.Count( SpaceBox.Items.SmallRounds ) == had + rounds && cargo.IsEmpty, "Take All didn't empty the box" );
-	int slot = Enumerable.Range( 0, inv.SlotCount ).FirstOrDefault( i => inv.Slots[i]?.Item == SpaceBox.Items.SmallRounds, -1 );
-	lines.Add( $"rounds slot {slot}" );
+	Check( inv.Count( first ) == had + want && cargo.IsEmpty, "Take All didn't empty the box" );
+	int slot = Enumerable.Range( 0, inv.SlotCount ).FirstOrDefault( i => inv.Slots[i]?.Item == first, -1 );
+	lines.Add( $"{first.ResourceName} slot {slot}" );
 	inv.RequestCargoTransfer( cargo.GameObject, true, slot, 0 );
 	await Settle( 0.2f );
 	lines.Add( $"put back: {cargo.Slots[0]?.Item?.ResourceName} x{cargo.Slots[0]?.Count}" );
-	Check( cargo.Slots[0]?.Item == SpaceBox.Items.SmallRounds, "couldn't put rounds into the box" );
+	Check( cargo.Slots[0]?.Item == first, "couldn't put a stack into the box" );
 	me.CloseCargo();
 
 	// Too far away: the host refuses moves.
@@ -108,7 +109,7 @@ if ( big.IsValid() )
 	big.Interact( me );
 	await Settle( 0.3f );
 	var loot = big.CargoFor( me );
-	lines.Add( $"house crate loot: {loot?.TotalCount} items" );
+	lines.Add( $"house crate loot ({big.Table?.ResourcePath}): " + string.Join( ", ", loot?.Slots.Where( s => s is not null ).Select( s => $"{s.Item.ResourceName} x{s.Count}" ) ?? [] ) );
 	Check( loot.IsValid() && loot.TotalCount > 0 && loot != pilot.HomeCrate, "unowned house crate didn't roll loot" );
 	var lootObject = loot?.GameObject;
 

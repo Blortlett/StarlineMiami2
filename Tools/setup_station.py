@@ -1567,7 +1567,8 @@ def storage_crate(): return single("crate_wide_01", 1.6)
 
 
 LOOTBOX = "prefabs/props/lootbox.prefab"
-LOOTBOX_TABLE = "loot/house_lootbox.loot"   # the small lootboxes' table (in their prefab); the big house crates use it too
+LOOTBOX_TABLE = "loot/house_lootbox.loot"   # the small lootboxes' table (in their prefab)
+CRATE_TABLE = "loot/house_crate.loot"       # the big house crates' table (bigger stacks, rusty gun, tier 2 armor)
 LOOTBOX_SIZE = (37, 41)     # its InteriorBox (crate_01 at 1.4)
 
 
@@ -1592,7 +1593,7 @@ def house_logic(hall, h, kind, at):
                 "Hall": hall, "HouseNumber": h["no"]}
     else:
         comp = {"__type": "SpaceBox.HouseCrate", "__guid": g(name + "/c"), "__enabled": True,
-                "Hall": hall, "House": h["no"], "Range": 110, "Prompt": "Search crate", "Table": LOOTBOX_TABLE, "Size": 16}
+                "Hall": hall, "House": h["no"], "Range": 110, "Prompt": "Search crate", "Table": CRATE_TABLE, "Size": 16}
     return go(name, [comp], pos=f"{x:.1f},{y:.1f},{FLOOR}", rot=yaw_rot(yaw))
 
 
