@@ -13,6 +13,9 @@ namespace SpaceBox;
 ///    (<see cref="AlleyCrew"/>): one with a pistol, the rest with bats. The alleys are the gaps in the house rows;
 ///  - in <see cref="PoliceHalls"/>, police on foot (PoliceBrain.cs): one officer per block stretch of the road (hall end to
 ///    alley, alley to alley, alley to hall end) and a pair walking the whole hall;
+///  - in <see cref="WarGangHalls"/> (the warzones), <see cref="WarSquads"/> armed squads of <see cref="WarSquadMin"/>-<see cref="WarSquadMax"/>
+///    (<see cref="WarSquad"/>) roam the whole road and shoot players on sight. A squad comes back as a whole once all
+///    of it is dead (after <see cref="RefillDelay"/>, out of sight);
 ///  - police reinforcements: while a player on foot in any hall is wanted at <see cref="ReinforceStars"/>+, an officer
 ///    already after them arrives in that hall every <see cref="ReinforceInterval"/>, out of view (they leave
 ///    <see cref="ReinforceDespawn"/> after the player is clean again).
@@ -60,6 +63,13 @@ public class CivilianSpawner : Component
 
 	/// <summary>Halls with police on foot: an officer per block stretch of road, and a pair walking the whole hall.</summary>
 	[Property] public List<string> PoliceHalls { get; set; } = new() { "Ring SE" };
+
+	/// <summary>Halls roamed by warzone gang squads (<see cref="WarSquad"/>), hostile to players on sight.</summary>
+	[Property, Group( "Warzone Gangs" )] public List<string> WarGangHalls { get; set; } = new() { "Ring NE", "Ring SW" };
+	[Property, Group( "Warzone Gangs" )] public int WarSquads { get; set; } = 4;
+	/// <summary>Members per squad: a random count from Min to Max. The first carries a rifle; the rest a pistol, shotgun or bat.</summary>
+	[Property, Group( "Warzone Gangs" )] public int WarSquadMin { get; set; } = 3;
+	[Property, Group( "Warzone Gangs" )] public int WarSquadMax { get; set; } = 5;
 
 	/// <summary>Of the street people, the share standing outside a house rather than walking.</summary>
 	[Property, Range( 0f, 1f )] public float LoiterShare { get; set; } = 0.4f;
@@ -121,6 +131,7 @@ public class CivilianSpawner : Component
 		public bool Police;              // police officer: its beat (angles relative to the road's Mid) and, for the pair, the other's slot
 		public float BeatLo, BeatHi;
 		public Slot Pair;
+		public WarSquad Squad;           // warzone gang member: its squad (Spot = where it appears, Weapon = what it carries)
 	}
 
 	readonly List<Slot> _slots = new();
@@ -291,6 +302,17 @@ public class CivilianSpawner : Component
 			people += 2;
 		}
 
+		// Warzone gangs: squads spread evenly along the road, heading alternate ways.
+		if ( WarGangHalls.Contains( hall.Name ) )
+		{
+			for ( int k = 0; k < WarSquads; k++ )
+			{
+				var squad = new WarSquad { Name = $"{hall.Name} Squad {k + 1}", Street = street, Dir = k % 2 == 0 ? 1 : -1 };
+				float a = street.Lo + (street.Hi - street.Lo) * (k + 0.5f) / Math.Max( 1, WarSquads );
+				people += AddSquad( hall.Name, street, interior, squad, street.Point( a, street.Center ) );
+			}
+		}
+
 		// On the street: evenly spaced along it (with a little jitter), loiterers at the nearest house.
 		int streetCount = StreetCount( hall.Name );
 		int loiter = (int)MathF.Round( streetCount * LoiterShare );
@@ -358,6 +380,30 @@ public class CivilianSpawner : Component
 		_toSpawn.Enqueue( (slot, angle) );
 	}
 
+	/// <summary>Queue a squad's members round <paramref name="at"/>: a rifle first, then pistols, shotguns and bats.</summary>
+	int AddSquad( string hall, CivStreet street, ShipInterior interior, WarSquad squad, Vector2 at )
+	{
+		int n = Random.Shared.Next( WarSquadMin, Math.Max( WarSquadMin, WarSquadMax ) + 1 );
+		for ( int i = 0; i < n; i++ )
+		{
+			var slot = new Slot { Hall = hall, Role = NpcCharacter.CivRole.None, Street = street, Interior = interior, Squad = squad, Weapon = SquadWeapon( i ) };
+			slot.Spot = SquadSpot( street, at, i );
+			_slots.Add( slot );
+			_toSpawn.Enqueue( (slot, float.NaN) );
+		}
+		return n;
+	}
+
+	static ItemDefinition SquadWeapon( int i )
+	{
+		if ( i == 0 ) return Items.RustyRifle;
+		float r = Random.Shared.Float();
+		return r < 0.45f ? Items.RustyPistol : r < 0.7f ? Items.RustyShotgun : Items.BaseballBat;
+	}
+
+	static Vector2 SquadSpot( CivStreet street, Vector2 at, int i ) =>
+		street.Point( street.AngleOf( at ) - i * 80f / street.Center, Math.Clamp( at.Length + Random.Shared.Float( -120f, 120f ), street.RoadIn + 60f, street.RoadOut - 60f ) );
+
 	Slot AddPolice( string hall, CivStreet street, ShipInterior interior, float lo, float hi, Slot pair )
 	{
 		var slot = new Slot { Hall = hall, Role = NpcCharacter.CivRole.None, Street = street, Interior = interior, Police = true, BeatLo = lo, BeatHi = hi, Pair = pair };
@@ -379,6 +425,15 @@ public class CivilianSpawner : Component
 			cop.LocalRotation = Rotation.FromYaw( Random.Shared.Float( 0f, 360f ) );
 			cop.MakePolice( s.Street, s.BeatLo, s.BeatHi, partner );
 			s.Npc = cop;
+			s.Gone = false;
+			return;
+		}
+		if ( s.Squad is not null )
+		{
+			var wg = NpcCharacter.Spawn( s.Interior, new Vector3( s.Spot.x, s.Spot.y, 0 ) );
+			wg.LocalRotation = Rotation.FromYaw( Random.Shared.Float( 0f, 360f ) );
+			wg.MakeWarGang( s.Squad, s.Weapon );
+			s.Npc = wg;
 			s.Gone = false;
 			return;
 		}
@@ -427,11 +482,13 @@ public class CivilianSpawner : Component
 
 	void Refill()
 	{
+		RefillSquads();
 		foreach ( var s in _slots )
 		{
 			if ( s.Npc.IsValid() && !s.Npc.IsDead ) continue;
 			if ( s.Npc is null ) continue;     // still queued to spawn
 			if ( !s.Gone ) { s.Gone = true; s.SinceGone = 0f; continue; }
+			if ( s.Squad is not null ) continue;   // squads come back whole (RefillSquads)
 			if ( s.SinceGone < RefillDelay || !s.Interior.IsValid() ) continue;
 			if ( s.Role == NpcCharacter.CivRole.Homeless && (!s.House.IsValid() || s.House.Occupied || s.House.Evicting) ) continue;   // a gang's in, or a bounty's on them
 			if ( s.Role == NpcCharacter.CivRole.Home && (!s.House.IsValid() || s.House.Occupied || HouseLocks.Of( Scene )?.IsOwned( s.House ) == true) ) continue;   // a gang's in, or a player lives there now
@@ -445,6 +502,36 @@ public class CivilianSpawner : Component
 			var world = s.Interior.Ship.WorldTransform.PointToWorld( new Vector3( spot.x, spot.y, 0 ) );
 			if ( AnyPlayerWithin( world, RefillMinDistance ) ) continue;
 			Spawn( s, s.Role == NpcCharacter.CivRole.Walker || s.Police ? s.Street.AngleOf( spot ) : float.NaN );
+		}
+	}
+
+	/// <summary>A squad that's all dead (for <see cref="RefillDelay"/>) comes back whole, at a spot on its road nobody can see.</summary>
+	void RefillSquads()
+	{
+		foreach ( var group in _slots.Where( s => s.Squad is not null ).GroupBy( s => s.Squad ).ToList() )
+		{
+			var squad = group.Key;
+			var slots = group.ToList();
+			if ( slots.Any( s => s.Npc is null || (s.Npc.IsValid() && !s.Npc.IsDead) ) ) continue;   // queued, or someone's standing
+			if ( slots.Any( s => !s.Gone || s.SinceGone < RefillDelay ) || !slots[0].Interior.IsValid() ) continue;
+			var street = squad.Street;
+			var ship = slots[0].Interior.Ship;
+			Vector2? at = null;
+			for ( int tries = 0; tries < 12 && at is null; tries++ )
+			{
+				var p = street.Point( Random.Shared.Float( street.Lo, street.Hi ), street.Center );
+				if ( !AnyPlayerWithin( ship.WorldTransform.PointToWorld( new Vector3( p.x, p.y, 0 ) ), RefillMinDistance ) ) at = p;
+			}
+			if ( at is not Vector2 spot ) continue;
+			squad.Members.Clear();
+			squad.Target = null;
+			squad.Dir = Random.Shared.Next( 2 ) == 0 ? -1 : 1;
+			for ( int i = 0; i < slots.Count; i++ )
+			{
+				slots[i].Spot = SquadSpot( street, spot, i );
+				Spawn( slots[i] );
+			}
+			Log.Info( $"CivilianSpawner: {squad.Name} back ({slots.Count})" );
 		}
 	}
 

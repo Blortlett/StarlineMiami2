@@ -151,6 +151,7 @@ public partial class NpcCharacter : CharacterBase
 		else if ( IsCivilian && !IsEva && Interior.IsValid() && Ship.IsValid() ) CivilianUpdate( Time.Delta );
 		else if ( IsCrew && !IsEva && Interior.IsValid() && Ship.IsValid() ) CrewUpdate( Time.Delta );
 		else if ( IsPolice && !IsEva && Interior.IsValid() && Ship.IsValid() ) PoliceUpdate( Time.Delta );
+		else if ( IsWarGang && !IsEva && Interior.IsValid() && Ship.IsValid() ) WarUpdate( Time.Delta );
 		if ( !IsEva && Interior.IsValid() ) LocalPosition = LocalPosition.WithZ( Interior.FloorHeight );
 		Animate();
 	}
@@ -163,6 +164,7 @@ public partial class NpcCharacter : CharacterBase
 		if ( IsHostile && attacker?.GetComponent<NpcCharacter>() is NpcCharacter n && n.IsHostile ) return false;
 		if ( IsCrew && attacker?.GetComponent<NpcCharacter>() is NpcCharacter m && m.Crew == Crew ) return false;
 		if ( IsPolice && attacker?.GetComponent<NpcCharacter>() is NpcCharacter o && o.IsPolice ) return false;
+		if ( IsWarGang && attacker?.GetComponent<NpcCharacter>() is NpcCharacter w && w.IsWarGang ) return false;   // warzone squads are on the same side
 		if ( (IsPirate || IsScientist) && attacker?.GetComponent<NpcCharacter>() is NpcCharacter q && q.IsPirate ) return false;   // pirates' strays spare their own
 		return base.CanBeDamaged( attacker );
 	}
@@ -174,6 +176,7 @@ public partial class NpcCharacter : CharacterBase
 		else if ( IsCivilian ) CivilianHurt( attacker );
 		else if ( IsCrew ) CrewHurt( attacker );
 		else if ( IsPolice ) PoliceHurt( attacker );
+		else if ( IsWarGang ) WarHurt( attacker );
 		else if ( IsPirate ) PirateHurt( attacker );
 		else if ( IsScientist ) ScientistHurt( attacker );
 	}
@@ -209,6 +212,11 @@ public partial class NpcCharacter : CharacterBase
 			if ( cash > 0 && Items.Cash is not null ) drops.Add( new ItemStack( Items.Cash, cash ) );
 			if ( Weapon is not null ) drops.Add( new ItemStack( Weapon, 1, loaded ) );
 		}
+		else if ( IsWarGang )
+		{
+			if ( Weapon is not null ) drops.Add( new ItemStack( Weapon, 1, loaded ) );
+			WarGangDrops( drops );
+		}
 		else if ( Weapon is not null ) drops.Add( new ItemStack( Weapon, 1, loaded ) );
 		if ( Weapon?.AmmoItem is not null && Rounds > 0 ) drops.Add( new ItemStack( Weapon.AmmoItem, Rounds ) );
 		Rounds = 0;
@@ -230,7 +238,7 @@ public partial class NpcCharacter : CharacterBase
 
 	protected override bool TakeRound( ItemDefinition ammo )
 	{
-		if ( IsCaptain || IsHostile || IsCrew || IsPolice || IsPirate ) return true;   // captains and gangs never run dry; their Rounds are what they drop
+		if ( IsCaptain || IsHostile || IsCrew || IsPolice || IsPirate || IsWarGang ) return true;   // captains and gangs never run dry; their Rounds are what they drop
 		if ( Rounds <= 0 ) return false;
 		Rounds--;
 		return true;
