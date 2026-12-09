@@ -23,7 +23,7 @@ MainMenu {
 
 .mm-title-wrap { flex-direction: column; }
 .mm-kicker { font-size: 13px; font-weight: 700; letter-spacing: 6px; color: #c79bff; opacity: 0.85; }
-.mm-title { font-size: 64px; font-weight: 800; letter-spacing: 8px; white-space: nowrap; }
+.mm-title { font-size: 64px; font-weight: 800; letter-spacing: 8px; white-space: nowrap; line-height: 1; }
 
 .mm-nav { flex-direction: column; gap: 10px; }
 
