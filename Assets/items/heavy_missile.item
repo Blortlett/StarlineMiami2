@@ -1,1 +1,1 @@
-{"DisplayName": "Heavy Missile", "Description": "Ammo for heavy missile launchers.", "Kind": "Ammo", "MaxStack": 10, "ShortName": "MSL", "IconColor": "0.9,0.3,0.25,1", "SellPrice": 4}
+{"DisplayName": "Heavy Missile", "Description": "Ammo for heavy missile launchers.", "Kind": "Ammo", "MaxStack": 10, "ShortName": "MSL", "IconColor": "0.9,0.3,0.25,1", "Icon": "ui/items/heavy_missile.png", "SellPrice": 4}

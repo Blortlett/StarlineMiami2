@@ -1,1 +1,1 @@
-{"DisplayName": "Shotgun Shells", "Description": "Ammo for the Shotgun. Loaded one at a time.", "Kind": "Ammo", "MaxStack": 50, "ShortName": "SHL", "IconColor": "0.9,0.35,0.3,1", "SellPrice": 2, "BuyPrice": 6, "StackBuyPrice": 250}
+{"DisplayName": "Shotgun Shells", "Description": "Ammo for the Shotgun. Loaded one at a time.", "Kind": "Ammo", "MaxStack": 50, "ShortName": "SHL", "IconColor": "0.9,0.35,0.3,1", "Icon": "ui/items/shotgun_shells.png", "SellPrice": 2, "BuyPrice": 6, "StackBuyPrice": 250}
