@@ -11,6 +11,10 @@ public static class NetDiag
 {
 	public static readonly List<string> Reports = new();
 
+	/// <summary>These are test tools: only the host may send them (a client in a game build can't make everyone teleport
+	/// or build stations), and the host only takes reports while it runs in the editor.</summary>
+	static bool FromHost => !Networking.IsActive || Rpc.Caller is not Connection c || c.IsHost;
+
 	/// <summary>Host: ask everyone (the host included) for a report.</summary>
 	public static void RequestReports()
 	{
@@ -21,6 +25,7 @@ public static class NetDiag
 	[Rpc.Broadcast]
 	static void Report()
 	{
+		if ( !FromHost ) return;
 		var scene = Game.ActiveScene;
 		if ( scene is null ) return;
 		var who = Networking.IsHost ? "host" : $"client {Connection.Local?.DisplayName}";
@@ -66,6 +71,7 @@ public static class NetDiag
 	[Rpc.Broadcast]
 	public static void BuildTestSite( Guid siteId, Vector3 position )
 	{
+		if ( !FromHost ) return;
 		var prefab = ResourceLibrary.Get<PrefabFile>( "prefabs/stations/trade_station.prefab" );
 		var holder = new GameObject( true, "Test Site" );
 		holder.NetworkMode = NetworkMode.Never;
@@ -81,7 +87,7 @@ public static class NetDiag
 	[Rpc.Broadcast]
 	public static void ClientsToSector( string sectorName )
 	{
-		if ( Networking.IsHost ) return;
+		if ( Networking.IsHost || !FromHost ) return;
 		var me = PlayerPilot.Local?.Character;
 		var sector = SectorStreamer.Sectors.FirstOrDefault( s => s.DisplayName == sectorName );
 		var root = SectorStreamer.Of( Game.ActiveScene )?.Ensure( sector );
@@ -95,7 +101,7 @@ public static class NetDiag
 	[Rpc.Broadcast]
 	public static async void ClientsTakeShip( Vector3 at )
 	{
-		if ( Networking.IsHost ) return;
+		if ( Networking.IsHost || !FromHost ) return;
 		var pilot = PlayerPilot.Local;
 		if ( pilot is null ) return;
 		if ( !pilot.HomeShip.IsValid() ) pilot.SwapHomeShip( 0 );
@@ -114,7 +120,7 @@ public static class NetDiag
 	[Rpc.Broadcast]
 	public static void ClientsJump( string sectorName )
 	{
-		if ( Networking.IsHost ) return;
+		if ( Networking.IsHost || !FromHost ) return;
 		var ship = PlayerPilot.Local?.HomeShip;
 		var sector = SectorStreamer.Sectors.FirstOrDefault( s => s.DisplayName == sectorName );
 		Back( $"client: jump to {sectorName}: {(ship.IsValid() ? ship.StartJump( sector ) ?? "started" : "no ship")}" );
@@ -123,6 +129,7 @@ public static class NetDiag
 	[Rpc.Host]
 	static void Back( string line )
 	{
+		if ( !Game.IsEditor ) return;
 		Reports.Add( line );
 		Log.Info( "NetDiag got " + line );
 	}
