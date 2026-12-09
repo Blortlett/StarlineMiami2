@@ -27,6 +27,10 @@ public class SectionStreamer : Component
 
 	[Property] public int LoadsPerFrame { get; set; } = 1;
 
+	/// <summary>At most this many sections are dropped per frame: destroying a section's content is a big job, and a teleport
+	/// used to drop five at once (a 35 ms frame).</summary>
+	[Property] public int UnloadsPerFrame { get; set; } = 1;
+
 	/// <summary>Host: a section is active while a player is this close to it.</summary>
 	[Property] public float ActiveRange { get; set; } = 7000f;
 
@@ -77,17 +81,33 @@ public class SectionStreamer : Component
 			}
 		}
 
-		// Load the nearest wanted ones, a few a frame; drop the ones not wanted for a while.
-		int loads = LoadsPerFrame;
+		// Load the nearest wanted ones, a few a frame; drop the ones not wanted for a while, a few a frame.
+		// (Plain loops: this runs every frame and LINQ here was steady garbage.)
 		var f = focus ?? Vector2.Zero;
-		foreach ( var s in Sections.Where( s => s.IsValid() && !s.IsLoaded && s.SinceWanted < 0.1f ).OrderBy( s => s.DistanceTo( f ) ) )
+		var sections = Sections;
+		for ( int load = 0; load < LoadsPerFrame; load++ )
 		{
-			if ( loads-- <= 0 ) break;
-			s.Load();
+			StationSection nearest = null;
+			float best = float.MaxValue;
+			for ( int i = 0; i < sections.Count; i++ )
+			{
+				var s = sections[i];
+				if ( !s.IsValid() || s.IsLoaded || s.SinceWanted >= 0.1f ) continue;
+				float d = s.DistanceTo( f );
+				if ( d < best ) { best = d; nearest = s; }
+			}
+			if ( nearest is null ) break;
+			nearest.Load();
 		}
-		foreach ( var s in Sections )
-			if ( s.IsValid() && s.IsLoaded && s.SinceWanted > UnloadDelay ) s.Unload();
+		int unloads = UnloadsPerFrame;
+		for ( int i = 0; i < sections.Count && unloads > 0; i++ )
+		{
+			var s = sections[i];
+			if ( s.IsValid() && s.IsLoaded && s.SinceWanted > UnloadDelay ) { s.Unload(); unloads--; }
+		}
 	}
+
+	static readonly Vector2[] _corners = new Vector2[4];
 
 	/// <summary>What the local camera sees of the interior's floor, as a box in interior space. Null when the camera
 	/// can't see in (the hull's drawn over it) or there's no camera (dedicated server).</summary>
@@ -100,7 +120,8 @@ public class SectionStreamer : Component
 		float floorZ = frame.PointToWorld( new Vector3( 0, 0, Interior.FloorHeight ) ).z;
 		var min = new Vector2( float.MaxValue );
 		var max = new Vector2( float.MinValue );
-		foreach ( var corner in new[] { Vector2.Zero, new Vector2( Screen.Width, 0 ), new Vector2( 0, Screen.Height ), Screen.Size } )
+		_corners[0] = Vector2.Zero; _corners[1] = new Vector2( Screen.Width, 0 ); _corners[2] = new Vector2( 0, Screen.Height ); _corners[3] = Screen.Size;
+		foreach ( var corner in _corners )
 		{
 			var ray = cam.ScreenPixelToRay( corner );
 			Vector3 hit;

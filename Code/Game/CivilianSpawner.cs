@@ -82,6 +82,11 @@ public class CivilianSpawner : Component
 	/// <summary>A hall's people appear over a few frames, this many a frame (each costs ~0.5 ms), not in one hitch.</summary>
 	[Property] public int SpawnsPerFrame { get; set; } = 4;
 
+	/// <summary>An emptied hall's people are removed this many a frame (all ~100 at once was a long frame).</summary>
+	[Property] public int DespawnsPerFrame { get; set; } = 6;
+
+	readonly Queue<GameObject> _toDespawn = new();
+
 	readonly Queue<(Slot Slot, float Angle)> _toSpawn = new();
 
 	/// <summary>Replacements only appear at least this far from every player.</summary>
@@ -178,6 +183,11 @@ public class CivilianSpawner : Component
 	protected override void OnUpdate()
 	{
 		if ( !Net.IsAuthority ) return;
+		for ( int i = 0; i < DespawnsPerFrame && _toDespawn.Count > 0; i++ )
+		{
+			var go = _toDespawn.Dequeue();
+			if ( go.IsValid() ) go.Destroy();
+		}
 		for ( int i = 0; i < SpawnsPerFrame && _toSpawn.Count > 0; i++ )
 		{
 			var (slot, angle) = _toSpawn.Dequeue();
@@ -224,7 +234,7 @@ public class CivilianSpawner : Component
 		int n = 0;
 		foreach ( var s in _slots.Where( s => s.Hall == hall.Name && s.Interior == hall.Interior ).ToList() )
 		{
-			if ( s.Npc.IsValid() ) { s.Npc.GameObject.Destroy(); n++; }
+			if ( s.Npc.IsValid() ) { _toDespawn.Enqueue( s.Npc.GameObject ); n++; }   // a few a frame (OnUpdate)
 			_slots.Remove( s );
 		}
 		Log.Info( $"CivilianSpawner: {hall.Name} emptied ({n} civilians)" );
