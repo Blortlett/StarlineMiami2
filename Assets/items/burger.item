@@ -1,0 +1,1 @@
+{"DisplayName": "Burger", "Description": "Mystery meat, real grease. Left click to eat: heals 40 health over 10 seconds. Getting hurt while it settles cuts the rest off.", "Kind": "Consumable", "MaxStack": 5, "ShortName": "BRG", "IconColor": "0.85,0.55,0.2,1", "SellPrice": 3, "BuyPrice": 25, "HealAmount": 40, "HealDuration": 10, "UseTime": 0, "UseVerb": "Eating"}

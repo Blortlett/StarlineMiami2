@@ -618,6 +618,7 @@ public class PlayerCharacter : CharacterBase
 		if ( OpenCargo is not null && (TooFar( OpenCargo ) || inv?.IsOpen != true || !OpenCargo.CanOpen( this )) ) OpenCargo = null;
 
 		if ( Build?.IsActive != true && !MenuOpen ) UseHeldItem( dt );
+		else UseProgress = 0f;
 		Animate();
 	}
 
@@ -820,12 +821,56 @@ public class PlayerCharacter : CharacterBase
 		if ( _sinceDryToast > 1.5f ) { _sinceDryToast = 0f; Toast.Warn( $"*click* - no {gun.AmmoItem?.DisplayName ?? "ammo"}" ); }
 	}
 
+	/// <summary>The held hotbar item, if it's a consumable (bandage, burger).</summary>
+	public ItemDefinition HeldConsumable => Player?.Inventory?.ActiveItem?.Item is ItemDefinition i && i.IsConsumable ? i : null;
+
+	/// <summary>0..1 while left click is held on a hold-to-use consumable (the bandage); the HUD draws it.</summary>
+	public float UseProgress { get; private set; }
+	ItemDefinition _using;
+	TimeSince _sinceConsumed = 999f;
+
+	/// <summary>Left click on a held consumable: one click (burger), or held for its <see cref="ItemDefinition.UseTime"/>
+	/// (bandage; letting go or switching item starts over). The host uses it up and heals (<see cref="PlayerInventory.RequestConsume"/>).</summary>
+	void UseConsumable( float dt )
+	{
+		var inv = Player?.Inventory;
+		var item = HeldConsumable;
+		bool can = item is not null && inv?.IsOpen != true && !Typing && Health > 0f;
+		if ( !can || item != _using ) UseProgress = 0f;
+		_using = item;
+		if ( !can ) return;
+
+		if ( item.UseTime <= 0f )
+		{
+			if ( (ScriptedUse || Input.Pressed( "Attack1" )) && _sinceConsumed > 0.3f ) Consume( inv, item );
+			return;
+		}
+		if ( ScriptedUse || Input.Down( "Attack1" ) )
+		{
+			if ( UseProgress == 0f && Health + PendingHeal >= MaxHealth - 0.5f )
+			{
+				if ( Input.Pressed( "Attack1" ) ) Toast.Warn( "Already at full health" );
+				return;
+			}
+			UseProgress += dt / item.UseTime;
+			if ( UseProgress >= 1f ) { UseProgress = 0f; Consume( inv, item ); }
+		}
+		else UseProgress = 0f;
+	}
+
+	void Consume( PlayerInventory inv, ItemDefinition item )
+	{
+		_sinceConsumed = 0f;
+		inv.RequestConsume( item.ResourcePath );
+	}
+
 	/// <summary>The held hotbar item's left-click action: a gun fires (inside or on a spacewalk), the Hand Miner
 	/// beams asteroids on a spacewalk.</summary>
 	void UseHeldItem( float dt )
 	{
 		AimedMineable = null;
 		var inv = Player?.Inventory;
+		UseConsumable( dt );
 
 		// Weapons: the pistol fires (and the bat swings) once per click, the rifle while held. Scripted use (tests) clicks as fast as the gun allows.
 		if ( HeldWeapon is ItemDefinition gun && inv?.IsOpen != true && AimPoint() is Vector3 gunAim )

@@ -172,6 +172,21 @@ public partial class PlayerInventory
 		Notify( "Door unlocked" );
 	}
 
+	/// <summary>Use up one consumable (<see cref="ItemDefinition.IsConsumable"/>: bandage, burger) for its heal. The
+	/// hold-to-use wait is the player's machine's (<see cref="PlayerCharacter"/>); the host checks you're alive, carry
+	/// one and aren't already at full health.</summary>
+	[Rpc.Host]
+	public void RequestConsume( string itemPath )
+	{
+		if ( !Net.CallerOwns( this ) ) return;
+		var item = ResourceLibrary.Get<ItemDefinition>( itemPath );
+		var body = Body;
+		if ( item is not { IsConsumable: true } || !body.IsValid() || body.Health <= 0f ) return;
+		if ( body.Health + body.PendingHeal >= body.MaxHealth - 0.5f ) { Notify( "Already at full health", true ); return; }
+		if ( !Remove( item, 1 ) ) { Notify( $"No {item.DisplayName} left", true ); return; }
+		body.Heal( item.HealAmount, item.HealDuration );
+	}
+
 	/// <summary>Craft at a bench (Smeltery / Crafting Station) you're standing at.</summary>
 	[Rpc.Host]
 	public void RequestCraft( GameObject benchObject, string recipePath )

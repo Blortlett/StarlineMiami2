@@ -18,6 +18,8 @@ public enum ItemKind
 	Armor,
 	/// <summary>Contraband sold by the black market's drug dealer: one item is a gram, a full stack (28) an ounce.</summary>
 	Drug,
+	/// <summary>Used up for health (bandage, burger): hold it in the hotbar and left click. See the Consumable group.</summary>
+	Consumable,
 }
 
 /// <summary>The three armor slots, in the order they show beside the character (head on top).</summary>
@@ -119,6 +121,17 @@ public class ItemDefinition : GameResource
 
 	public bool IsDrug => Kind == ItemKind.Drug;
 
+	/// <summary>Consumables: health it gives back.</summary>
+	[Property, Group( "Consumable" )] public float HealAmount { get; set; }
+	/// <summary>Consumables: seconds the heal is spread over (0 = all at once). Any damage while it runs cuts off what's left.</summary>
+	[Property, Group( "Consumable" )] public float HealDuration { get; set; }
+	/// <summary>Consumables: seconds left click must be held to use it (0 = one click).</summary>
+	[Property, Group( "Consumable" )] public float UseTime { get; set; }
+	/// <summary>Consumables: what the HUD says while it's being used ("Bandaging").</summary>
+	[Property, Group( "Consumable" )] public string UseVerb { get; set; }
+
+	public bool IsConsumable => Kind == ItemKind.Consumable;
+
 	public bool IsHandWeapon => Kind == ItemKind.HandWeapon;
 	public bool IsMeleeWeapon => Kind == ItemKind.MeleeWeapon;
 	public bool IsCash => Kind == ItemKind.Cash;
@@ -194,6 +207,10 @@ public static class Items
 	public static ItemDefinition MoonJuice => Get( "items/drug_moon_juice.item" );
 	/// <summary>Opens a locked front door: hold E at it (<see cref="DoorBypass"/>). Used up.</summary>
 	public static ItemDefinition SecurityBypass => Get( "items/security_bypass.item" );
+
+	/// <summary>Consumables, as the drug dealer sells them: a bandage heals at once, a burger over time.</summary>
+	public static ItemDefinition Bandage => Get( "items/bandage.item" );
+	public static ItemDefinition Burger => Get( "items/burger.item" );
 
 	/// <summary>Player armor, by slot and tier (1-3), as the black market sells it.</summary>
 	public static ItemDefinition WarHelmet => Get( "items/armor_war_helmet.item" );

@@ -61,7 +61,16 @@ PlayerHud {
 		position: relative; height: 18px;
 		background-color: rgba(0, 0, 0, 0.55);
 		.fill { position: absolute; left: 0; top: 0; bottom: 0; background-color: #e2524a; }
+		/* Health still coming from a heal over time (burger): see-through red ahead of the fill. */
+		.pending { position: absolute; left: 0; top: 0; bottom: 0; background-color: rgba(226, 82, 74, 0.35); }
 		label { position: relative; font-size: 11px; font-weight: 700; padding-left: 6px; text-shadow: 0 1px 2px black; }
+	}
+	/* Hold-to-use progress (bandage). */
+	.use-bar {
+		position: relative; height: 10px; width: 160px;
+		background-color: rgba(0, 0, 0, 0.55);
+		.fill { position: absolute; left: 0; top: 0; bottom: 0; background-color: #f2efe6; }
+		label { position: absolute; left: 0; bottom: 11px; font-size: 11px; font-weight: 700; text-shadow: 0 1px 2px black; white-space: nowrap; }
 	}
 	.credits { font-weight: 700; color: #ffd54a; font-size: 15px; text-shadow: 0 1px 3px black; }
 }

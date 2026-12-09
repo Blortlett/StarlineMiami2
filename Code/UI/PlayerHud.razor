@@ -159,7 +159,15 @@
 		@if ( OnFoot && Character is not null )
 		{
 			<div class="vitals">
-				<div class="bar health"><div class="fill" style="width: @(Character.Health / Character.MaxHealth * 100f)%"></div><label>HEALTH @Character.Health.CeilToInt()</label></div>
+				@if ( Character.UseProgress > 0f && Character.HeldConsumable is ItemDefinition using_ )
+				{
+					<div class="use-bar"><div class="fill" style="width: @(Character.UseProgress * 100f)%"></div><label>@(using_.UseVerb ?? "Using")...</label></div>
+				}
+				<div class="bar health">
+					<div class="pending" style="width: @(MathF.Min( Character.MaxHealth, Character.Health + Character.PendingHeal ) / Character.MaxHealth * 100f)%"></div>
+					<div class="fill" style="width: @(Character.Health / Character.MaxHealth * 100f)%"></div>
+					<label>HEALTH @Character.Health.CeilToInt()</label>
+				</div>
 				@if ( Inv.Credits > 0 ) { <div class="credits">@Inv.Credits CR</div> }
 				@if ( Character.IsEva ) { <div class="chip eva">SPACEWALK</div> }
 				@if ( Character.IsEva && Character.TetherStrain > 0.2f ) { <div class="chip warn">TETHER LIMIT</div> }
@@ -507,6 +515,15 @@
 										<div class="sy-stat"><div class="sy-k">PROTECTION</div><div class="sy-v">@di.Protection.CeilToInt()%</div></div>
 									</div>
 								}
+								@if ( di.IsConsumable )
+								{
+									<div class="qb-d-label">SPECS</div>
+									<div class="sy-stats">
+										<div class="sy-stat"><div class="sy-k">HEALS</div><div class="sy-v">@di.HealAmount.CeilToInt() HP</div></div>
+										<div class="sy-stat"><div class="sy-k">OVER</div><div class="sy-v">@(di.HealDuration > 0f ? $"{di.HealDuration:0.#} S" : "INSTANT")</div></div>
+										<div class="sy-stat"><div class="sy-k">USE</div><div class="sy-v">@(di.UseTime > 0f ? $"HOLD {di.UseTime:0.#} S" : "CLICK")</div></div>
+									</div>
+								}
 								@if ( di.IsDrug )
 								{
 									<div class="qb-d-label">SPECS</div>
@@ -516,7 +533,7 @@
 										<div class="sy-stat"><div class="sy-k">PER OUNCE</div><div class="sy-v">@di.StackBuyPrice.ToString( "N0" ) CR</div></div>
 									</div>
 								}
-								<div class="qb-d-obj dim">@(di.IsArmor ? "No questions asked. Worn ones come off when you die." : di.IsDrug ? $"No questions asked. Sold by the gram, or {di.MaxStack} g to the ounce." : di.Kind == ItemKind.Ammo ? $"No questions asked. Sold singly, or a box of {di.MaxStack}." : "No questions asked. Ammo not included.")</div>
+								<div class="qb-d-obj dim">@(di.IsArmor ? "No questions asked. Worn ones come off when you die." : di.IsDrug ? $"No questions asked. Sold by the gram, or {di.MaxStack} g to the ounce." : di.Kind == ItemKind.Ammo ? $"No questions asked. Sold singly, or a box of {di.MaxStack}." : di.IsConsumable ? "No questions asked. Hold it in your hotbar and left click to use." : "No questions asked. Ammo not included.")</div>
 								<div class="qb-spacer"></div>
 								@if ( di.StackBuyPrice > 0 )
 								{
@@ -969,6 +986,7 @@
 		var hash = HashCode.Combine( Inv?.Version, Inv?.IsOpen, Character?.OnStation, Inv?.ActiveHotbar, OnFoot, Toast.Version, Held, Over );
 		hash = HashCode.Combine( hash, PlayerPilot.Local?.IsDead, PlayerPilot.Local?.RespawnIn.CeilToInt() );
 		hash = HashCode.Combine( hash, ShipSlots?.Version, ShipSlots?.FuelCount, ShipSlots, Character?.Health.CeilToInt(), Inv?.Credits );
+		hash = HashCode.Combine( hash, Character?.PendingHeal.CeilToInt(), (int)((Character?.UseProgress ?? 0f) * 50f) );
 		hash = HashCode.Combine( hash, Character?.IsEva, (int)((Character?.TetherStrain ?? 0) * 5), Character?.AimedMineable, Character?.AimedMineable?.Remaining );
 		if ( Character?.AimedMineable is not null ) hash = HashCode.Combine( hash, Mouse.Position );
 		hash = HashCode.Combine( hash, Character?.Build?.IsActive, Character?.Build?.Selected, Character?.Build?.Blocked, Character?.OpenBench, Character?.OpenTrader );

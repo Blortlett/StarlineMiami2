@@ -381,6 +381,33 @@ public abstract class CharacterBase : Component
 	protected void RegenHealth()
 	{
 		if ( Health > 0f && SinceDamaged > 5f ) Health = MathF.Min( MaxHealth, Health + HealthRegen * Time.Delta );
+		TickHealOverTime();
+	}
+
+	/// <summary>Health still to come from a heal over time (a burger), host-kept. The HUD shows it as the see-through
+	/// part of the health bar. Any damage cuts it to 0 (<see cref="ApplyDamage"/>); what was already healed stays.</summary>
+	[Sync( SyncFlags.FromHost )] public float PendingHeal { get; set; }
+	/// <summary>Health per second <see cref="PendingHeal"/> comes in at.</summary>
+	[Sync( SyncFlags.FromHost )] public float PendingHealRate { get; set; }
+
+	/// <summary>Host: heal <paramref name="amount"/>, at once (<paramref name="duration"/> 0) or spread over
+	/// <paramref name="duration"/> seconds. Heals over time stack: the amounts add, the faster rate wins.</summary>
+	public void Heal( float amount, float duration = 0f )
+	{
+		if ( amount <= 0f || Health <= 0f ) return;
+		if ( duration <= 0f ) { Health = MathF.Min( MaxHealth, Health + amount ); return; }
+		PendingHeal = MathF.Min( PendingHeal + amount, MathF.Max( 0f, MaxHealth - Health ) );
+		PendingHealRate = MathF.Max( PendingHealRate, amount / duration );
+	}
+
+	void TickHealOverTime()
+	{
+		if ( PendingHeal <= 0f ) return;
+		if ( Health <= 0f || Health >= MaxHealth ) { PendingHeal = 0f; PendingHealRate = 0f; return; }
+		float step = MathF.Min( PendingHeal, PendingHealRate * Time.Delta );
+		Health = MathF.Min( MaxHealth, Health + step );
+		PendingHeal -= step;
+		if ( PendingHeal <= 0.001f ) { PendingHeal = 0f; PendingHealRate = 0f; }
 	}
 
 	/// <summary>Can shots and bolts hit this character right now (alive, and for the player: on foot, not at the helm)?</summary>
@@ -398,6 +425,8 @@ public abstract class CharacterBase : Component
 		amount *= 1f - Math.Clamp( ArmorProtection, 0f, MaxArmorProtection ) / 100f;
 		Health = MathF.Max( 0f, Health - amount );
 		SinceDamaged = 0f;
+		PendingHeal = 0f;   // a hit cuts off any heal over time (keep what's come in so far)
+		PendingHealRate = 0f;
 		Wanted.ReportDamage( GameObject, attacker, killed: Health <= 0f );   // killing a civilian or a cop is a crime
 		if ( Health <= 0f )
 		{

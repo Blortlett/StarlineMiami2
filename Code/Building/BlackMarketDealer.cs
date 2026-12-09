@@ -37,6 +37,7 @@ public static class BlackMarket
 		{
 			new Category( "DRUGS", new() { Items.AlienCloves, Items.SpaceRocks, Items.MoonJuice } ),
 			new Category( "TOOLS", new() { Items.SecurityBypass } ),
+			new Category( "CONSUMABLES", new() { Items.Bandage, Items.Burger } ),
 		} ),
 		_ => null,
 	};
