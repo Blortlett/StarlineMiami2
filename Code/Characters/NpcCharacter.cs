@@ -188,7 +188,7 @@ public partial class NpcCharacter : CharacterBase
 		IsDead = true;
 		_sinceDeath = 0f;
 		State = CaptainState.Dead;
-		if ( Body.IsValid() ) Body.Enabled = true;
+		BodyShown = true;
 		if ( IsPirate ) PirateKilled?.Invoke( this, attacker );
 
 		// The body falls over (no ragdoll yet).

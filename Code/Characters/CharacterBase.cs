@@ -53,6 +53,30 @@ public abstract class CharacterBase : Component
 
 	protected GameObject Body { get; private set; }
 	protected CitizenAnimationHelper Anim { get; private set; }
+
+	bool _bodyShown = true;
+	bool _bodyCulled;
+
+	/// <summary>Should the body be drawn, as far as the game is concerned (hidden at the helm, flying, ...)? Owners set it and
+	/// it's published as <see cref="NetBodyShown"/>. What's actually on screen also depends on <see cref="BodyCulled"/>.</summary>
+	protected bool BodyShown
+	{
+		get => _bodyShown;
+		set { _bodyShown = value; ApplyBodyEnabled(); }
+	}
+
+	/// <summary>This machine's camera can't see the body (<see cref="CharacterCulling"/>), so it's switched off here: no
+	/// animation, skinning or clothes to pay for. Purely local and visual; gameplay never reads it.</summary>
+	public bool BodyCulled
+	{
+		get => _bodyCulled;
+		set { if ( _bodyCulled == value ) return; _bodyCulled = value; ApplyBodyEnabled(); }
+	}
+
+	void ApplyBodyEnabled()
+	{
+		if ( Body.IsValid() ) Body.Enabled = _bodyShown && !_bodyCulled;
+	}
 	protected TimeSince SinceDamaged { get; set; } = 999f;
 
 	protected override void OnEnabled()
@@ -86,6 +110,7 @@ public abstract class CharacterBase : Component
 		renderer.CreateAttachments = true;   // hold_R: where a held gun goes
 		Anim = Body.Components.Create<CitizenAnimationHelper>();
 		Anim.Target = renderer;
+		ApplyBodyEnabled();
 	}
 
 	/// <summary>Stand at a marker (a child somewhere under the ship), facing its forward.</summary>
@@ -139,8 +164,6 @@ public abstract class CharacterBase : Component
 	protected void Animate()
 	{
 		if ( !Anim.IsValid() ) return;
-		UpdateOutfit();
-		HookFootsteps();
 
 		// Inside: movement relative to the ship (so standing still on a flying ship looks still).
 		var vel = IsProxy ? NetVelocity : WorldVelocity;
@@ -151,6 +174,10 @@ public abstract class CharacterBase : Component
 			UpdateReload();
 			UpdateSwing();
 		}
+		if ( _bodyCulled ) return;   // nobody here can see it: the rest only feeds the (switched off) body
+
+		UpdateOutfit();
+		HookFootsteps();
 		Anim.WithVelocity( vel );
 		Anim.WithWishVelocity( vel );
 		Anim.IsGrounded = !IsEva;
@@ -241,7 +268,11 @@ public abstract class CharacterBase : Component
 	/// <summary><see cref="NetWardrobe"/> value meaning "the owning player's own s&box avatar".</summary>
 	public const string AvatarOutfit = "avatar";
 
-	string _wornKey;
+	// What the body was last dressed in (compared every frame without allocating).
+	bool _dressed;
+	string _wornWardrobe;
+	int _wornSeed;
+	readonly List<ItemDefinition> _wornArmor = new();
 
 	/// <summary>Owner: dress in an outfit from <paramref name="wardrobePath"/> picked by <paramref name="seed"/>.</summary>
 	public void Wear( string wardrobePath, int seed )
@@ -251,14 +282,30 @@ public abstract class CharacterBase : Component
 		UpdateOutfit();
 	}
 
+	/// <summary>Is what we're dressed in still what we should wear (no allocation: runs every frame for every character)?</summary>
+	bool OutfitCurrent()
+	{
+		if ( !_dressed || _wornWardrobe != NetWardrobe || _wornSeed != NetOutfitSeed ) return false;
+		int i = 0;
+		foreach ( var a in WornArmor )
+		{
+			if ( i >= _wornArmor.Count || _wornArmor[i] != a ) return false;
+			i++;
+		}
+		return i == _wornArmor.Count;
+	}
+
 	/// <summary>Dress the body if what it should wear changed (owner and proxies alike; cheap when nothing did).</summary>
 	protected void UpdateOutfit()
 	{
-		var armor = WornArmor.ToList();
-		var key = $"{NetWardrobe}#{NetOutfitSeed}#{string.Join( ",", armor.Select( a => a.ResourcePath ) )}";
-		if ( key == _wornKey ) return;
+		if ( OutfitCurrent() ) return;
 		if ( Body?.GetComponent<SkinnedModelRenderer>( true ) is not SkinnedModelRenderer r ) return;
-		_wornKey = key;
+		var armor = WornArmor.ToList();
+		_dressed = true;
+		_wornWardrobe = NetWardrobe;
+		_wornSeed = NetOutfitSeed;
+		_wornArmor.Clear();
+		_wornArmor.AddRange( armor );
 
 		if ( string.IsNullOrEmpty( NetWardrobe ) ) Outfits.Undress( r );
 		else if ( NetWardrobe == AvatarOutfit ) Outfits.Dress( r, Outfits.WithArmor( AvatarClothing(), armor ) );
@@ -306,7 +353,7 @@ public abstract class CharacterBase : Component
 	protected override void OnFixedUpdate()
 	{
 		if ( IsProxy || !Body.IsValid() ) return;
-		NetBodyShown = Body.Enabled;
+		NetBodyShown = BodyShown;
 		NetBodyRotation = Body.LocalRotation;
 		if ( Body.GetComponent<SkinnedModelRenderer>( true ) is SkinnedModelRenderer r ) NetBodyTint = r.Tint;
 	}
@@ -334,10 +381,10 @@ public abstract class CharacterBase : Component
 			}
 		}
 
-		Body.Enabled = NetBodyShown;
+		BodyShown = NetBodyShown;   // (also re-asserts our own culling over whatever the network spawn carried)
 		Body.LocalRotation = NetBodyRotation;
-		if ( Anim.Target is SkinnedModelRenderer r ) r.Tint = NetBodyTint;
-		if ( NetBodyShown ) Animate();
+		if ( Anim.Target is SkinnedModelRenderer r && r.Tint != NetBodyTint ) r.Tint = NetBodyTint;
+		if ( NetBodyShown && !BodyCulled ) Animate();
 	}
 
 	// ───────────────────────────── Held weapon ─────────────────────────────

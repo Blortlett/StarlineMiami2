@@ -230,7 +230,7 @@ public class PlayerCharacter : CharacterBase
 		if ( !onFoot ) { OpenBench = null; OpenCargo = null; if ( Build?.IsActive == true ) Build.Toggle(); }
 		LocalVelocity = Vector2.Zero;
 		Focus = null;
-		if ( Body.IsValid() ) Body.Enabled = onFoot;
+		BodyShown = onFoot;
 		if ( !IsProxy ) Interior?.SetLocalViewInside( onFoot && !IsEva );
 	}
 
@@ -551,7 +551,7 @@ public class PlayerCharacter : CharacterBase
 		UpdateMap();
 		if ( !Ship.IsValid() || !Interior.IsValid() ) return;
 
-		if ( Body.IsValid() ) Body.Enabled = IsOnFoot && (IsEva || !Ship.IsDead);
+		BodyShown = IsOnFoot && (IsEva || !Ship.IsDead);
 
 		// Top-down view into the ship while walking inside (idempotent).
 		Interior.SetLocalViewInside( IsOnFoot && !IsEva && !Ship.IsDead );

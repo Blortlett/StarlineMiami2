@@ -89,7 +89,7 @@ public partial class NpcCharacter
 			LocalPosition = new Vector3( p.x, p.y, Interior.FloorHeight );
 		}
 		LocalVelocity = Vector2.Zero;
-		if ( Body.IsValid() ) Body.Enabled = false;
+		BodyShown = false;
 	}
 
 	/// <summary>Leave the helm and fight <paramref name="target"/>: appear at the stand point.</summary>
@@ -104,7 +104,7 @@ public partial class NpcCharacter
 			var p = HelmPoint;
 			LocalPosition = new Vector3( p.x, p.y, Interior.FloorHeight );
 		}
-		if ( Body.IsValid() ) Body.Enabled = true;
+		BodyShown = true;
 		_burstLeft = 0;
 		_nextBurst = ReactionTime;
 		_lastPos = new Vector2( LocalPosition.x, LocalPosition.y );
