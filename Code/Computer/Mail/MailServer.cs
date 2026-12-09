@@ -279,7 +279,8 @@ public sealed class MailServer : GameObjectSystem
 					var mail = pm.Box.Add( pm.Box.Fill( e.From ), pm.Box.Fill( e.Subject ), pm.Box.Fill( e.Body ), DateTime.Now, true );
 					run.MailId = mail.Id;
 					run.Accepted = false;
-					inv?.Notify( $"New mail from {mail.From}: {mail.Subject}" );
+					// No toast for a chain's opening mail (it lands at game start); later steps still announce.
+					if ( run.Step > 0 ) inv?.Notify( $"New mail from {mail.From}: {mail.Subject}" );
 					changed = gotMail = true;
 				}
 

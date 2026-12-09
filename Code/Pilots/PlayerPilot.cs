@@ -117,8 +117,8 @@ public class PlayerPilot : ShipPilot
 		if ( !StartStation.IsValid() ) StartStation = SpaceGameManager.StationStartFor( Scene );
 
 		int index = Math.Clamp( StartingShip - 1, 0, ShipPrefabs.Count - 1 );
-		if ( WalkableMode && SpawnAtHouse() ) Toast.Show( $"Home sweet home - {HomeHouse.DisplayName} is yours" );
-		else if ( WalkableMode && StartStation.IsValid() ) SpawnAtStation();
+		if ( WalkableMode && SpawnAtHouse() ) return;
+		if ( WalkableMode && StartStation.IsValid() ) SpawnAtStation();
 		else if ( WalkableMode ) SpawnHomeShip( index );
 		else SwapToShip( index );
 	}

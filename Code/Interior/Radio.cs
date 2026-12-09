@@ -24,7 +24,7 @@ public sealed class Radio : Component
 	/// <summary>Which of <see cref="Tracks"/> it plays (wraps round).</summary>
 	[Property] public int Track { get; set; }
 	/// <summary>Full volume (on top of the .sound's own).</summary>
-	[Property, Range( 0, 1 )] public float Volume { get; set; } = 0.36f;
+	[Property, Range( 0, 1 )] public float Volume { get; set; } = 0.18f;
 	/// <summary>Silent from this far away (units, flat distance).</summary>
 	[Property] public float Range { get; set; } = 1200f;
 	/// <summary>Full volume within this distance.</summary>

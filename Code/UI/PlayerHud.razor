@@ -516,7 +516,7 @@
 										<div class="sy-stat"><div class="sy-k">PER OUNCE</div><div class="sy-v">@di.StackBuyPrice.ToString( "N0" ) CR</div></div>
 									</div>
 								}
-								<div class="qb-d-obj dim">@(di.IsArmor ? "No questions asked. Worn ones come off when you die." : di.IsDrug ? $"No questions asked. Sold by the gram, or {di.MaxStack} g to the ounce." : "No questions asked. Ammo not included.")</div>
+								<div class="qb-d-obj dim">@(di.IsArmor ? "No questions asked. Worn ones come off when you die." : di.IsDrug ? $"No questions asked. Sold by the gram, or {di.MaxStack} g to the ounce." : di.Kind == ItemKind.Ammo ? $"No questions asked. Sold singly, or a box of {di.MaxStack}." : "No questions asked. Ammo not included.")</div>
 								<div class="qb-spacer"></div>
 								@if ( di.StackBuyPrice > 0 )
 								{
