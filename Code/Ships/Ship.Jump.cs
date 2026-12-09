@@ -179,11 +179,23 @@ public partial class Ship
 	}
 
 	[Rpc.Host]
-	void JumpFinished()
+	void JumpFinished( bool travelled )
 	{
 		if ( Rpc.Caller is null || Rpc.Caller.Id != Network.OwnerId ) return;
+		HostJumpEnded( travelled );
+	}
+
+	/// <summary>Host: the jump is over. If it arrived, every player aboard their own ship gets the "ship_jump" story event
+	/// (mail chains: "travel to another planet").</summary>
+	void HostJumpEnded( bool travelled )
+	{
+		bool arrived = travelled && _hostJumpTo is not null;
 		_hostJumpTo = null;
 		_motion?.Reset();
+		if ( !arrived ) return;
+		foreach ( var ch in Scene.GetAllComponents<PlayerCharacter>().ToList() )
+			if ( ch.IsValid() && !ch.IsEva && ch.Ship == this && ch.Player is PlayerPilot p && IsClaimedBy( p.Network.OwnerId ) )
+				MailServer.Fire( p, "ship_jump" );
 	}
 
 	// ───────────────────────────── Owner: flying the jump ─────────────────────────────
@@ -210,8 +222,8 @@ public partial class Ship
 		if ( travelled ) SetMotion( _jumpDir * MaxSpeed * 0.5f, 0f );
 		var streamer = SectorStreamer.Of( Scene );
 		if ( streamer is not null ) streamer.Destination = null;
-		if ( Networking.IsActive && !Networking.IsHost ) JumpFinished();
-		else { _hostJumpTo = null; _motion?.Reset(); }
+		if ( Networking.IsActive && !Networking.IsHost ) JumpFinished( travelled );
+		else HostJumpEnded( travelled );
 	}
 
 	/// <summary>Owner, every fixed tick while jumping (instead of the pilot's input).</summary>

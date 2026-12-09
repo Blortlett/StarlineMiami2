@@ -1,0 +1,52 @@
+{
+  "Kind": "Chain",
+  "Title": "Leaving Home",
+  "StartAfter": "wren_04_hack",
+  "Messages": [
+    {
+      "From": "wren@nullroute.net",
+      "Subject": "Real work",
+      "Body": "Told you I'd have real work.\n\nThe real money isn't on this station. It's out there, on the other planets. But you can't get there on your feet.\n\nGo to the [[cyan]]shipyard[[/]] and buy yourself a [[cyan]]ship[[/]]. Nothing fancy, it just has to fly.\n\n- W",
+      "Objective": "Buy a ship at the shipyard",
+      "Done": "event ship_bought",
+      "Reward": 0,
+      "Delay": 30.0
+    },
+    {
+      "From": "wren@nullroute.net",
+      "Subject": "Keys",
+      "Body": "Nice. Now go down to the dock and [[cyan]]board it[[/]]. It's not yours until you're sitting in it.\n\n- W",
+      "Objective": "Board your new ship",
+      "Done": "event ship_boarded",
+      "Reward": 0,
+      "Delay": 4.0
+    },
+    {
+      "From": "wren@nullroute.net",
+      "Subject": "Get out of here",
+      "Body": "Feels good, doesn't it?\n\nUndock, open the [[cyan]]system map[[/]] and [[cyan]]jump[[/]] to another planet. Anywhere but here. I'll find you when you arrive.\n\n- W",
+      "Objective": "Jump your ship to another planet",
+      "Done": "event ship_jump",
+      "Reward": 1000,
+      "Delay": 4.0
+    },
+    {
+      "From": "wren@nullroute.net",
+      "Subject": "You made it",
+      "Body": "You made it. Fresh air. Well, fresh-ish.\n\nI've sent you something for the trip. Stay sharp out here.\n\n- W",
+      "Objective": "",
+      "Done": "",
+      "Reward": 0,
+      "Delay": 5.0
+    },
+    {
+      "From": "dev@spacebox.game",
+      "Subject": "Thanks for playing!",
+      "Body": "Hi {first},\n\nThis is the end of the questline. Thank you so much for playing!\n\nThe game is in [[yellow]]early access[[/]], so it's incredibly undercooked and nowhere near finished yet. Honestly, I really didn't expect anyone to get this far.\n\nIf you have a minute, please leave a comment describing anything you liked or disliked. All feedback helps so, so much.\n\nThanks again,\nthe developer",
+      "Objective": "",
+      "Done": "read",
+      "Reward": 0,
+      "Delay": 15.0
+    }
+  ]
+}

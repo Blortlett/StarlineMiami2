@@ -718,6 +718,7 @@ public class PlayerPilot : ShipPilot
 		inv.AddCredits( -cost );
 		var paid = tradeIn > 0 ? $"{cost:N0} CR after trading in your {owned.DisplayName}" : $"{cost:N0} CR";
 		inv.Notify( $"Bought a {ship.DisplayName} for {paid} - it's waiting at {dock.DisplayName}" );
+		MailServer.Fire( this, "ship_bought" );
 	}
 
 	/// <summary>Owner: the ship we bought is ours now (<see cref="ShipOrder"/>, on boarding it). It becomes the home ship; the

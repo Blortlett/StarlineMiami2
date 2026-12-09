@@ -82,5 +82,6 @@ public class ShipOrder : Component
 		if ( tradeIn.IsValid() && !tradeIn.IsProxy ) tradeIn.GameObject.Destroy();
 
 		Delivered = true;
+		MailServer.Fire( pilot, "ship_boarded" );
 	}
 }

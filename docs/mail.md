@@ -50,7 +50,9 @@ checked, so `earn` and `event` steps count from the moment the player reads the 
 - `event <name>` - game code fired that event *after* the email was read
 
 Built-in events: `hack_login` (logged into a resident's account they don't own, via the login screen or ssh),
-`hack_door` (unlocked a house door from someone else's terminal), `loot_house` (opened a house loot crate).
+`hack_door` (unlocked a house door from someone else's terminal), `loot_house` (opened a house loot crate),
+`bypass_bought` (bought a security bypass), `ship_bought` (bought a ship at a shipyard), `ship_boarded` (boarded the
+bought ship, it's theirs now), `ship_jump` (arrived from a jump drive trip aboard their own ship).
 Fire your own from code (host side):
 
 ```csharp
@@ -64,8 +66,7 @@ MailServer.Fire( pilot, "bypass_bought" );
 
 ## The first chain (Wren)
 
-`wren_01_money` (auto) → `wren_02_bypass` → `wren_03_breakin` → `wren_04_hack`. `wren_02` waits on
-`event bypass_bought`, which nothing fires yet: call `MailServer.Fire( pilot, "bypass_bought" )` from the shop when the
-security bypass item exists.
+`wren_01_money` (auto) → `wren_02_bypass` → `wren_03_breakin` → `wren_04_hack` → `wren_05_ship` (buy a ship, board
+it, jump to another planet; ends with the developer's thanks-for-playing email, the end of the questline).
 
 Nothing is saved: mail and chain progress reset when the server restarts, like the rest of the computers.
