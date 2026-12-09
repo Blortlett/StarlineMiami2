@@ -46,7 +46,7 @@ HAND_WEAPON_EXTRA = {
     "shotgun": {"Pellets": 6, "MagazineSize": 5, "ReloadTime": 0.5, "HoldType": "Shotgun", "Handedness": "Both",
                 "HeldModel": "models/weapons/sm_wep_shotgun_01.vmdl"},
     "baseball_bat": {"SwingArc": 100, "HitDelay": 0.2, "HoldType": "Swing", "Handedness": "Both",
-                     "HeldModel": "weaponmodels/baseball_bat/mod_baseball_bat.vmdl", "HeldAngles": "90,0,0"},
+                     "HeldModel": "weaponmodels/baseball_bat/mod_baseball_bat.vmdl", "HeldAngles": "33.5,0,0"},
 }
 
 # Listed in the order they appear at their station (SortOrder = position in this dict).
